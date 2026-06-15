@@ -259,10 +259,20 @@ class _HomeScreenState extends State<HomeScreen> {
       if (response.statusCode == 200) {
         final data = jsonDecode(response.body);
         if (data['success'] == true && data['data'] != null && mounted) {
+          
+          // فرمت کردن قیمت‌ها
+          String formattedSubPrice = _formatPrice(data['data']['monthly_subscription_price']);
+          String formattedAppPrice = _formatPrice(data['data']['app_purchase_price']);
+
           setState(() {
-            _subscriptionPrice = _formatPrice(data['data']['monthly_subscription_price']);
-            _appPrice = _formatPrice(data['data']['app_purchase_price']);
+            _subscriptionPrice = formattedSubPrice;
+            _appPrice = formattedAppPrice;
           });
+
+          // ===== این دو خط را دقیقاً اینجا اضافه کنید =====
+          await prefs.setString('monthly_subscription_price', formattedSubPrice);
+          await prefs.setString('app_purchase_price', formattedAppPrice);
+          // ===============================================
         }
       }
     } catch (e) { debugPrint("Error fetching prices: $e"); }
