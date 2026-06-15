@@ -28,19 +28,24 @@ dependencies:
   url_launcher: ^6.2.4 # برای باز کردن لینک درگاه پرداخت
   cached_network_image: ^3.3.1 # برای لود کردن بنر تبلیغاتی با شیمر
   app_links: ^6.1.4 # برای دریافت لینک بازگشت از درگاه پرداخت
-  shamsi_date: ^0.14.0 # برای تبدیل تاریخ میلادی به شمسی
+  shamsi_date: ^1.0.0 # برای تبدیل تاریخ میلادی به شمسی
+  lottie: ^3.1.0
+  printing: ^5.14.3
+  pdf: ^3.12.0
+  signature: ^5.3.0
 
 dev_dependencies:
   flutter_test:
     sdk: flutter
   flutter_lints: ^6.0.0
 
+# ✅ فقط یک بار flutter: نوشته شده و فونت‌ها و انیمیشن‌ها زیر مجموعه آن قرار گرفتند
 flutter:
   uses-material-design: true
 
   # فعال کردن پوشه فونت‌ها
   fonts:
-    - family: Peyda  # نامی که در کدهای فلاتر استفاده می‌کنی
+    - family: Peyda
       fonts:
         - asset: assets/fonts/Peyda-Regular.ttf
           weight: 400
@@ -48,3 +53,7 @@ flutter:
           weight: 500
         - asset: assets/fonts/Peyda-Bold.ttf
           weight: 700
+
+  # معرفی پوشه انیمیشن‌های لاتی
+  assets:
+    - assets/animation/
