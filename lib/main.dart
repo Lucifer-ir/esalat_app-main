@@ -18,15 +18,21 @@ void main() {
 void _handleIncomingLinks() async {
   final _appLinks = AppLinks();
   
-  // اگر اپلیکیشن با کلیک روی لینک باز شده باشد (Cold start)
   try {
     final initialLink = await _appLinks.getInitialLink();
     if (initialLink != null) {
       _processLink(Uri.parse(initialLink.toString()));
     }
   } catch (e) {
-    // در صورت عدم پشتیبانی یا خطا، نادیده می‌گیریم
   }
+
+  _appLinks.uriLinkStream.listen((Uri? uri) {
+    if (uri != null) {
+      _processLink(uri);
+    }
+  }, onError: (err) {
+    debugPrint("Deep Link Stream Error: $err");
+  });
 }
 
 void _processLink(Uri uri) {
@@ -35,13 +41,15 @@ void _processLink(Uri uri) {
     String amount = uri.queryParameters['amount'] ?? '0';
     bool isSuccess = status == 'success';
 
-    // مکث کوتاه برای اطمینان از لود کامل اپلیکیشن
     Future.delayed(const Duration(seconds: 1), () {
-      navigatorKey.currentState?.pushReplacement(
-        MaterialPageRoute(
-          builder: (_) => PaymentResultScreen(isSuccess: isSuccess, amount: amount),
-        ),
-      );
+      if (navigatorKey.currentContext != null) {
+        Navigator.push( // از push به جای pushReplacement استفاده شد
+          navigatorKey.currentContext!, // استفاده از کانتکست سراسری
+          MaterialPageRoute(
+            builder: (_) => PaymentResultScreen(isSuccess: isSuccess, amount: amount),
+          ),
+        );
+      }
     });
   }
 }

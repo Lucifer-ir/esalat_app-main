@@ -49,7 +49,12 @@ class _AuthScreenState extends State<AuthScreen> {
     SharedPreferences prefs = await SharedPreferences.getInstance();
     bool isLoggedIn = prefs.getBool('isLoggedIn') ?? false;
     if (isLoggedIn && mounted) {
-      Navigator.pushReplacement(context, MaterialPageRoute(builder: (_) => HomeScreen(themeNotifier: themeNotifier)));
+      Navigator.pushReplacement(
+        context,
+        MaterialPageRoute(
+          builder: (_) => HomeScreen(themeNotifier: themeNotifier), // متغیر سراسری را پاس بدهید
+        ),
+      );
     }
   }
 

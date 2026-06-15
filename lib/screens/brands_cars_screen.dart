@@ -62,21 +62,36 @@ class _BrandsCarsScreenState extends State<BrandsCarsScreen> {
       SharedPreferences prefs = await SharedPreferences.getInstance();
       String? sessionId = prefs.getString('PHPSESSID');
 
+      // --- بخش اول: بررسی دقیق نام برند ---
+      debugPrint("=========================================");
+      debugPrint("🔍 نام برند ارسالی به API: [${widget.brandName}]");
+      debugPrint("=========================================");
+
       final response = await http.get(
         Uri.parse('$_apiUrl?action=getGroupCars&group=${Uri.encodeComponent(widget.brandName)}'),
         headers: { if (sessionId != null) 'Cookie': 'PHPSESSID=$sessionId' },
       );
 
+      // --- بخش دوم: بررسی دقیق جواب سرور ---
+      debugPrint("📡 وضعیت پاسخ سرور: ${response.statusCode}");
+      debugPrint("📄 بدنه پاسخ سرور: ${response.body}");
+      debugPrint("=========================================");
+
       if (response.statusCode == 200) {
         final data = jsonDecode(response.body);
         if (data['success'] == true) {
-          if (mounted) setState(() { _cars = data['data']; _isLoading = false; });
+          if (mounted) setState(() { 
+            _cars = data['data']; 
+            _isLoading = false; 
+          });
         } else {
+          // اگر سرور پیام خطایی داد آن را نمایش بده
+          debugPrint("❌ خطای برگشتی از سرور: ${data['message'] ?? 'نامشخص'}");
           if (mounted) setState(() => _isLoading = false);
         }
       }
     } catch (e) {
-      debugPrint("Error fetching cars: $e");
+      debugPrint("❌ خطا در ارتباط: $e");
       if (mounted) setState(() => _isLoading = false);
     }
   }

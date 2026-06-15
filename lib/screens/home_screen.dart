@@ -13,6 +13,7 @@ import 'package:pdf/pdf.dart';
 import 'package:pdf/widgets.dart' as pw;
 import 'package:shamsi_date/shamsi_date.dart';
 import 'package:signature/signature.dart';
+import 'package:share_plus/share_plus.dart';
 
 // ایمپورت‌های ساختگی (در پروژه اصلی خود این خطوط را حذف کنید)
 import 'notifications_screen.dart';
@@ -292,7 +293,10 @@ class _HomeScreenState extends State<HomeScreen> {
 
   void _handleBrandTap(String title) {
     if (!_hasSubscription) { _showForceSubscriptionDialog(); return; }
-    Navigator.push(context, MaterialPageRoute(builder: (_) => BrandsCarsScreen(brandName: title)));
+    Navigator.push(context, MaterialPageRoute(builder: (_) => BrandsCarsScreen(
+      brandName: title,
+      allCars: _allCarsForSearch, // این خط اضافه شد تا لیست خالی نباشد
+    )));
   }
 
   void _showSearchCarDialog() {
@@ -1589,12 +1593,28 @@ class _SearchCarFormState extends State<_SearchCarForm> {
                 title: Text(car['car_name'] ?? ''),
                 subtitle: Text(car['car_model'] ?? ''),
                 onTap: () {
+                  // ۱. بستن پنجره جستجو
                   Navigator.pop(ctx);
-                  // لاجیک باز کردن جزئیات
-                  if(mounted) {
-                     ScaffoldMessenger.of(ctx).showSnackBar(
-                       SnackBar(content: Text('خودرو انتخاب شد: ${car['car_name']}'))
-                     );
+                  
+                  // ۲. گرفتن نام برند از دیتای خودرو
+                  String brandName = car['manufacturer_group'] ?? '';
+                  
+                  // ۳. هدایت به صفحه لیست خودروهای آن برند
+                  if (brandName.isNotEmpty) {
+                    Navigator.push(
+                      ctx,
+                      MaterialPageRoute(
+                        builder: (_) => BrandsCarsScreen(
+                          brandName: brandName,
+                          allCars: widget.allCars, // ارسال لیست کل ماشین‌ها برای فیلتر شدن
+                        ),
+                      ),
+                    );
+                  } else {
+                    // اگر برند ثبت نشده بود
+                    ScaffoldMessenger.of(ctx).showSnackBar(
+                       const SnackBar(content: Text('برند این خودرو مشخص نیست'))
+                    );
                   }
                 },
               );
@@ -1609,4 +1629,140 @@ class _SearchCarFormState extends State<_SearchCarForm> {
 // Placeholder classes (در پروژه اصلی حذف کنید)
 class PasswordScreen extends StatelessWidget { const PasswordScreen({Key? key, required this.mode}) : super(key: key); final PasswordMode mode; @override Widget build(BuildContext context) => const Scaffold(body: Center(child: Text('Password Screen'))); }
 enum PasswordMode { lockScreen, setPassword }
-class BrandsCarsScreen extends StatelessWidget { const BrandsCarsScreen({Key? key, required this.brandName}) : super(key: key); final String brandName; @override Widget build(BuildContext context) => Scaffold(appBar: AppBar(title: Text(brandName)), body: Center(child: Text(brandName))); }
+class BrandsCarsScreen extends StatefulWidget {
+  final String brandName;
+  final List<Map<String, dynamic>> allCars;
+
+  const BrandsCarsScreen({Key? key, required this.brandName, required this.allCars}) : super(key: key);
+
+  @override
+  State<BrandsCarsScreen> createState() => _BrandsCarsScreenState();
+}
+
+class _BrandsCarsScreenState extends State<BrandsCarsScreen> {
+  List<dynamic> _cars = [];
+  String _userPhone = '';
+
+  final Map<String, String> _fieldTitles = {
+    'manufacturer_group': 'گروه سازنده', 'car_name': 'نام خودرو', 'car_model': 'مدل',
+    'engine_number_location': 'محل حک موتور', 'engine_number_format': 'فرمت موتور',
+    'chassis_number_location': 'محل حک شاسی', 'chassis_number_format': 'فرمت شاسی',
+    'specs_plate_location': 'محل پلاک مشخصات', 'chassis_plate_location': 'محل پلاک شاسی',
+    'label_location': 'محل لیبل', 'vin_location': 'محل VIN', 'other_notes': 'توضیحات',
+  };
+
+  final List<String> _hiddenFields = [
+    'id', 'created_by', 'created_by_username', 'is_seed', 'is_deleted',
+    'created_at', 'updated_at', 'deleted_at', 'original_manufacturer_group',
+    'source_timestamp', 'source_user_id', 'source_user_phone', 'source_id'
+  ];
+
+  @override
+  void initState() {
+    super.initState();
+    _getUserData();
+    _filterCarsByBrand();
+  }
+
+  void _getUserData() async {
+    SharedPreferences prefs = await SharedPreferences.getInstance();
+    if(mounted) setState(() => _userPhone = prefs.getString('userPhone') ?? '');
+  }
+
+  void _filterCarsByBrand() {
+    setState(() {
+      _cars = widget.allCars.where((car) => 
+        car['manufacturer_group']?.toString().trim() == widget.brandName.trim()
+      ).toList();
+    });
+  }
+
+  void _shareCarInfo(Map<String, dynamic> car) {
+    String text = '🚗 اطلاعات خودرو (${widget.brandName})\n━━━━━━━━━━━━━━━━━━\n';
+    car.forEach((key, value) {
+      if (!_hiddenFields.contains(key) && value != null && value.toString().isNotEmpty) {
+        text += '🔹 ${_fieldTitles[key] ?? key}: $value\n';
+      }
+    });
+    text += '━━━━━━━━━━━━━━━━━━\n📎 ارسال شده از اپلیکیشن اصالت کار';
+    Share.share(text, subject: 'اطلاعات خودرو ${car['car_name'] ?? ''}');
+  }
+
+  void _showFullDetailsModal(Map<String, dynamic> car) {
+    final bool isDark = Theme.of(context).brightness == Brightness.dark;
+    showModalBottomSheet(
+      context: context, backgroundColor: Colors.transparent, isScrollControlled: true,
+      builder: (context) => Container(
+        height: MediaQuery.of(context).size.height * 0.85,
+        decoration: BoxDecoration(color: isDark ? const Color(0xFF1E1E1E) : Colors.white, borderRadius: const BorderRadius.vertical(top: Radius.circular(24))),
+        child: Column(
+          children: [
+            Padding(padding: const EdgeInsets.only(top: 12, bottom: 8), child: Container(width: 40, height: 4, decoration: BoxDecoration(color: Colors.grey.shade400, borderRadius: BorderRadius.circular(2)))),
+            Padding(padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 10), child: Row(children: [const Icon(Icons.directions_car_filled, color: AppColors.primary, size: 28), const SizedBox(width: 12), Expanded(child: Text(car['car_name'] ?? 'نامشخص', style: const TextStyle(fontFamily: 'Peyda', fontWeight: FontWeight.w800, fontSize: 18), overflow: TextOverflow.ellipsis)), IconButton(icon: const Icon(Icons.close, color: Colors.grey), onPressed: () => Navigator.pop(context))])),
+            const Divider(height: 1),
+            Expanded(child: ListView(padding: const EdgeInsets.all(20), children: car.entries.map((entry) {
+              if (_hiddenFields.contains(entry.key) || entry.value == null || entry.value.toString().isEmpty) return const SizedBox.shrink();
+              String title = _fieldTitles[entry.key] ?? entry.key;
+              return Container(margin: const EdgeInsets.only(bottom: 12), padding: const EdgeInsets.all(14), decoration: BoxDecoration(color: isDark ? const Color(0xFF2C2C2C) : const Color(0xFFF5F7FA), borderRadius: BorderRadius.circular(12)), child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [Text('$title: ', style: const TextStyle(fontFamily: 'Peyda', fontSize: 14, color: AppColors.textSecondary, fontWeight: FontWeight.w700)), Expanded(child: Text(entry.value.toString(), style: const TextStyle(fontFamily: 'Peyda', fontSize: 14, fontWeight: FontWeight.w600, height: 1.5)))]));
+            }).toList())),
+          ],
+        ),
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final bool isDark = Theme.of(context).brightness == Brightness.dark;
+    return Scaffold(
+      backgroundColor: isDark ? const Color(0xFF121212) : const Color(0xFFF5F7FA),
+      appBar: AppBar(backgroundColor: isDark ? const Color(0xFF1E1E1E) : Colors.white, elevation: 0, title: Text(widget.brandName, style: const TextStyle(fontFamily: 'Peyda', fontWeight: FontWeight.w700)), centerTitle: true),
+      body: _cars.isEmpty 
+          ? Center(child: Text('خودرویی یافت نشد', style: TextStyle(fontFamily: 'Peyda', color: isDark ? Colors.white54 : Colors.grey)))
+          : ListView.builder(
+              padding: const EdgeInsets.all(16), itemCount: _cars.length,
+              itemBuilder: (context, index) {
+                final car = _cars[index] as Map<String, dynamic>;
+                bool isOwner = (car['created_by_username'] == _userPhone);
+                bool isAdminCar = (car['created_by_username'] == 'admin' || car['is_seed'] == 1);
+                return Container(
+                  margin: const EdgeInsets.only(bottom: 16), padding: const EdgeInsets.all(16),
+                  decoration: BoxDecoration(color: isDark ? const Color(0xFF1E1E1E) : Colors.white, borderRadius: BorderRadius.circular(16), boxShadow: [BoxShadow(color: Colors.black.withOpacity(isDark ? 0.2 : 0.04), blurRadius: 8)]),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Row(children: [
+                        const Icon(Icons.directions_car_filled, color: AppColors.primary, size: 28), const SizedBox(width: 12),
+                        Expanded(child: Text(car['car_name'] ?? 'نامشخص', style: const TextStyle(fontFamily: 'Peyda', fontWeight: FontWeight.w800, fontSize: 16))),
+                        if (isAdminCar) Container(padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4), decoration: BoxDecoration(color: Colors.blue.shade50, borderRadius: BorderRadius.circular(8)), child: const Text('پایه ادمین', style: TextStyle(fontFamily: 'Peyda', fontSize: 10, color: Colors.blue, fontWeight: FontWeight.w700)))
+                        else if (isOwner) Container(padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4), decoration: BoxDecoration(color: Colors.green.shade50, borderRadius: BorderRadius.circular(8)), child: const Text('خودروی من', style: TextStyle(fontFamily: 'Peyda', fontSize: 10, color: Colors.green, fontWeight: FontWeight.w700))),
+                      ]),
+                      const Divider(height: 24),
+                      _buildInfoRow('مدل:', car['car_model'] ?? '-'), _buildInfoRow('محل حک موتور:', car['engine_number_location'] ?? '-'),
+                      _buildInfoRow('فرمت موتور:', car['engine_number_format'] ?? '-'), _buildInfoRow('محل حک شاسی:', car['chassis_number_location'] ?? '-'),
+                      _buildInfoRow('فرمت شاسی:', car['chassis_number_format'] ?? '-'), _buildInfoRow('محل پلاک مشخصات:', car['specs_plate_location'] ?? '-'),
+                      _buildInfoRow('محل پلاک شاسی:', car['chassis_plate_location'] ?? '-'), _buildInfoRow('محل لیبل:', car['label_location'] ?? '-'),
+                      _buildInfoRow('محل VIN:', car['vin_location'] ?? '-'),
+                      if (car['other_notes'] != null && car['other_notes'].toString().isNotEmpty) _buildInfoRow('توضیحات:', car['other_notes']),
+                      const Divider(height: 24),
+                      Wrap(spacing: 8, runSpacing: 8, alignment: WrapAlignment.end, children: [
+                        _buildActionButton(title: 'مشاهده کامل', icon: Icons.visibility_outlined, color: Colors.teal, onTap: () => _showFullDetailsModal(car)),
+                        _buildActionButton(title: 'اشتراک‌گذاری', icon: Icons.share_outlined, color: AppColors.primary, onTap: () => _shareCarInfo(car)),
+                        if (isOwner && !isAdminCar) _buildActionButton(title: 'ویرایش', icon: Icons.edit_outlined, color: Colors.orange, onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => AddCarScreen(carData: car)))),
+                      ]),
+                    ],
+                  ),
+                );
+              },
+            ),
+    );
+  }
+
+  Widget _buildInfoRow(String title, String value) {
+    return Padding(padding: const EdgeInsets.only(bottom: 8), child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [SizedBox(width: 120, child: Text(title, style: const TextStyle(fontFamily: 'Peyda', fontSize: 13, color: AppColors.textSecondary))), Expanded(child: Text(value, style: const TextStyle(fontFamily: 'Peyda', fontSize: 13, fontWeight: FontWeight.w600)))]));
+  }
+
+  Widget _buildActionButton({required String title, required IconData icon, required Color color, required VoidCallback onTap}) {
+    return Material(color: Colors.transparent, child: InkWell(onTap: onTap, borderRadius: BorderRadius.circular(10), child: Container(padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8), decoration: BoxDecoration(color: color.withOpacity(0.1), borderRadius: BorderRadius.circular(10), border: Border.all(color: color.withOpacity(0.5), width: 1)), child: Row(mainAxisSize: MainAxisSize.min, children: [Icon(icon, color: color, size: 18), const SizedBox(width: 6), Text(title, style: TextStyle(fontFamily: 'Peyda', color: color, fontWeight: FontWeight.w700, fontSize: 12))]))));
+  }
+}
