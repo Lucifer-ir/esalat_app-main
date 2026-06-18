@@ -19,9 +19,11 @@ class _BrandsCarsScreenState extends State<BrandsCarsScreen> {
   bool _isLoading = true;
   final String _apiUrl = 'https://esalatcar.ir/api.php';
   String _userPhone = '';
+  String _userId = '';
 
   // دیکشنری برای تبدیل نام فیلدهای دیتابیس به فارسی زیبا
   final Map<String, String> _fieldTitles = {
+    'id': 'شناسه',
     'manufacturer_group': 'گروه سازنده',
     'car_name': 'نام خودرو',
     'car_model': 'مدل',
@@ -29,19 +31,36 @@ class _BrandsCarsScreenState extends State<BrandsCarsScreen> {
     'engine_number_format': 'فرمت موتور',
     'chassis_number_location': 'محل حک شاسی',
     'chassis_number_format': 'فرمت شاسی',
-    'specs_plate_location': 'محل پلاک مشخصات', // فیلد جا افتاده
-    'chassis_plate_location': 'محل پلاک شاسی',   // فیلد جا افتاده
+    'specs_plate_location': 'محل پلاک مشخصات',
+    'chassis_plate_location': 'محل پلاک شاسی',
     'label_location': 'محل لیبل',
     'vin_location': 'محل VIN',
     'other_notes': 'توضیحات',
+    'created_by_username': 'ثبت شده توسط',
+    'created_at': 'تاریخ ثبت',
+    'original_manufacturer_group': 'گروه اصلی',
+    'is_seed': 'پایه',
+    'created_by': 'ثبت کننده',
   };
 
-  // فیلدهایی که نباید در لیست اطلاعات به کاربر نمایش داده شوند
+  // فیلدهایی که نباید نمایش داده شوند
   final List<String> _hiddenFields = [
-    'id', 'created_by', 'created_by_username', 'is_seed', 'is_deleted',
-    'created_at', 'updated_at', 'deleted_at', 'original_manufacturer_group',
-    'source_timestamp', 'source_user_id', 'source_user_phone', 'source_id'
+    'is_deleted',
+    'deleted_at',
+    'source_timestamp',
+    'source_user_id',
+    'source_user_phone',
+    'source_id',
+    'updated_at'
   ];
+
+  // لیست فیلدهایی که باید در کارت نمایش داده شوند (به ترتیب)
+  List<String> get _displayFields {
+    // این لیست از دیتاهای دریافتی ساخته میشه
+    if (_cars.isEmpty) return [];
+    final firstCar = _cars[0] as Map<String, dynamic>;
+    return firstCar.keys.where((key) => !_hiddenFields.contains(key)).toList();
+  }
 
   @override
   void initState() {
@@ -54,6 +73,7 @@ class _BrandsCarsScreenState extends State<BrandsCarsScreen> {
     SharedPreferences prefs = await SharedPreferences.getInstance();
     setState(() {
       _userPhone = prefs.getString('userPhone') ?? '';
+      _userId = prefs.getString('userId') ?? '';
     });
   }
 
@@ -62,7 +82,6 @@ class _BrandsCarsScreenState extends State<BrandsCarsScreen> {
       SharedPreferences prefs = await SharedPreferences.getInstance();
       String? sessionId = prefs.getString('PHPSESSID');
 
-      // --- بخش اول: بررسی دقیق نام برند ---
       debugPrint("=========================================");
       debugPrint("🔍 نام برند ارسالی به API: [${widget.brandName}]");
       debugPrint("=========================================");
@@ -72,7 +91,6 @@ class _BrandsCarsScreenState extends State<BrandsCarsScreen> {
         headers: { if (sessionId != null) 'Cookie': 'PHPSESSID=$sessionId' },
       );
 
-      // --- بخش دوم: بررسی دقیق جواب سرور ---
       debugPrint("📡 وضعیت پاسخ سرور: ${response.statusCode}");
       debugPrint("📄 بدنه پاسخ سرور: ${response.body}");
       debugPrint("=========================================");
@@ -80,12 +98,13 @@ class _BrandsCarsScreenState extends State<BrandsCarsScreen> {
       if (response.statusCode == 200) {
         final data = jsonDecode(response.body);
         if (data['success'] == true) {
-          if (mounted) setState(() { 
-            _cars = data['data']; 
-            _isLoading = false; 
-          });
+          if (mounted) {
+            setState(() { 
+              _cars = data['data']; 
+              _isLoading = false; 
+            });
+          }
         } else {
-          // اگر سرور پیام خطایی داد آن را نمایش بده
           debugPrint("❌ خطای برگشتی از سرور: ${data['message'] ?? 'نامشخص'}");
           if (mounted) setState(() => _isLoading = false);
         }
@@ -113,14 +132,22 @@ class _BrandsCarsScreenState extends State<BrandsCarsScreen> {
       if (response.statusCode == 200) {
         final data = jsonDecode(response.body);
         if (data['success'] == true && mounted) {
-          ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('خودرو با موفقیت حذف شد'), backgroundColor: Colors.green));
+          ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(content: Text('خودرو با موفقیت حذف شد'), backgroundColor: Colors.green)
+          );
           _fetchCars();
         } else if (mounted) {
-          ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(data['message'] ?? 'خطا در حذف'), backgroundColor: AppColors.danger));
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(content: Text(data['message'] ?? 'خطا در حذف'), backgroundColor: AppColors.danger)
+          );
         }
       }
     } catch (e) {
-      if (mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('خطا در ارتباط با سرور'), backgroundColor: AppColors.danger));
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('خطا در ارتباط با سرور'), backgroundColor: AppColors.danger)
+        );
+      }
     }
   }
 
@@ -130,20 +157,31 @@ class _BrandsCarsScreenState extends State<BrandsCarsScreen> {
     });
   }
 
-  // ساخت متن کامل برای اشتراک‌گذاری (پویا بر اساس تمام فیلدها)
+  // بررسی اینکه آیا کاربر مالک خودرو هست یا نه
+  bool _isOwner(Map<String, dynamic> car) {
+    // اگر کاربر ادمین است یا خودرو پایه است، مالک نیست
+    if (car['is_seed'] == 1 || car['created_by_username'] == 'admin') {
+      return false;
+    }
+    // بررسی با شماره موبایل
+    return car['created_by_username'] == _userPhone;
+  }
+
+  // ساخت متن کامل برای اشتراک‌گذاری
   String _buildShareText(Map<String, dynamic> car) {
-    String text = '🚗 اطلاعات خودرو ($widget.brandName)\n';
+    String text = '🚗 اطلاعات خودرو (${car['manufacturer_group'] ?? ''})\n';
     text += '━━━━━━━━━━━━━━━━━━\n';
     
-    car.forEach((key, value) {
-      if (!_hiddenFields.contains(key) && value != null && value.toString().isNotEmpty) {
-        String title = _fieldTitles[key] ?? key;
+    for (String field in _displayFields) {
+      String value = car[field]?.toString() ?? '';
+      String title = _fieldTitles[field] ?? field;
+      if (value.isNotEmpty) {
         text += '🔹 $title: $value\n';
       }
-    });
+    }
     
     text += '━━━━━━━━━━━━━━━━━━\n';
-    text += '📎 ارسال شده از اپلیکیشن عصارات کار';
+    text += '📎 ارسال شده از اپلیکیشن اصالت خودرو';
     return text;
   }
 
@@ -156,7 +194,7 @@ class _BrandsCarsScreenState extends State<BrandsCarsScreen> {
     );
   }
 
-  // مودال مشاهده کامل (پویا - هر فیلدی که باشه نشون میده)
+  // مودال مشاهده کامل
   void _showFullDetailsModal(Map<String, dynamic> car) {
     final bool isDark = Theme.of(context).brightness == Brightness.dark;
     
@@ -172,7 +210,6 @@ class _BrandsCarsScreenState extends State<BrandsCarsScreen> {
         ),
         child: Column(
           children: [
-            // دستگیره بالای مودال
             Padding(
               padding: const EdgeInsets.only(top: 12, bottom: 8),
               child: Container(
@@ -184,7 +221,6 @@ class _BrandsCarsScreenState extends State<BrandsCarsScreen> {
                 ),
               ),
             ),
-            // هدر مودال
             Padding(
               padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 10),
               child: Row(
@@ -206,21 +242,13 @@ class _BrandsCarsScreenState extends State<BrandsCarsScreen> {
               ),
             ),
             const Divider(height: 1),
-            // لیست اطلاعات کامل (ساخت پویا)
             Expanded(
               child: ListView(
                 padding: const EdgeInsets.all(20),
-                children: car.entries.map((entry) {
-                  String key = entry.key;
-                  var value = entry.value;
-                  
-                  // اگر فیلد مخفی بود یا خالی بود، نمایش نده
-                  if (_hiddenFields.contains(key) || value == null || value.toString().isEmpty) {
-                    return const SizedBox.shrink();
-                  }
-                  
-                  String title = _fieldTitles[key] ?? key;
-                  return _buildModalInfoRow(context, title, value.toString());
+                children: _displayFields.map((field) {
+                  String value = car[field]?.toString() ?? '';
+                  String title = _fieldTitles[field] ?? field;
+                  return _buildModalInfoRow(context, title, value.isNotEmpty ? value : '-');
                 }).toList(),
               ),
             ),
@@ -230,7 +258,6 @@ class _BrandsCarsScreenState extends State<BrandsCarsScreen> {
     );
   }
 
-  // ویجت ردیف‌های داخل مودال
   Widget _buildModalInfoRow(BuildContext context, String title, String value) {
     final bool isDark = Theme.of(context).brightness == Brightness.dark;
     return Container(
@@ -243,8 +270,29 @@ class _BrandsCarsScreenState extends State<BrandsCarsScreen> {
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text('$title: ', style: const TextStyle(fontFamily: 'Peyda', fontSize: 14, color: AppColors.textSecondary, fontWeight: FontWeight.w700)),
-          Expanded(child: Text(value, style: const TextStyle(fontFamily: 'Peyda', fontSize: 14, fontWeight: FontWeight.w600, height: 1.5))),
+          SizedBox(
+            width: 120,
+            child: Text(
+              '$title:', 
+              style: const TextStyle(
+                fontFamily: 'Peyda', 
+                fontSize: 14, 
+                color: AppColors.textSecondary, 
+                fontWeight: FontWeight.w700
+              )
+            ),
+          ),
+          Expanded(
+            child: Text(
+              value, 
+              style: const TextStyle(
+                fontFamily: 'Peyda', 
+                fontSize: 14, 
+                fontWeight: FontWeight.w600, 
+                height: 1.5
+              )
+            ),
+          ),
         ],
       ),
     );
@@ -292,7 +340,7 @@ class _BrandsCarsScreenState extends State<BrandsCarsScreen> {
                   itemBuilder: (context, index) {
                     final car = _cars[index] as Map<String, dynamic>;
                     
-                    bool isOwner = (car['created_by_username'] == _userPhone);
+                    bool isOwner = _isOwner(car);
                     bool isAdminCar = (car['created_by_username'] == 'admin' || car['is_seed'] == 1);
 
                     return Container(
@@ -311,7 +359,14 @@ class _BrandsCarsScreenState extends State<BrandsCarsScreen> {
                               const Icon(Icons.directions_car_filled, color: AppColors.primary, size: 28),
                               const SizedBox(width: 12),
                               Expanded(
-                                child: Text(car['car_name'] ?? 'نامشخص', style: const TextStyle(fontFamily: 'Peyda', fontWeight: FontWeight.w800, fontSize: 16)),
+                                child: Text(
+                                  car['car_name'] ?? 'نامشخص', 
+                                  style: const TextStyle(
+                                    fontFamily: 'Peyda', 
+                                    fontWeight: FontWeight.w800, 
+                                    fontSize: 16
+                                  )
+                                ),
                               ),
                               if (isAdminCar)
                                 Container(
@@ -330,18 +385,12 @@ class _BrandsCarsScreenState extends State<BrandsCarsScreen> {
                           
                           const Divider(height: 24),
 
-                          // نمایش همان فیلدهای اصلی در کارت (خلاصه)
-                          _buildInfoRow('مدل:', car['car_model'] ?? '-'),
-                          _buildInfoRow('محل حک موتور:', car['engine_number_location'] ?? '-'),
-                          _buildInfoRow('فرمت موتور:', car['engine_number_format'] ?? '-'),
-                          _buildInfoRow('محل حک شاسی:', car['chassis_number_location'] ?? '-'),
-                          _buildInfoRow('فرمت شاسی:', car['chassis_number_format'] ?? '-'),
-                          _buildInfoRow('محل پلاک مشخصات:', car['specs_plate_location'] ?? '-'), // اضافه شد
-                          _buildInfoRow('محل پلاک شاسی:', car['chassis_plate_location'] ?? '-'),   // اضافه شد
-                          _buildInfoRow('محل لیبل:', car['label_location'] ?? '-'),
-                          _buildInfoRow('محل VIN:', car['vin_location'] ?? '-'),
-                          if (car['other_notes'] != null && car['other_notes'].toString().isNotEmpty)
-                            _buildInfoRow('توضیحات:', car['other_notes']),
+                          // نمایش تمام فیلدهایی که از API اومدن
+                          ..._displayFields.map((field) {
+                            String value = car[field]?.toString() ?? '';
+                            String title = _fieldTitles[field] ?? field;
+                            return _buildInfoRow(title, value.isNotEmpty ? value : '-');
+                          }).toList(),
 
                           const Divider(height: 24),
 
@@ -350,15 +399,31 @@ class _BrandsCarsScreenState extends State<BrandsCarsScreen> {
                             runSpacing: 8,
                             alignment: WrapAlignment.end,
                             children: [
-                              // دکمه مشاهده کامل
-                              _buildActionButton(title: 'مشاهده کامل', icon: Icons.visibility_outlined, color: Colors.teal, onTap: () => _showFullDetailsModal(car)),
-                              
-                              // دکمه اشتراک‌گذاری اطلاعات متنی
-                              _buildActionButton(title: 'اشتراک‌گذاری', icon: Icons.share_outlined, color: AppColors.primary, onTap: () => _shareCarInfo(car)),
-                              
+                              _buildActionButton(
+                                title: 'مشاهده کامل', 
+                                icon: Icons.visibility_outlined, 
+                                color: Colors.teal, 
+                                onTap: () => _showFullDetailsModal(car)
+                              ),
+                              _buildActionButton(
+                                title: 'اشتراک‌گذاری', 
+                                icon: Icons.share_outlined, 
+                                color: AppColors.primary, 
+                                onTap: () => _shareCarInfo(car)
+                              ),
                               if (isOwner && !isAdminCar) ...[
-                                _buildActionButton(title: 'ویرایش', icon: Icons.edit_outlined, color: Colors.orange, onTap: () => _editCar(car)),
-                                _buildActionButton(title: 'حذف', icon: Icons.delete_outline, color: Colors.red, onTap: () => _showDeleteConfirmation(car['id'], car['car_name'] ?? '')),
+                                _buildActionButton(
+                                  title: 'ویرایش', 
+                                  icon: Icons.edit_outlined, 
+                                  color: Colors.orange, 
+                                  onTap: () => _editCar(car)
+                                ),
+                                _buildActionButton(
+                                  title: 'حذف', 
+                                  icon: Icons.delete_outline, 
+                                  color: Colors.red, 
+                                  onTap: () => _showDeleteConfirmation(car['id'], car['car_name'] ?? '')
+                                ),
                               ],
                             ],
                           )
@@ -372,12 +437,31 @@ class _BrandsCarsScreenState extends State<BrandsCarsScreen> {
 
   Widget _buildInfoRow(String title, String value) {
     return Padding(
-      padding: const EdgeInsets.only(bottom: 8),
+      padding: const EdgeInsets.only(bottom: 6),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          SizedBox(width: 120, child: Text(title, style: const TextStyle(fontFamily: 'Peyda', fontSize: 13, color: AppColors.textSecondary))),
-          Expanded(child: Text(value, style: const TextStyle(fontFamily: 'Peyda', fontSize: 13, fontWeight: FontWeight.w600))),
+          SizedBox(
+            width: 120, 
+            child: Text(
+              title, 
+              style: const TextStyle(
+                fontFamily: 'Peyda', 
+                fontSize: 13, 
+                color: AppColors.textSecondary
+              )
+            )
+          ),
+          Expanded(
+            child: Text(
+              value, 
+              style: const TextStyle(
+                fontFamily: 'Peyda', 
+                fontSize: 13, 
+                fontWeight: FontWeight.w600
+              )
+            ),
+          ),
         ],
       ),
     );
@@ -401,7 +485,15 @@ class _BrandsCarsScreenState extends State<BrandsCarsScreen> {
             children: [
               Icon(icon, color: color, size: 18),
               const SizedBox(width: 6),
-              Text(title, style: TextStyle(fontFamily: 'Peyda', color: color, fontWeight: FontWeight.w700, fontSize: 12)),
+              Text(
+                title, 
+                style: TextStyle(
+                  fontFamily: 'Peyda', 
+                  color: color, 
+                  fontWeight: FontWeight.w700, 
+                  fontSize: 12
+                )
+              ),
             ],
           ),
         ),
