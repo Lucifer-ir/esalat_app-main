@@ -23,12 +23,12 @@ dependencies:
   shimmer: ^3.0.0
   app_settings: ^5.1.1
   connectivity_plus: ^6.0.3
-  percent_indicator: ^4.2.3 # برای نیم دایره اشتراک
-  share_plus: ^7.2.1 # برای اشتراک گذاری متن دعوت
-  url_launcher: ^6.2.4 # برای باز کردن لینک درگاه پرداخت
-  cached_network_image: ^3.3.1 # برای لود کردن بنر تبلیغاتی با شیمر
-  app_links: ^6.1.4 # برای دریافت لینک بازگشت از درگاه پرداخت
-  shamsi_date: ^1.0.0 # برای تبدیل تاریخ میلادی به شمسی
+  percent_indicator: ^4.2.3     # برای نیم دایره اشتراک
+  share_plus: ^7.2.1            # برای اشتراک گذاری متن دعوت
+  url_launcher: ^6.2.4          # برای باز کردن لینک درگاه پرداخت
+  cached_network_image: ^3.3.1  # برای لود کردن بنر تبلیغاتی با شیمر
+  app_links: ^6.1.4             # برای دریافت لینک بازگشت از درگاه پرداخت
+  shamsi_date: ^1.0.0           # برای تبدیل تاریخ میلادی به شمسی
   lottie: ^3.1.0
   printing: ^5.14.3
   pdf: ^3.12.0
@@ -40,11 +40,10 @@ dev_dependencies:
     sdk: flutter
   flutter_lints: ^6.0.0
 
-# ✅ فقط یک بار flutter: نوشته شده و فونت‌ها و انیمیشن‌ها زیر مجموعه آن قرار گرفتند
 flutter:
   uses-material-design: true
 
-  # فعال کردن پوشه فونت‌ها
+  # فونت‌های پروژه
   fonts:
     - family: Peyda
       fonts:
@@ -54,7 +53,12 @@ flutter:
           weight: 500
         - asset: assets/fonts/Peyda-Bold.ttf
           weight: 700
+    - family: B Titr
+      fonts:
+        - asset: assets/fonts/B-Titr.ttf
+          weight: 700
 
-  # معرفی پوشه انیمیشن‌های لاتی
+  # فایل‌های asset (تصاویر، انیمیشن و ...)
   assets:
     - assets/animation/
+    - assets/fonts/

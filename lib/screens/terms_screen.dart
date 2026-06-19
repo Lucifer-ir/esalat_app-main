@@ -10,20 +10,25 @@ class TermsScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+
     return Scaffold(
-      backgroundColor: AppColors.background,
+      backgroundColor: isDark ? const Color(0xFF121212) : AppColors.background,
       appBar: AppBar(
-        backgroundColor: AppColors.surface,
+        backgroundColor: isDark ? const Color(0xFF1E1E1E) : AppColors.surface,
         elevation: 0,
         centerTitle: true,
         leading: IconButton(
-          icon: const Icon(Icons.arrow_back, color: AppColors.textPrimary),
+          icon: Icon(
+            Icons.arrow_back,
+            color: isDark ? Colors.white : AppColors.textPrimary,
+          ),
           onPressed: () => Navigator.pop(context),
         ),
         title: Text(
           title,
-          style: const TextStyle(
-            color: AppColors.textPrimary,
+          style: TextStyle(
+            color: isDark ? Colors.white : AppColors.textPrimary,
             fontWeight: FontWeight.w700,
             fontFamily: 'Peyda',
           ),
@@ -35,8 +40,8 @@ class TermsScreen extends StatelessWidget {
           child: Text(
             content,
             textAlign: TextAlign.right,
-            style: const TextStyle(
-              color: AppColors.textSecondary,
+            style: TextStyle(
+              color: isDark ? Colors.white70 : AppColors.textSecondary,
               fontSize: 14,
               height: 2.0,
               fontFamily: 'Peyda',

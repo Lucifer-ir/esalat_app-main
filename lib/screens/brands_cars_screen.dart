@@ -8,7 +8,17 @@ import 'add_car_screen.dart';
 
 class BrandsCarsScreen extends StatefulWidget {
   final String brandName;
-  const BrandsCarsScreen({Key? key, required this.brandName}) : super(key: key);
+  final List<Map<String, dynamic>> allCars;
+  final String userId;
+  final String userPhone;
+
+  const BrandsCarsScreen({
+    Key? key,
+    required this.brandName,
+    required this.allCars,
+    required this.userId,
+    required this.userPhone,
+  }) : super(key: key);
 
   @override
   State<BrandsCarsScreen> createState() => _BrandsCarsScreenState();
@@ -18,10 +28,7 @@ class _BrandsCarsScreenState extends State<BrandsCarsScreen> {
   List<dynamic> _cars = [];
   bool _isLoading = true;
   final String _apiUrl = 'https://esalatcar.ir/api.php';
-  String _userPhone = '';
-  String _userId = '';
 
-  // دیکشنری برای تبدیل نام فیلدهای دیتابیس به فارسی زیبا
   final Map<String, String> _fieldTitles = {
     'id': 'شناسه',
     'manufacturer_group': 'گروه سازنده',
@@ -43,7 +50,6 @@ class _BrandsCarsScreenState extends State<BrandsCarsScreen> {
     'created_by': 'ثبت کننده',
   };
 
-  // فیلدهایی که نباید نمایش داده شوند
   final List<String> _hiddenFields = [
     'is_deleted',
     'deleted_at',
@@ -54,65 +60,59 @@ class _BrandsCarsScreenState extends State<BrandsCarsScreen> {
     'updated_at'
   ];
 
-  // لیست فیلدهایی که باید در کارت نمایش داده شوند (به ترتیب)
-  List<String> get _displayFields {
-    // این لیست از دیتاهای دریافتی ساخته میشه
-    if (_cars.isEmpty) return [];
-    final firstCar = _cars[0] as Map<String, dynamic>;
-    return firstCar.keys.where((key) => !_hiddenFields.contains(key)).toList();
-  }
+  final List<String> _allDisplayFields = [
+    'car_name',
+    'manufacturer_group',
+    'car_model',
+    'engine_number_location',
+    'engine_number_format',
+    'chassis_number_location',
+    'chassis_number_format',
+    'specs_plate_location',
+    'chassis_plate_location',
+    'label_location',
+    'vin_location',
+    'other_notes',
+    'created_by_username',
+    'created_at',
+  ];
 
   @override
   void initState() {
     super.initState();
-    _getUserData();
-    _fetchCars();
+    _filterCarsByBrand();
   }
 
-  void _getUserData() async {
-    SharedPreferences prefs = await SharedPreferences.getInstance();
+  void _filterCarsByBrand() {
     setState(() {
-      _userPhone = prefs.getString('userPhone') ?? '';
-      _userId = prefs.getString('userId') ?? '';
+      _cars = widget.allCars.where((car) =>
+          car['manufacturer_group']?.toString().trim() == widget.brandName.trim()
+      ).toList();
+      _isLoading = false;
     });
   }
 
-  void _fetchCars() async {
-    try {
-      SharedPreferences prefs = await SharedPreferences.getInstance();
-      String? sessionId = prefs.getString('PHPSESSID');
-
-      debugPrint("=========================================");
-      debugPrint("🔍 نام برند ارسالی به API: [${widget.brandName}]");
-      debugPrint("=========================================");
-
-      final response = await http.get(
-        Uri.parse('$_apiUrl?action=getGroupCars&group=${Uri.encodeComponent(widget.brandName)}'),
-        headers: { if (sessionId != null) 'Cookie': 'PHPSESSID=$sessionId' },
-      );
-
-      debugPrint("📡 وضعیت پاسخ سرور: ${response.statusCode}");
-      debugPrint("📄 بدنه پاسخ سرور: ${response.body}");
-      debugPrint("=========================================");
-
-      if (response.statusCode == 200) {
-        final data = jsonDecode(response.body);
-        if (data['success'] == true) {
-          if (mounted) {
-            setState(() { 
-              _cars = data['data']; 
-              _isLoading = false; 
-            });
-          }
-        } else {
-          debugPrint("❌ خطای برگشتی از سرور: ${data['message'] ?? 'نامشخص'}");
-          if (mounted) setState(() => _isLoading = false);
-        }
-      }
-    } catch (e) {
-      debugPrint("❌ خطا در ارتباط: $e");
-      if (mounted) setState(() => _isLoading = false);
+  bool _isOwner(Map<String, dynamic> car) {
+    // اگر خودرو توسط ادمین ثبت شده باشد یا پایه باشد، مالک نیست
+    if (car['is_seed'] == 1 || car['created_by_username'] == 'admin') {
+      return false;
     }
+    
+    // بررسی با userId که از home_screen ارسال شده
+    String? carCreatedBy = car['created_by']?.toString();
+    String? carCreatedByUsername = car['created_by_username']?.toString();
+    
+    // اگر created_by با userId کاربر برابر باشد
+    if (carCreatedBy == widget.userId) {
+      return true;
+    }
+    
+    // اگر created_by_username با شماره تلفن کاربر برابر باشد
+    if (carCreatedByUsername == widget.userPhone) {
+      return true;
+    }
+    
+    return false;
   }
 
   void _deleteCar(int carId) async {
@@ -135,7 +135,7 @@ class _BrandsCarsScreenState extends State<BrandsCarsScreen> {
           ScaffoldMessenger.of(context).showSnackBar(
             const SnackBar(content: Text('خودرو با موفقیت حذف شد'), backgroundColor: Colors.green)
           );
-          _fetchCars();
+          _filterCarsByBrand();
         } else if (mounted) {
           ScaffoldMessenger.of(context).showSnackBar(
             SnackBar(content: Text(data['message'] ?? 'خطا در حذف'), backgroundColor: AppColors.danger)
@@ -153,26 +153,15 @@ class _BrandsCarsScreenState extends State<BrandsCarsScreen> {
 
   void _editCar(Map<String, dynamic> car) {
     Navigator.push(context, MaterialPageRoute(builder: (_) => AddCarScreen(carData: car))).then((isUpdated) {
-      if (isUpdated == true) _fetchCars();
+      if (isUpdated == true) _filterCarsByBrand();
     });
   }
 
-  // بررسی اینکه آیا کاربر مالک خودرو هست یا نه
-  bool _isOwner(Map<String, dynamic> car) {
-    // اگر کاربر ادمین است یا خودرو پایه است، مالک نیست
-    if (car['is_seed'] == 1 || car['created_by_username'] == 'admin') {
-      return false;
-    }
-    // بررسی با شماره موبایل
-    return car['created_by_username'] == _userPhone;
-  }
-
-  // ساخت متن کامل برای اشتراک‌گذاری
   String _buildShareText(Map<String, dynamic> car) {
-    String text = '🚗 اطلاعات خودرو (${car['manufacturer_group'] ?? ''})\n';
+    String text = '🚗 اطلاعات خودرو (${widget.brandName})\n';
     text += '━━━━━━━━━━━━━━━━━━\n';
     
-    for (String field in _displayFields) {
+    for (String field in _allDisplayFields) {
       String value = car[field]?.toString() ?? '';
       String title = _fieldTitles[field] ?? field;
       if (value.isNotEmpty) {
@@ -185,7 +174,6 @@ class _BrandsCarsScreenState extends State<BrandsCarsScreen> {
     return text;
   }
 
-  // اشتراک‌گذاری مستقیم
   void _shareCarInfo(Map<String, dynamic> car) {
     final shareText = _buildShareText(car);
     Share.share(
@@ -194,7 +182,6 @@ class _BrandsCarsScreenState extends State<BrandsCarsScreen> {
     );
   }
 
-  // مودال مشاهده کامل
   void _showFullDetailsModal(Map<String, dynamic> car) {
     final bool isDark = Theme.of(context).brightness == Brightness.dark;
     
@@ -245,10 +232,11 @@ class _BrandsCarsScreenState extends State<BrandsCarsScreen> {
             Expanded(
               child: ListView(
                 padding: const EdgeInsets.all(20),
-                children: _displayFields.map((field) {
+                children: _allDisplayFields.map((field) {
                   String value = car[field]?.toString() ?? '';
                   String title = _fieldTitles[field] ?? field;
-                  return _buildModalInfoRow(context, title, value.isNotEmpty ? value : '-');
+                  if (value.isEmpty) return const SizedBox.shrink();
+                  return _buildModalInfoRow(context, title, value);
                 }).toList(),
               ),
             ),
@@ -311,7 +299,10 @@ class _BrandsCarsScreenState extends State<BrandsCarsScreen> {
           TextButton(onPressed: () => Navigator.pop(context), child: const Text('انصراف', style: TextStyle(fontFamily: 'Peyda'))),
           ElevatedButton(
             style: ElevatedButton.styleFrom(backgroundColor: Colors.red, shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12))),
-            onPressed: () { Navigator.pop(context); _deleteCar(carId); },
+            onPressed: () { 
+              Navigator.pop(context); 
+              _deleteCar(carId); 
+            },
             child: const Text('حذف کنیم', style: TextStyle(fontFamily: 'Peyda', color: Colors.white, fontWeight: FontWeight.w700)),
           ),
         ],
@@ -322,6 +313,11 @@ class _BrandsCarsScreenState extends State<BrandsCarsScreen> {
   @override
   Widget build(BuildContext context) {
     final bool isDark = Theme.of(context).brightness == Brightness.dark;
+    
+    // برای دیباگ - نمایش اطلاعات کاربر
+    debugPrint("User ID: ${widget.userId}");
+    debugPrint("User Phone: ${widget.userPhone}");
+    
     return Scaffold(
       backgroundColor: isDark ? const Color(0xFF121212) : const Color(0xFFF5F7FA),
       appBar: AppBar(
@@ -333,7 +329,7 @@ class _BrandsCarsScreenState extends State<BrandsCarsScreen> {
       body: _isLoading 
           ? const Center(child: CircularProgressIndicator(color: AppColors.primary))
           : _cars.isEmpty 
-              ? Center(child: Text('خودروی یافت نشد', style: TextStyle(fontFamily: 'Peyda', color: isDark ? Colors.white54 : Colors.grey)))
+              ? Center(child: Text('خودرویی یافت نشد', style: TextStyle(fontFamily: 'Peyda', color: isDark ? Colors.white54 : Colors.grey)))
               : ListView.builder(
                   padding: const EdgeInsets.all(16),
                   itemCount: _cars.length,
@@ -342,6 +338,9 @@ class _BrandsCarsScreenState extends State<BrandsCarsScreen> {
                     
                     bool isOwner = _isOwner(car);
                     bool isAdminCar = (car['created_by_username'] == 'admin' || car['is_seed'] == 1);
+                    
+                    // برای دیباگ
+                    debugPrint("Car: ${car['car_name']}, Created By: ${car['created_by']}, Created By Username: ${car['created_by_username']}, Is Owner: $isOwner");
 
                     return Container(
                       margin: const EdgeInsets.only(bottom: 16),
@@ -385,11 +384,11 @@ class _BrandsCarsScreenState extends State<BrandsCarsScreen> {
                           
                           const Divider(height: 24),
 
-                          // نمایش تمام فیلدهایی که از API اومدن
-                          ..._displayFields.map((field) {
+                          ..._allDisplayFields.map((field) {
                             String value = car[field]?.toString() ?? '';
                             String title = _fieldTitles[field] ?? field;
-                            return _buildInfoRow(title, value.isNotEmpty ? value : '-');
+                            if (value.isEmpty) return const SizedBox.shrink();
+                            return _buildInfoRow(title, value);
                           }).toList(),
 
                           const Divider(height: 24),
@@ -411,7 +410,8 @@ class _BrandsCarsScreenState extends State<BrandsCarsScreen> {
                                 color: AppColors.primary, 
                                 onTap: () => _shareCarInfo(car)
                               ),
-                              if (isOwner && !isAdminCar) ...[
+                              // دکمه‌های ویرایش و حذف فقط برای مالک خودرو
+                              if (isOwner) ...[
                                 _buildActionButton(
                                   title: 'ویرایش', 
                                   icon: Icons.edit_outlined, 
