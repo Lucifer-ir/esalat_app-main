@@ -1,5 +1,5 @@
 // lib/screens/auth_screen.dart
-import '../core/app_theme.dart'; // فقط از این فایل استفاده کنید
+import '../core/app_theme.dart';
 import 'dart:async';
 import 'dart:convert';
 import 'package:flutter/material.dart';
@@ -8,7 +8,8 @@ import 'package:http/http.dart' as http;
 import 'package:lottie/lottie.dart';
 import '../main.dart';
 import 'terms_screen.dart';
-import 'home_screen.dart'; // این خط را اضافه کنید
+import 'home_screen.dart';
+import '../services/auth_service.dart';
 
 class AuthScreen extends StatefulWidget {
   const AuthScreen({Key? key}) : super(key: key);
@@ -55,9 +56,8 @@ class _AuthScreenState extends State<AuthScreen> {
   }
 
   void _checkLoginStatus() async {
-    SharedPreferences prefs = await SharedPreferences.getInstance();
-    bool isLoggedIn = prefs.getBool('isLoggedIn') ?? false;
-    if (isLoggedIn && mounted) {
+    await authService.loadSession();
+    if (authService.isLoggedIn && mounted) {
       Navigator.pushReplacement(
         context,
         MaterialPageRoute(
@@ -449,30 +449,46 @@ class _PhoneScreenState extends State<PhoneScreen> {
                           onPressed: _isLoadingBtn
                               ? null
                               : () async {
-                                  if (_phoneController.text.length != 11) {
-                                    _showAlert(
-                                      'شماره موبایل نامعتبر است',
-                                      isError: true,
-                                    );
+                                  final String phone = _phoneController.text.trim();
+                                  
+                                  if (phone.isEmpty) {
+                                    _showAlert('لطفاً شماره موبایل را وارد کنید', isError: true);
                                     return;
                                   }
 
                                   setState(() => _isLoadingBtn = true);
-                                  await Future.delayed(
-                                    const Duration(milliseconds: 500),
-                                  );
-                                  setState(() => _isLoadingBtn = false);
-
-                                  if (mounted) {
-                                    Navigator.push(
-                                      context,
-                                      MaterialPageRoute(
-                                        builder: (_) => OtpScreen(
-                                          phone: _phoneController.text,
-                                        ),
-                                        fullscreenDialog: true,
-                                      ),
+                                  
+                                  try {
+                                    final response = await http.get(
+                                      Uri.parse('https://esalatcar.ir/app_login.php?action=send_otp&phone=$phone'),
                                     );
+
+                                    print('Response status: ${response.statusCode}');
+                                    print('Response body: ${response.body}');
+
+                                    if (response.statusCode == 200) {
+                                      final data = jsonDecode(response.body);
+                                      if (data['status'] == 'success') {
+                                        if (mounted) {
+                                          Navigator.push(
+                                            context,
+                                            MaterialPageRoute(
+                                              builder: (_) => OtpScreen(phone: phone),
+                                              fullscreenDialog: true,
+                                            ),
+                                          );
+                                        }
+                                      } else {
+                                        _showAlert(data['message'] ?? 'خطا در ارسال کد', isError: true);
+                                      }
+                                    } else {
+                                      _showAlert('خطا در ارتباط با سرور (کد: ${response.statusCode})', isError: true);
+                                    }
+                                  } catch (e) {
+                                    print('Error: $e');
+                                    _showAlert('خطا در اتصال به اینترنت', isError: true);
+                                  } finally {
+                                    if (mounted) setState(() => _isLoadingBtn = false);
                                   }
                                 },
                           style: ElevatedButton.styleFrom(
@@ -671,9 +687,30 @@ class _OtpScreenState extends State<OtpScreen> {
     });
   }
 
-  void _resendCode() {
-    _startTimer();
-    _showAlert('کد مجدداً ارسال شد (کد ثابت: 1234)');
+  void _resendCode() async {
+    setState(() => _isVerifying = true);
+    
+    try {
+      final response = await http.get(
+        Uri.parse('https://esalatcar.ir/app_login.php?action=send_otp&phone=${widget.phone}'),
+      );
+
+      if (response.statusCode == 200) {
+        final data = jsonDecode(response.body);
+        if (data['status'] == 'success') {
+          _startTimer();
+          _showAlert('کد مجدداً ارسال شد');
+        } else {
+          _showAlert(data['message'] ?? 'خطا در ارسال کد', isError: true);
+        }
+      } else {
+        _showAlert('خطا در ارتباط با سرور', isError: true);
+      }
+    } catch (e) {
+      _showAlert('خطا در اتصال به اینترنت', isError: true);
+    } finally {
+      if (mounted) setState(() => _isVerifying = false);
+    }
   }
 
   String _getOtpCode() => _otpControllers.map((c) => c.text).join();
@@ -695,61 +732,203 @@ class _OtpScreenState extends State<OtpScreen> {
       return;
     }
 
-    if (code != '1234') {
-      _showAlert('کد تایید اشتباه است', isError: true);
-      _clearOtp();
-      return;
-    }
-
     setState(() => _isVerifying = true);
 
     try {
-      final response = await http.post(
-        Uri.parse('https://esalatcar.ir/app_login.php'),
-        body: {
-          'username': widget.phone,
-          'password': '1234',
-        },
+      final response = await http.get(
+        Uri.parse('https://esalatcar.ir/app_login.php?action=verify_otp&phone=${widget.phone}&code=$code'),
       );
+
+      print('Verify Response status: ${response.statusCode}');
+      print('Verify Response body: ${response.body}');
 
       if (response.statusCode == 200) {
         final data = jsonDecode(response.body);
-        String? rawCookie = response.headers['set-cookie'];
-        String? sessionId;
+        
+        if (data['status'] == 'success') {
+          String? rawCookie = response.headers['set-cookie'];
+          String? sessionId;
 
-        if (rawCookie != null && rawCookie.contains('PHPSESSID=')) {
-          sessionId = rawCookie.split('PHPSESSID=')[1].split(';')[0];
-        }
+          if (rawCookie != null && rawCookie.contains('PHPSESSID=')) {
+            sessionId = rawCookie.split('PHPSESSID=')[1].split(';')[0];
+          }
 
-        SharedPreferences prefs = await SharedPreferences.getInstance();
-        if (sessionId != null) await prefs.setString('PHPSESSID', sessionId);
-
-        await prefs.setBool('isLoggedIn', true);
-        await prefs.setString('userPhone', widget.phone);
-
-        bool hasSub = data['success'] == true;
-        await prefs.setBool('hasActiveSubscription', hasSub);
-
-        DateTime expireDate = DateTime.now().add(const Duration(days: 90));
-        await prefs.setString('subExpire', expireDate.toIso8601String());
-
-        if (mounted) {
-          _timer?.cancel();
-          Navigator.pushAndRemoveUntil(
-            context,
-            MaterialPageRoute(
-              builder: (_) => HomeScreen(themeNotifier: themeNotifier),
-            ),
-            (route) => false,
+          await authService.saveSession(
+            sessionId: sessionId ?? '',
+            userPhone: widget.phone,
+            userId: data['user']['id']?.toString() ?? '',
           );
+
+          SharedPreferences prefs = await SharedPreferences.getInstance();
+          await prefs.setBool('isLoggedIn', true);
+          
+          bool isNewUser = data['user']['is_new_user'] ?? false;
+          int days = data['user']['remaining_days'] ?? 0;
+          
+          // تبدیل int به bool
+          int appPurchasedInt = data['user']['app_purchased'] ?? 0;
+          bool appPurchased = appPurchasedInt == 1;
+          
+          await prefs.setInt('remainingDays', days);
+          await prefs.setBool('hasActiveSubscription', days > 0);
+          await prefs.setBool('appPurchased', appPurchased);
+          await prefs.setBool('isNewUser', isNewUser);
+
+          print('isNewUser: $isNewUser, appPurchased: $appPurchased, days: $days');
+
+          if (isNewUser && !appPurchased) {
+            _showPurchaseDialog();
+          } else {
+            _navigateToHome();
+          }
+        } else {
+          _showAlert(data['message'] ?? 'خطا در تایید کد', isError: true);
+          _clearOtp();
         }
       } else {
-        _showAlert('خطا در ارتباط با سرور', isError: true);
+        _showAlert('خطا در ارتباط با سرور (کد: ${response.statusCode})', isError: true);
       }
     } catch (e) {
+      print('Error: $e');
       _showAlert('خطا در اتصال به اینترنت', isError: true);
     } finally {
       if (mounted) setState(() => _isVerifying = false);
+    }
+  }
+
+  void _showPurchaseDialog() {
+    showDialog(
+      context: context,
+      barrierDismissible: false,
+      builder: (context) => AlertDialog(
+        title: const Text('خرید اپلیکیشن و اشتراک'),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            const Text('برای استفاده از اپلیکیشن باید موارد زیر را خریداری کنید:'),
+            const SizedBox(height: 12),
+            Container(
+              padding: const EdgeInsets.all(12),
+              decoration: BoxDecoration(
+                color: Colors.grey.shade50,
+                borderRadius: BorderRadius.circular(8),
+              ),
+              child: Column(
+                children: [
+                  Row(
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    children: const [
+                      Text('قیمت اپلیکیشن:'),
+                      Text('۲۹۹,۰۰۰ تومان', style: TextStyle(fontWeight: FontWeight.bold)),
+                    ],
+                  ),
+                  const Divider(),
+                  Row(
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    children: const [
+                      Text('اشتراک یک ماهه:'),
+                      Text('۳۹۹,۰۰۰ تومان', style: TextStyle(fontWeight: FontWeight.bold)),
+                    ],
+                  ),
+                  const Divider(),
+                  Row(
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    children: const [
+                      Text('مجموع:'),
+                      Text('۶۹۸,۰۰۰ تومان', style: TextStyle(fontWeight: FontWeight.bold, color: Colors.orange)),
+                    ],
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(height: 16),
+            const Text(
+              'لطفاً رسید واریز را ارسال کنید تا اشتراک شما فعال شود.',
+              style: TextStyle(fontSize: 12, color: Colors.grey),
+            ),
+          ],
+        ),
+        actions: [
+          TextButton(
+            onPressed: () {
+              Navigator.pop(context);
+              _navigateToHome();
+            },
+            child: const Text('بعدا'),
+          ),
+          ElevatedButton(
+            onPressed: () {
+              Navigator.pop(context);
+              _showReceiptUploadDialog();
+            },
+            style: ElevatedButton.styleFrom(
+              backgroundColor: AppColors.primary,
+            ),
+            child: const Text('ارسال رسید'),
+          ),
+        ],
+      ),
+    );
+  }
+
+  void _showReceiptUploadDialog() {
+    showDialog(
+      context: context,
+      barrierDismissible: false,
+      builder: (context) => AlertDialog(
+        title: const Text('ارسال رسید'),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            const Text('لطفاً تصویر رسید واریز را انتخاب کنید:'),
+            const SizedBox(height: 12),
+            ElevatedButton.icon(
+              onPressed: () {
+                _showAlert('قابلیت انتخاب تصویر به زودی اضافه می‌شود');
+              },
+              icon: const Icon(Icons.image),
+              label: const Text('انتخاب تصویر'),
+              style: ElevatedButton.styleFrom(
+                backgroundColor: AppColors.primary,
+              ),
+            ),
+          ],
+        ),
+        actions: [
+          TextButton(
+            onPressed: () {
+              Navigator.pop(context);
+              _navigateToHome();
+            },
+            child: const Text('بعدا'),
+          ),
+          ElevatedButton(
+            onPressed: () {
+              Navigator.pop(context);
+              _showAlert('رسید با موفقیت ارسال شد');
+              _navigateToHome();
+            },
+            style: ElevatedButton.styleFrom(
+              backgroundColor: AppColors.primary,
+            ),
+            child: const Text('ارسال'),
+          ),
+        ],
+      ),
+    );
+  }
+
+  void _navigateToHome() {
+    if (mounted) {
+      _timer?.cancel();
+      Navigator.pushAndRemoveUntil(
+        context,
+        MaterialPageRoute(
+          builder: (_) => HomeScreen(themeNotifier: themeNotifier),
+        ),
+        (route) => false,
+      );
     }
   }
 
@@ -839,7 +1018,7 @@ class _OtpScreenState extends State<OtpScreen> {
                             );
                           } else {
                             return GestureDetector(
-                              onTap: _resendCode,
+                              onTap: _isVerifying ? null : _resendCode,
                               child: Container(
                                 padding: const EdgeInsets.symmetric(
                                   horizontal: 12,
@@ -849,14 +1028,23 @@ class _OtpScreenState extends State<OtpScreen> {
                                   color: isDark ? const Color(0xFF2D3748) : AppColors.mattedGrey,
                                   borderRadius: BorderRadius.circular(8),
                                 ),
-                                child: const Text(
-                                  'ارسال مجدد',
-                                  style: TextStyle(
-                                    fontWeight: FontWeight.bold,
-                                    color: AppColors.primary,
-                                    fontFamily: 'Peyda',
-                                  ),
-                                ),
+                                child: _isVerifying
+                                    ? const SizedBox(
+                                        width: 16,
+                                        height: 16,
+                                        child: CircularProgressIndicator(
+                                          strokeWidth: 2,
+                                          color: AppColors.primary,
+                                        ),
+                                      )
+                                    : const Text(
+                                        'ارسال مجدد',
+                                        style: TextStyle(
+                                          fontWeight: FontWeight.bold,
+                                          color: AppColors.primary,
+                                          fontFamily: 'Peyda',
+                                        ),
+                                      ),
                               ),
                             );
                           }

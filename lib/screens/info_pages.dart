@@ -12,37 +12,53 @@ class InfoPage extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final isDark = theme.brightness == Brightness.dark;
+
     return Scaffold(
-      backgroundColor: const Color(0xFFF5F7FA),
+      backgroundColor: isDark ? const Color(0xFF121212) : const Color(0xFFF5F7FA),
       appBar: AppBar(
-        backgroundColor: Colors.white,
+        backgroundColor: isDark ? const Color(0xFF1E1E1E) : Colors.white,
         elevation: 0,
         centerTitle: true,
         leading: IconButton(
-          icon: const Icon(Icons.arrow_back, color: AppColors.textPrimary),
+          icon: Icon(Icons.arrow_back, color: isDark ? Colors.white : AppColors.textPrimary),
           onPressed: () => Navigator.pop(context),
         ),
-        title: Text(title, style: const TextStyle(color: AppColors.textPrimary, fontFamily: 'Peyda', fontWeight: FontWeight.w700)),
+        title: Text(
+          title,
+          style: TextStyle(
+            color: isDark ? Colors.white : AppColors.textPrimary,
+            fontFamily: 'Peyda',
+            fontWeight: FontWeight.w700,
+          ),
+        ),
       ),
       body: ListView.separated(
         padding: const EdgeInsets.all(16),
         itemCount: sections.length,
         separatorBuilder: (context, index) => const SizedBox(height: 12),
         itemBuilder: (context, index) {
-          return _buildSectionCard(sections[index]);
+          return _buildSectionCard(sections[index], isDark, theme);
         },
       ),
     );
   }
 
-  Widget _buildSectionCard(InfoSection section) {
+  Widget _buildSectionCard(InfoSection section, bool isDark, ThemeData theme) {
     return Container(
       width: double.infinity,
       padding: const EdgeInsets.all(20),
       decoration: BoxDecoration(
-        color: Colors.white,
+        color: isDark ? const Color(0xFF1E1E1E) : Colors.white,
         borderRadius: BorderRadius.circular(16),
-        boxShadow: [BoxShadow(color: Colors.black.withOpacity(0.03), blurRadius: 10, offset: const Offset(0, 4))],
+        boxShadow: [
+          BoxShadow(
+            color: isDark ? Colors.black.withOpacity(0.3) : Colors.black.withOpacity(0.03),
+            blurRadius: 10,
+            offset: const Offset(0, 4),
+          ),
+        ],
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -54,11 +70,11 @@ class InfoPage extends StatelessWidget {
               Expanded(
                 child: Text(
                   section.heading,
-                  style: const TextStyle(
+                  style: TextStyle(
                     fontFamily: 'Peyda',
                     fontWeight: FontWeight.w700,
                     fontSize: 16,
-                    color: AppColors.textPrimary,
+                    color: isDark ? Colors.white : AppColors.textPrimary,
                   ),
                 ),
               ),
@@ -68,11 +84,11 @@ class InfoPage extends StatelessWidget {
           Text(
             section.content,
             textAlign: TextAlign.right,
-            style: const TextStyle(
+            style: TextStyle(
               fontFamily: 'Peyda',
               fontSize: 14,
               height: 1.8,
-              color: AppColors.textSecondary,
+              color: isDark ? Colors.white70 : AppColors.textSecondary,
             ),
           ),
         ],
@@ -110,7 +126,7 @@ class AboutUsScreen extends StatelessWidget {
         ),
         InfoSection(
           heading: 'توسعه‌دهندگان',
-          content: 'این اپلیکیشن توسط تیم طراحی و توسعه JAM Programmer طراحی و پیاده‌سازی شده است.\nوبسایت: jamprogrammer.ir',
+          content: 'این اپلیکیشن توسط تیم طراحی و توسعه وب‌سرا (Websera) طراحی و پیاده‌سازی شده است.\n🌐 وبسایت: websera.ir',
         ),
       ],
     );
@@ -136,7 +152,7 @@ class ContactUsScreen extends StatelessWidget {
         ),
         InfoSection(
           heading: 'پست الکترونیک',
-          content: 'support@esalatkhodro.ir\nبرای مکاتبات رسمی و اداری از این ایمیل استفاده نمایید.',
+          content: 'support@esalatcar.ir\nبرای مکاتبات رسمی و اداری از این ایمیل استفاده نمایید.',
         ),
         InfoSection(
           heading: 'آدرس دفتر',

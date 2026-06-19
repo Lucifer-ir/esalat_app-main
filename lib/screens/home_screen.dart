@@ -19,6 +19,7 @@ import 'add_car_screen.dart';
 import 'accident_form_screen.dart';
 import 'expertise_form_screen.dart';
 import 'damage_form_screen.dart';
+import 'subscription_screen.dart';
 
 class ArchiveDatabase {
   static final List<Map<String, dynamic>> _reports = [];
@@ -423,7 +424,7 @@ class _HomeScreenState extends State<HomeScreen> {
         );
     }
   }
-
+  
   void _handleBrandTap(String title) {
     if (!_hasSubscription) { _showForceSubscriptionDialog(); return; }
     Navigator.push(
@@ -555,6 +556,7 @@ class _HomeScreenState extends State<HomeScreen> {
                 child: ElevatedButton(
                   onPressed: () {
                     Navigator.pop(ctx);
+                    // این خط را به اشتراک واقعی تغییر دهید
                     Navigator.push(
                       context,
                       MaterialPageRoute(builder: (_) => const SubscriptionScreen()),
@@ -1631,17 +1633,6 @@ class NotificationsScreen extends StatelessWidget {
     return Scaffold(
       appBar: AppBar(title: const Text('اعلانات')),
       body: const Center(child: Text('صفحه اعلانات')),
-    );
-  }
-}
-
-class SubscriptionScreen extends StatelessWidget {
-  const SubscriptionScreen({Key? key}) : super(key: key);
-  @override
-  Widget build(BuildContext context) {
-    return Scaffold(
-      appBar: AppBar(title: const Text('اشتراک')),
-      body: const Center(child: Text('صفحه اشتراک')),
     );
   }
 }

@@ -3,6 +3,8 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:percent_indicator/percent_indicator.dart';
 import 'package:share_plus/share_plus.dart';
 import 'package:shamsi_date/shamsi_date.dart';
+import 'package:http/http.dart' as http;
+import 'dart:convert';
 import '../core/app_theme.dart';
 import 'password_screen.dart';
 import 'auth_screen.dart';
@@ -10,7 +12,6 @@ import 'info_pages.dart';
 import 'user_info_screen.dart';
 import 'subscription_screen.dart';
 import 'fine_inquiry_screen.dart';
-// import 'wallet_screen.dart'; // کامنت شده
 
 class ProfileScreen extends StatefulWidget {
   const ProfileScreen({Key? key}) : super(key: key);
@@ -20,10 +21,14 @@ class ProfileScreen extends StatefulWidget {
 }
 
 class _ProfileScreenState extends State<ProfileScreen> {
+  final String _apiUrl = 'https://esalatcar.ir/api.php';
+  final String _appPurchaseUrl = 'https://esalatcar.ir/app_purchase.php';
+  
   int _daysLeft = 0;
   DateTime? _expireDate;
   bool _isActive = false;
-  // int _walletBalance = 0; // کامنت شده
+  bool _isAppPurchased = false;
+  bool _isLoading = true;
   
   String _subscriptionPrice = 'در حال بارگذاری...';
   String _appPrice = 'در حال بارگذاری...';
@@ -34,38 +39,167 @@ class _ProfileScreenState extends State<ProfileScreen> {
     _loadData();
   }
 
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    // هر بار که صفحه نمایش داده میشه، اطلاعات رو از سرور بگیر
+    _loadData();
+  }
+
   Future<void> _loadData() async {
-    SharedPreferences prefs = await SharedPreferences.getInstance();
+    setState(() => _isLoading = true);
     
-    // بارگذاری اطلاعات اشتراک
-    String? expireStr = prefs.getString('subExpire');
-    String? subPrice = prefs.getString('monthly_subscription_price');
-    String? appPriceStr = prefs.getString('app_purchase_price');
-    
-    // بارگذاری موجودی کیف پول - کامنت شده
-    // int balance = prefs.getInt('walletBalance') ?? 0;
-    
-    if (expireStr != null) {
-      DateTime expire = DateTime.parse(expireStr);
-      int diff = expire.difference(DateTime.now()).inDays;
-      if(mounted) {
-        setState(() {
-          _expireDate = expire;
-          _isActive = diff > 0;
-          _daysLeft = diff > 0 ? diff : 0;
-          _subscriptionPrice = subPrice ?? 'رایگان';
-          _appPrice = appPriceStr ?? 'رایگان';
-          // _walletBalance = balance; // کامنت شده
-        });
+    try {
+      SharedPreferences prefs = await SharedPreferences.getInstance();
+      String? sessionId = prefs.getString('PHPSESSID');
+      
+      if (sessionId == null) {
+        setState(() => _isLoading = false);
+        return;
       }
-    } else {
-      if(mounted) {
-        setState(() {
-          _subscriptionPrice = subPrice ?? 'رایگان';
-          _appPrice = appPriceStr ?? 'رایگان';
-          // _walletBalance = balance; // کامنت شده
-        });
+      
+      // ✅ 1. دریافت اطلاعات اشتراک از api.php
+      await _fetchSubscriptionInfo(sessionId);
+      
+      // ✅ 2. دریافت اطلاعات خرید برنامه از app_purchase.php
+      await _fetchAppPurchaseInfo(sessionId);
+      
+      // ✅ 3. دریافت قیمت‌ها
+      await _fetchPrices(sessionId);
+      
+    } catch (e) {
+      print('❌ Error loading data: $e');
+    }
+    
+    setState(() => _isLoading = false);
+  }
+
+  Future<void> _fetchSubscriptionInfo(String sessionId) async {
+    try {
+      final response = await http.get(
+        Uri.parse('$_apiUrl?action=getUserInfo'),
+        headers: {
+          'Cookie': 'PHPSESSID=$sessionId',
+          'Content-Type': 'application/json',
+        },
+      );
+
+      print('📱 Profile - getUserInfo Response: ${response.body}');
+
+      if (response.statusCode == 200) {
+        final Map<String, dynamic> data = jsonDecode(response.body);
+        
+        if (data['success'] == true && data['data'] != null) {
+          Map<String, dynamic> userData = data['data'];
+          
+          int remainingDays = userData['remaining_days'] ?? 0;
+          String? expiryDateStr = userData['expiry_date'];
+          
+          setState(() {
+            _daysLeft = remainingDays > 0 ? remainingDays : 0;
+            _isActive = remainingDays > 0;
+            
+            if (expiryDateStr != null && expiryDateStr.isNotEmpty) {
+              try {
+                _expireDate = DateTime.parse(expiryDateStr);
+              } catch (e) {
+                _expireDate = null;
+              }
+            } else {
+              _expireDate = null;
+            }
+          });
+          
+          // ذخیره در SharedPreferences برای استفاده‌های بعدی
+          if (_expireDate != null) {
+            await SharedPreferences.getInstance().then((prefs) {
+              prefs.setString('subExpire', _expireDate!.toIso8601String());
+            });
+          }
+        }
       }
+    } catch (e) {
+      print('❌ Error fetching subscription info: $e');
+    }
+  }
+
+  Future<void> _fetchAppPurchaseInfo(String sessionId) async {
+    try {
+      final response = await http.get(
+        Uri.parse('$_appPurchaseUrl?action=check_app_purchase'),
+        headers: {
+          'Cookie': 'PHPSESSID=$sessionId',
+          'Content-Type': 'application/json',
+        },
+      );
+
+      print('📱 Profile - check_app_purchase Response: ${response.body}');
+
+      if (response.statusCode == 200) {
+        final Map<String, dynamic> data = jsonDecode(response.body);
+        
+        if (data['status'] == 'success') {
+          int appPurchased = data['app_purchased'] ?? 0;
+          
+          setState(() {
+            _isAppPurchased = appPurchased == 1;
+          });
+        }
+      }
+    } catch (e) {
+      print('❌ Error fetching app purchase info: $e');
+    }
+  }
+
+  Future<void> _fetchPrices(String sessionId) async {
+    try {
+      final response = await http.get(
+        Uri.parse('$_apiUrl?action=getSettings'),
+        headers: {
+          'Cookie': 'PHPSESSID=$sessionId',
+          'Content-Type': 'application/json',
+        },
+      );
+
+      print('📱 Profile - getSettings Response: ${response.body}');
+
+      if (response.statusCode == 200) {
+        final Map<String, dynamic> data = jsonDecode(response.body);
+        
+        if (data['success'] == true && data['data'] != null) {
+          String? subPrice = data['data']['monthly_subscription_price'];
+          String? appPriceStr = data['data']['app_purchase_price'];
+          
+          setState(() {
+            _subscriptionPrice = subPrice != null && subPrice.isNotEmpty 
+                ? _formatPrice(subPrice) 
+                : 'تنظیم نشده';
+            _appPrice = appPriceStr != null && appPriceStr.isNotEmpty 
+                ? _formatPrice(appPriceStr) 
+                : 'تنظیم نشده';
+          });
+          
+          // ذخیره در SharedPreferences
+          SharedPreferences prefs = await SharedPreferences.getInstance();
+          if (subPrice != null) prefs.setString('monthly_subscription_price', _subscriptionPrice);
+          if (appPriceStr != null) prefs.setString('app_purchase_price', _appPrice);
+        }
+      }
+    } catch (e) {
+      print('❌ Error fetching prices: $e');
+    }
+  }
+
+  String _formatPrice(String priceString) {
+    try {
+      int price = int.parse(priceString);
+      String formatted = price.toString().replaceAllMapped(
+        RegExp(r'(\d{1,3})(?=(\d{3})+(?!\d))'), 
+        (Match m) => '${m[1]},'
+      );
+      return '$formatted تومان';
+    } catch (e) {
+      return 'تنظیم نشده';
     }
   }
 
@@ -101,112 +235,110 @@ class _ProfileScreenState extends State<ProfileScreen> {
           )
         ),
       ),
-      body: SingleChildScrollView(
-        child: Padding(
-          padding: const EdgeInsets.all(16.0),
-          child: Column(
-            children: [
-              // کارت اشتراک با قیمت‌ها
-              _buildSubscriptionCard(isDark, theme),
-              const SizedBox(height: 12),
-              
-              // کارت کیف پول - کامنت شده
-              // _buildWalletCard(isDark, theme),
-              // const SizedBox(height: 16),
-              
-              _buildMenuItem(
-                context, 
-                icon: Icons.person_outline, 
-                title: 'اطلاعات کاربری', 
-                isDark: isDark, 
-                theme: theme, 
-                onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const UserInfoScreen()))
+      body: _isLoading
+          ? const Center(child: CircularProgressIndicator(color: AppColors.primary))
+          : SingleChildScrollView(
+              child: Padding(
+                padding: const EdgeInsets.all(16.0),
+                child: Column(
+                  children: [
+                    // کارت اشتراک با قیمت‌ها
+                    _buildSubscriptionCard(isDark, theme),
+                    const SizedBox(height: 12),
+                    
+                    _buildMenuItem(
+                      context, 
+                      icon: Icons.person_outline, 
+                      title: 'اطلاعات کاربری', 
+                      isDark: isDark, 
+                      theme: theme, 
+                      onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const UserInfoScreen()))
+                    ),
+                    const SizedBox(height: 8),
+                    
+                    _buildMenuItem(
+                      context, 
+                      icon: Icons.card_membership_outlined, 
+                      title: _isActive ? 'تمدید اشتراک' : 'خرید اشتراک', 
+                      isDark: isDark, 
+                      theme: theme, 
+                      onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => SubscriptionScreen()))
+                    ),
+                    const SizedBox(height: 8),
+                    
+                    _buildMenuItem(
+                      context, 
+                      icon: Icons.lock_outline, 
+                      title: 'رمز عبور', 
+                      isDark: isDark, 
+                      theme: theme, 
+                      onTap: () => _handlePasswordTap(context)
+                    ),
+                    const SizedBox(height: 8),
+                    
+                    _buildMenuItem(
+                      context, 
+                      icon: Icons.headset_mic_outlined, 
+                      title: 'تماس با ما', 
+                      isDark: isDark, 
+                      theme: theme, 
+                      onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const ContactUsScreen()))
+                    ),
+                    const SizedBox(height: 8),
+                    
+                    _buildMenuItem(
+                      context, 
+                      icon: Icons.info_outline, 
+                      title: 'درباره ما', 
+                      isDark: isDark, 
+                      theme: theme, 
+                      onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const AboutUsScreen()))
+                    ),
+                    const SizedBox(height: 8),
+                    
+                    _buildMenuItem(
+                      context, 
+                      icon: Icons.security_outlined, 
+                      title: 'حریم خصوصی و امنیت', 
+                      isDark: isDark, 
+                      theme: theme, 
+                      onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const PrivacySecurityScreen()))
+                    ),
+                    const SizedBox(height: 8),
+                    
+                    _buildMenuItem(
+                      context, 
+                      icon: Icons.question_answer_outlined, 
+                      title: 'سوالات متداول', 
+                      isDark: isDark, 
+                      theme: theme, 
+                      onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const FAQScreen()))
+                    ),
+                    const SizedBox(height: 8),
+                    
+                    _buildMenuItem(
+                      context, 
+                      icon: Icons.group_outlined, 
+                      title: 'دعوت از دوستان', 
+                      isDark: isDark, 
+                      theme: theme, 
+                      onTap: _shareApp
+                    ),
+                    const SizedBox(height: 24),
+                    
+                    _buildMenuItem(
+                      context, 
+                      icon: Icons.exit_to_app, 
+                      title: 'خروج از حساب', 
+                      isDark: isDark, 
+                      theme: theme, 
+                      color: AppColors.danger, 
+                      onTap: () => _showLogoutSheet(context)
+                    ),
+                  ],
+                ),
               ),
-              const SizedBox(height: 8),
-              
-              _buildMenuItem(
-                context, 
-                icon: Icons.card_membership_outlined, 
-                title: _isActive ? 'تمدید اشتراک' : 'خرید اشتراک', 
-                isDark: isDark, 
-                theme: theme, 
-                onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => SubscriptionScreen()))
-              ),
-              const SizedBox(height: 8),
-              
-              _buildMenuItem(
-                context, 
-                icon: Icons.lock_outline, 
-                title: 'رمز عبور', 
-                isDark: isDark, 
-                theme: theme, 
-                onTap: () => _handlePasswordTap(context)
-              ),
-              const SizedBox(height: 8),
-              
-              _buildMenuItem(
-                context, 
-                icon: Icons.headset_mic_outlined, 
-                title: 'تماس با ما', 
-                isDark: isDark, 
-                theme: theme, 
-                onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const ContactUsScreen()))
-              ),
-              const SizedBox(height: 8),
-              
-              _buildMenuItem(
-                context, 
-                icon: Icons.info_outline, 
-                title: 'درباره ما', 
-                isDark: isDark, 
-                theme: theme, 
-                onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const AboutUsScreen()))
-              ),
-              const SizedBox(height: 8),
-              
-              _buildMenuItem(
-                context, 
-                icon: Icons.security_outlined, 
-                title: 'حریم خصوصی و امنیت', 
-                isDark: isDark, 
-                theme: theme, 
-                onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const PrivacySecurityScreen()))
-              ),
-              const SizedBox(height: 8),
-              
-              _buildMenuItem(
-                context, 
-                icon: Icons.question_answer_outlined, 
-                title: 'سوالات متداول', 
-                isDark: isDark, 
-                theme: theme, 
-                onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const FAQScreen()))
-              ),
-              const SizedBox(height: 8),
-              
-              _buildMenuItem(
-                context, 
-                icon: Icons.group_outlined, 
-                title: 'دعوت از دوستان', 
-                isDark: isDark, 
-                theme: theme, 
-                onTap: _shareApp
-              ),
-              const SizedBox(height: 24),
-              
-              _buildMenuItem(
-                context, 
-                icon: Icons.exit_to_app, 
-                title: 'خروج از حساب', 
-                isDark: isDark, 
-                theme: theme, 
-                color: AppColors.danger, 
-                onTap: () => _showLogoutSheet(context)
-              ),
-            ],
-          ),
-        ),
-      ),
+            ),
     );
   }
 
@@ -274,12 +406,12 @@ class _ProfileScreenState extends State<ProfileScreen> {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
-                      _isActive ? 'اشتراک شما فعال است' : 'اشتراک شما به پایان رسیده است',
+                      _isActive ? '✅ اشتراک شما فعال است' : '❌ اشتراک شما به پایان رسیده است',
                       style: TextStyle(
                         fontFamily: 'Peyda',
                         fontWeight: FontWeight.w600,
                         fontSize: 14,
-                        color: _isActive ? theme.textTheme.bodyLarge?.color : AppColors.danger,
+                        color: _isActive ? AppColors.primary : AppColors.danger,
                       ),
                     ),
                     if (persianExpDate.isNotEmpty)
@@ -294,6 +426,28 @@ class _ProfileScreenState extends State<ProfileScreen> {
                           ),
                         ),
                       ),
+                    // ✅ وضعیت خرید برنامه
+                    Padding(
+                      padding: const EdgeInsets.only(top: 4.0),
+                      child: Row(
+                        children: [
+                          Icon(
+                            _isAppPurchased ? Icons.check_circle : Icons.cancel,
+                            color: _isAppPurchased ? Colors.green : Colors.grey,
+                            size: 14,
+                          ),
+                          const SizedBox(width: 4),
+                          Text(
+                            _isAppPurchased ? '✅ برنامه خریداری شده' : '❌ برنامه خریداری نشده',
+                            style: TextStyle(
+                              fontFamily: 'Peyda',
+                              fontSize: 12,
+                              color: _isAppPurchased ? Colors.green : Colors.grey,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
                     const SizedBox(height: 8),
                     // دکمه تمدید
                     if (_isActive)
@@ -312,6 +466,23 @@ class _ProfileScreenState extends State<ProfileScreen> {
                             color: AppColors.primary,
                           ),
                         ),
+                      )
+                    else
+                      Container(
+                        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
+                        decoration: BoxDecoration(
+                          color: AppColors.danger.withOpacity(0.1),
+                          borderRadius: BorderRadius.circular(12),
+                        ),
+                        child: Text(
+                          'خرید اشتراک',
+                          style: TextStyle(
+                            fontFamily: 'Peyda',
+                            fontSize: 11,
+                            fontWeight: FontWeight.w600,
+                            color: AppColors.danger,
+                          ),
+                        ),
                       ),
                   ],
                 ),
@@ -327,43 +498,49 @@ class _ProfileScreenState extends State<ProfileScreen> {
           Row(
             children: [
               Expanded(
-                child: Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
-                  decoration: BoxDecoration(
-                    color: AppColors.primary.withOpacity(isDark ? 0.15 : 0.05),
-                    borderRadius: BorderRadius.circular(10),
-                    border: Border.all(color: AppColors.primary.withOpacity(isDark ? 0.3 : 0.1)),
-                  ),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.center,
-                    children: [
-                      Row(
-                        mainAxisAlignment: MainAxisAlignment.center,
-                        children: [
-                          const Icon(Icons.autorenew, color: AppColors.primary, size: 16),
-                          const SizedBox(width: 4),
-                          Text(
-                            'تمدید ماهانه',
-                            style: TextStyle(
-                              fontFamily: 'Peyda',
-                              fontWeight: FontWeight.w600,
-                              fontSize: 11,
-                              color: theme.textTheme.bodyLarge?.color,
+                child: GestureDetector(
+                  onTap: () {
+                    // رفتن به صفحه تمدید اشتراک
+                    Navigator.push(context, MaterialPageRoute(builder: (_) => SubscriptionScreen()));
+                  },
+                  child: Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+                    decoration: BoxDecoration(
+                      color: AppColors.primary.withOpacity(isDark ? 0.15 : 0.05),
+                      borderRadius: BorderRadius.circular(10),
+                      border: Border.all(color: AppColors.primary.withOpacity(isDark ? 0.3 : 0.1)),
+                    ),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.center,
+                      children: [
+                        Row(
+                          mainAxisAlignment: MainAxisAlignment.center,
+                          children: [
+                            const Icon(Icons.autorenew, color: AppColors.primary, size: 16),
+                            const SizedBox(width: 4),
+                            Text(
+                              'تمدید ماهانه',
+                              style: TextStyle(
+                                fontFamily: 'Peyda',
+                                fontWeight: FontWeight.w600,
+                                fontSize: 11,
+                                color: theme.textTheme.bodyLarge?.color,
+                              ),
                             ),
-                          ),
-                        ],
-                      ),
-                      const SizedBox(height: 4),
-                      Text(
-                        _subscriptionPrice,
-                        style: const TextStyle(
-                          fontFamily: 'Peyda',
-                          fontWeight: FontWeight.w800,
-                          fontSize: 14,
-                          color: AppColors.primary,
+                          ],
                         ),
-                      ),
-                    ],
+                        const SizedBox(height: 4),
+                        Text(
+                          _subscriptionPrice,
+                          style: const TextStyle(
+                            fontFamily: 'Peyda',
+                            fontWeight: FontWeight.w800,
+                            fontSize: 14,
+                            color: AppColors.primary,
+                          ),
+                        ),
+                      ],
+                    ),
                   ),
                 ),
               ),
@@ -372,9 +549,15 @@ class _ProfileScreenState extends State<ProfileScreen> {
                 child: Container(
                   padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
                   decoration: BoxDecoration(
-                    color: Colors.orange.withOpacity(isDark ? 0.15 : 0.05),
+                    color: _isAppPurchased 
+                        ? Colors.green.withOpacity(isDark ? 0.15 : 0.05)
+                        : Colors.orange.withOpacity(isDark ? 0.15 : 0.05),
                     borderRadius: BorderRadius.circular(10),
-                    border: Border.all(color: Colors.orange.withOpacity(isDark ? 0.3 : 0.1)),
+                    border: Border.all(
+                      color: _isAppPurchased 
+                          ? Colors.green.withOpacity(isDark ? 0.3 : 0.1)
+                          : Colors.orange.withOpacity(isDark ? 0.3 : 0.1),
+                    ),
                   ),
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.center,
@@ -382,27 +565,31 @@ class _ProfileScreenState extends State<ProfileScreen> {
                       Row(
                         mainAxisAlignment: MainAxisAlignment.center,
                         children: [
-                          const Icon(Icons.shopping_bag_outlined, color: Colors.orange, size: 16),
+                          Icon(
+                            _isAppPurchased ? Icons.check_circle : Icons.shopping_bag_outlined,
+                            color: _isAppPurchased ? Colors.green : Colors.orange,
+                            size: 16,
+                          ),
                           const SizedBox(width: 4),
                           Text(
-                            'خرید اپلیکیشن',
+                            _isAppPurchased ? 'خریداری شده' : 'خرید اپلیکیشن',
                             style: TextStyle(
                               fontFamily: 'Peyda',
                               fontWeight: FontWeight.w600,
                               fontSize: 11,
-                              color: theme.textTheme.bodyLarge?.color,
+                              color: _isAppPurchased ? Colors.green : theme.textTheme.bodyLarge?.color,
                             ),
                           ),
                         ],
                       ),
                       const SizedBox(height: 4),
                       Text(
-                        _appPrice,
-                        style: const TextStyle(
+                        _isAppPurchased ? 'فعال ✅' : _appPrice,
+                        style: TextStyle(
                           fontFamily: 'Peyda',
                           fontWeight: FontWeight.w800,
                           fontSize: 14,
-                          color: Colors.orange,
+                          color: _isAppPurchased ? Colors.green : Colors.orange,
                         ),
                       ),
                     ],
@@ -415,121 +602,6 @@ class _ProfileScreenState extends State<ProfileScreen> {
       ),
     );
   }
-
-  // کارت کیف پول - کامنت شده
-  /*
-  Widget _buildWalletCard(bool isDark, ThemeData theme) {
-    return GestureDetector(
-      onTap: () async {
-        final result = await Navigator.push(
-          context, 
-          MaterialPageRoute(builder: (_) => const WalletScreen())
-        );
-        if (result == true) {
-          _loadData();
-        }
-      },
-      child: Container(
-        padding: const EdgeInsets.symmetric(vertical: 16, horizontal: 16),
-        decoration: BoxDecoration(
-          color: theme.cardColor,
-          borderRadius: BorderRadius.circular(12),
-          border: Border.all(
-            color: Colors.orange.withOpacity(isDark ? 0.3 : 0.1),
-            width: 1,
-          ),
-        ),
-        child: Directionality(
-          textDirection: TextDirection.rtl,
-          child: Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            children: [
-              Row(
-                children: [
-                  Container(
-                    padding: const EdgeInsets.all(10),
-                    decoration: BoxDecoration(
-                      color: Colors.orange.withOpacity(0.1),
-                      borderRadius: BorderRadius.circular(10),
-                    ),
-                    child: const Icon(
-                      Icons.account_balance_wallet_outlined,
-                      color: Colors.orange,
-                      size: 24,
-                    ),
-                  ),
-                  const SizedBox(width: 12),
-                  Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        'کیف پول من',
-                        style: TextStyle(
-                          fontFamily: 'Peyda',
-                          fontWeight: FontWeight.w600,
-                          fontSize: 14,
-                          color: theme.textTheme.bodyLarge?.color,
-                        ),
-                      ),
-                      const SizedBox(height: 2),
-                      Row(
-                        children: [
-                          Text(
-                            'موجودی: ',
-                            style: TextStyle(
-                              fontFamily: 'Peyda',
-                              fontSize: 12,
-                              color: isDark ? Colors.white60 : AppColors.textSecondary,
-                            ),
-                          ),
-                          Text(
-                            '${_walletBalance.toStringAsFixed(0)} تومان',
-                            style: const TextStyle(
-                              fontFamily: 'Peyda',
-                              fontWeight: FontWeight.w800,
-                              fontSize: 14,
-                              color: Colors.orange,
-                            ),
-                          ),
-                        ],
-                      ),
-                    ],
-                  ),
-                ],
-              ),
-              Container(
-                padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-                decoration: BoxDecoration(
-                  color: Colors.orange,
-                  borderRadius: BorderRadius.circular(20),
-                ),
-                child: const Row(
-                  children: [
-                    Text(
-                      'شارژ',
-                      style: TextStyle(
-                        fontFamily: 'Peyda',
-                        fontSize: 12,
-                        fontWeight: FontWeight.w600,
-                        color: Colors.white,
-                      ),
-                    ),
-                    SizedBox(width: 4),
-                    Icon(
-                      Icons.add_circle_outline,
-                      color: Colors.white,
-                      size: 16,
-                    ),
-                  ],
-                ),
-              ),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
-  */
 
   Widget _buildMenuItem(BuildContext context, {
     required IconData icon, 

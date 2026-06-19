@@ -413,26 +413,34 @@ class _DamageFormScreenState extends State<DamageFormScreen> {
   pw.TableRow _buildPdfRow(pw.Font font, String label, String value) {
     return pw.TableRow(
       children: [
+        // ستون عنوان (سمت راست)
         pw.Padding(
           padding: const pw.EdgeInsets.all(6),
-          child: pw.Text(
-            label,
-            textDirection: pw.TextDirection.rtl,
-            style: pw.TextStyle(
-              font: font,
-              fontSize: 9,
-              fontWeight: pw.FontWeight.bold,
+          child: pw.Container(
+            alignment: pw.Alignment.centerRight,
+            child: pw.Text(
+              label,
+              textDirection: pw.TextDirection.rtl,
+              style: pw.TextStyle(
+                font: font,
+                fontSize: 9,
+                fontWeight: pw.FontWeight.bold,
+              ),
             ),
           ),
         ),
+        // ستون مقدار (سمت چپ)
         pw.Padding(
           padding: const pw.EdgeInsets.all(6),
-          child: pw.Text(
-            value.isEmpty ? '---' : value,
-            textDirection: pw.TextDirection.rtl,
-            style: pw.TextStyle(
-              font: font,
-              fontSize: 9,
+          child: pw.Container(
+            alignment: pw.Alignment.centerLeft,
+            child: pw.Text(
+              value.isEmpty ? '---' : value,
+              textDirection: pw.TextDirection.rtl,
+              style: pw.TextStyle(
+                font: font,
+                fontSize: 9,
+              ),
             ),
           ),
         ),

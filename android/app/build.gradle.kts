@@ -6,7 +6,7 @@ plugins {
 }
 
 android {
-    namespace = "com.example.esalat_car"
+    namespace = "com.esalatcar.app"
     compileSdk = 36 // تنظیم دستی روی SDK 34 (اندروید 14)
     ndkVersion = flutter.ndkVersion
 
@@ -20,7 +20,7 @@ android {
     }
 
     defaultConfig {
-        applicationId = "com.example.esalat_car"
+        applicationId = "com.esalatcar.app"
         // تنظیم دستی نسخه‌ها برای جلوگیری از ارور Parsing Package در گوشی
         minSdk = 24 // حداقل نسخه اندروید 7.0 (مناسب برای پکیج image_picker)
         targetSdk = 36 // هدف اندروید 14
