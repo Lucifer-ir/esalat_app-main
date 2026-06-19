@@ -10,7 +10,7 @@ import 'info_pages.dart';
 import 'user_info_screen.dart';
 import 'subscription_screen.dart';
 import 'fine_inquiry_screen.dart';
-import 'wallet_screen.dart';
+// import 'wallet_screen.dart'; // کامنت شده
 
 class ProfileScreen extends StatefulWidget {
   const ProfileScreen({Key? key}) : super(key: key);
@@ -23,7 +23,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
   int _daysLeft = 0;
   DateTime? _expireDate;
   bool _isActive = false;
-  int _walletBalance = 0;
+  // int _walletBalance = 0; // کامنت شده
   
   String _subscriptionPrice = 'در حال بارگذاری...';
   String _appPrice = 'در حال بارگذاری...';
@@ -42,8 +42,8 @@ class _ProfileScreenState extends State<ProfileScreen> {
     String? subPrice = prefs.getString('monthly_subscription_price');
     String? appPriceStr = prefs.getString('app_purchase_price');
     
-    // بارگذاری موجودی کیف پول
-    int balance = prefs.getInt('walletBalance') ?? 0;
+    // بارگذاری موجودی کیف پول - کامنت شده
+    // int balance = prefs.getInt('walletBalance') ?? 0;
     
     if (expireStr != null) {
       DateTime expire = DateTime.parse(expireStr);
@@ -55,7 +55,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
           _daysLeft = diff > 0 ? diff : 0;
           _subscriptionPrice = subPrice ?? 'رایگان';
           _appPrice = appPriceStr ?? 'رایگان';
-          _walletBalance = balance;
+          // _walletBalance = balance; // کامنت شده
         });
       }
     } else {
@@ -63,7 +63,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
         setState(() {
           _subscriptionPrice = subPrice ?? 'رایگان';
           _appPrice = appPriceStr ?? 'رایگان';
-          _walletBalance = balance;
+          // _walletBalance = balance; // کامنت شده
         });
       }
     }
@@ -71,7 +71,8 @@ class _ProfileScreenState extends State<ProfileScreen> {
 
   void _shareApp() {
     Share.share(
-      'اپلیکیشن اصالت خودرو را نصب کنید و پیش از خرید، اصالت هر خودرو را استعلام کنید!\nدانلود از سایت: https://websera.ir',
+      'با نصب اپلیکیشن اصالت خودرو یک کارشناس حرفه‌ای در جیب خود دارید!\n\n'
+      '📲 دانلود از سایت: https://esalatcar.ir',
       subject: 'دعوت به اپلیکیشن اصالت خودرو',
     );
   }
@@ -109,9 +110,9 @@ class _ProfileScreenState extends State<ProfileScreen> {
               _buildSubscriptionCard(isDark, theme),
               const SizedBox(height: 12),
               
-              // کارت کیف پول
-              _buildWalletCard(isDark, theme),
-              const SizedBox(height: 16),
+              // کارت کیف پول - کامنت شده
+              // _buildWalletCard(isDark, theme),
+              // const SizedBox(height: 16),
               
               _buildMenuItem(
                 context, 
@@ -415,6 +416,8 @@ class _ProfileScreenState extends State<ProfileScreen> {
     );
   }
 
+  // کارت کیف پول - کامنت شده
+  /*
   Widget _buildWalletCard(bool isDark, ThemeData theme) {
     return GestureDetector(
       onTap: () async {
@@ -526,6 +529,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
       ),
     );
   }
+  */
 
   Widget _buildMenuItem(BuildContext context, {
     required IconData icon, 
