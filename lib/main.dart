@@ -3,8 +3,10 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:app_links/app_links.dart';
 import 'core/app_theme.dart';
 import 'screens/auth_screen.dart';
-import 'screens/home_screen.dart'; // اضافه کردن import
+import 'screens/home_screen.dart';
 import 'screens/payment_result_screen.dart';
+import 'screens/damage_form_screen.dart'; // اضافه کردن
+import 'screens/reports_list_screen.dart'; // اضافه کردن
 
 final ValueNotifier<ThemeMode> themeNotifier = ValueNotifier(ThemeMode.light);
 final GlobalKey<NavigatorState> navigatorKey = GlobalKey<NavigatorState>();
@@ -99,6 +101,8 @@ class _MyAppState extends State<MyApp> {
                   isSuccess: true,
                   amount: '0',
                 ),
+            '/damage-form': (context) => const DamageFormScreen(), // اضافه کردن
+            '/reports-list': (context) => const ReportsListScreen(), // اضافه کردن
           },
           onGenerateRoute: (settings) {
             if (settings.name == '/payment-result') {

@@ -722,6 +722,8 @@ class _OtpScreenState extends State<OtpScreen> {
     _focusNodes[0].requestFocus();
   }
 
+// در کلاس _OtpScreenState، متد _verifyOtp را اصلاح کنید:
+
   void _verifyOtp() async {
     if (_isVerifying) return;
 
@@ -746,13 +748,28 @@ class _OtpScreenState extends State<OtpScreen> {
         final data = jsonDecode(response.body);
         
         if (data['status'] == 'success') {
+          // اصلاح: استخراج صحیح Session ID
           String? rawCookie = response.headers['set-cookie'];
           String? sessionId;
 
-          if (rawCookie != null && rawCookie.contains('PHPSESSID=')) {
-            sessionId = rawCookie.split('PHPSESSID=')[1].split(';')[0];
+          if (rawCookie != null) {
+            // روش صحیح استخراج Session ID
+            final cookieParts = rawCookie.split(';');
+            for (var part in cookieParts) {
+              final trimmedPart = part.trim();
+              if (trimmedPart.startsWith('PHPSESSID=')) {
+                sessionId = trimmedPart.substring('PHPSESSID='.length);
+                break;
+              }
+            }
           }
 
+          // اگر Session ID از کوکی دریافت نشد، از بدنه استفاده کنید
+          if (sessionId == null || sessionId.isEmpty) {
+            sessionId = data['session_id'] ?? '';
+          }
+
+          // ذخیره Session
           await authService.saveSession(
             sessionId: sessionId ?? '',
             userPhone: widget.phone,
@@ -764,8 +781,6 @@ class _OtpScreenState extends State<OtpScreen> {
           
           bool isNewUser = data['user']['is_new_user'] ?? false;
           int days = data['user']['remaining_days'] ?? 0;
-          
-          // تبدیل int به bool
           int appPurchasedInt = data['user']['app_purchased'] ?? 0;
           bool appPurchased = appPurchasedInt == 1;
           
@@ -775,6 +790,7 @@ class _OtpScreenState extends State<OtpScreen> {
           await prefs.setBool('isNewUser', isNewUser);
 
           print('isNewUser: $isNewUser, appPurchased: $appPurchased, days: $days');
+          print('Session ID saved: $sessionId');
 
           if (isNewUser && !appPurchased) {
             _showPurchaseDialog();

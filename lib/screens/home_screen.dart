@@ -20,6 +20,8 @@ import 'accident_form_screen.dart';
 import 'expertise_form_screen.dart';
 import 'damage_form_screen.dart';
 import 'subscription_screen.dart';
+import 'archive_screen.dart';
+import 'password_screen.dart'; // ایمپورت صفحه قفل اضافه شد
 
 class ArchiveDatabase {
   static final List<Map<String, dynamic>> _reports = [];
@@ -71,6 +73,7 @@ class HomeScreen extends StatefulWidget {
 class _HomeScreenState extends State<HomeScreen> {
   bool _isUnlocked = false;
   bool _checkingLock = true;
+  bool _needsLockScreen = false; // متغیر جدید برای کنترل صحیح صفحه قفل
   bool _isLoadingGroups = true;
   bool _hasSubscription = false;
 
@@ -122,11 +125,15 @@ class _HomeScreenState extends State<HomeScreen> {
   void _checkLockStatus() async {
     SharedPreferences prefs = await SharedPreferences.getInstance();
     bool hasPassword = prefs.getBool('hasPassword') ?? false;
-    String? savedPass = prefs.getString('appPassword');
 
-    if (hasPassword && savedPass != null) {
-      if (mounted) setState(() => _checkingLock = false);
-      _showLockScreen();
+    if (hasPassword) {
+      // فقط یک فلگ ست می‌کنیم تا در build تصمیم بگیریم (جلوگیری از ارور dispose)
+      if (mounted) {
+        setState(() {
+          _needsLockScreen = true;
+          _checkingLock = false;
+        });
+      }
     } else {
       _loadHomeData();
     }
@@ -140,8 +147,16 @@ class _HomeScreenState extends State<HomeScreen> {
         fullscreenDialog: true,
       )
     ).then((isSuccess) {
+      if (!mounted) {
+        SystemNavigator.pop(); // اگر صفحه اصلی پاک شده بود، اپ را ببند
+        return;
+      }
+      
       if (isSuccess == true) {
-        setState(() => _isUnlocked = true);
+        setState(() {
+          _needsLockScreen = false;
+          _isUnlocked = true;
+        });
         _loadHomeData();
       } else {
         SystemNavigator.pop();
@@ -186,8 +201,6 @@ class _HomeScreenState extends State<HomeScreen> {
         },
       );
 
-      debugPrint("getUserInfo Response: ${response.body}");
-
       if (response.statusCode == 200) {
         final data = jsonDecode(response.body);
         
@@ -200,9 +213,7 @@ class _HomeScreenState extends State<HomeScreen> {
           });
           
           await prefs.setInt('remainingDays', days);
-          debugPrint("Subscription days updated from API: $days");
         } else {
-          debugPrint("API returned success=false or no data");
           int days = prefs.getInt('remainingDays') ?? 0;
           if (mounted) setState(() { 
             _daysLeft = days; 
@@ -210,7 +221,6 @@ class _HomeScreenState extends State<HomeScreen> {
           });
         }
       } else {
-        debugPrint("HTTP error: ${response.statusCode}");
         int days = prefs.getInt('remainingDays') ?? 0;
         if (mounted) setState(() { 
           _daysLeft = days; 
@@ -397,7 +407,8 @@ class _HomeScreenState extends State<HomeScreen> {
   }
 
   void _handleNavigation(String title, String route) {
-    if (!_hasSubscription && route != 'inquiry') {
+    // استعلامات رسمی بدون نیاز به اشتراک کار می‌کند
+    if (route != 'inquiry' && !_hasSubscription) {
       _showForceSubscriptionDialog();
       return;
     }
@@ -556,7 +567,6 @@ class _HomeScreenState extends State<HomeScreen> {
                 child: ElevatedButton(
                   onPressed: () {
                     Navigator.pop(ctx);
-                    // این خط را به اشتراک واقعی تغییر دهید
                     Navigator.push(
                       context,
                       MaterialPageRoute(builder: (_) => const SubscriptionScreen()),
@@ -681,12 +691,29 @@ class _HomeScreenState extends State<HomeScreen> {
 
   @override
   Widget build(BuildContext context) {
-    if (_checkingLock || !_isUnlocked) {
+    // 1. اگر در حال چک کردن هستیم لودینگ نشان بده
+    if (_checkingLock) {
       return const Scaffold(
         backgroundColor: AppColors.primary,
         body: Center(child: CircularProgressIndicator(color: Colors.white))
       );
     }
+    
+    // 2. اگر نیاز به صفحه قفل بود، قبل از ساخت صفحه اصلی آن را نشان بده
+    if (_needsLockScreen && !_isUnlocked) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted && _needsLockScreen) {
+          _showLockScreen();
+        }
+      });
+      
+      return const Scaffold(
+        backgroundColor: AppColors.primary,
+        body: Center(child: CircularProgressIndicator(color: Colors.white))
+      );
+    }
+
+    // 3. در غیر این صورت صفحه اصلی را لود کن
     final theme = Theme.of(context);
     bool isDark = theme.brightness == Brightness.dark;
 
@@ -713,7 +740,7 @@ class _HomeScreenState extends State<HomeScreen> {
               children: [
                 Text(
                   'اپلیکیشن اصالت خودرو',
-                  style: TextStyle(
+                  style: const TextStyle(
                     fontFamily: 'Peyda',
                     fontSize: 18,
                     fontWeight: FontWeight.w700,
@@ -1135,7 +1162,7 @@ class _HomeScreenState extends State<HomeScreen> {
     );
   }
 
-  Widget _buildDesktopLayout(bool isDark, ThemeData theme) {
+    Widget _buildDesktopLayout(bool isDark, ThemeData theme) {
     return SafeArea(
       top: false,
       child: Row(
@@ -1254,6 +1281,39 @@ class _HomeScreenState extends State<HomeScreen> {
                 children: [
                   _buildBanner(isDark, height: 250),
                   const SizedBox(height: 32),
+                  
+                  // دکمه جستجوی جدید برای دسترسی سریع در دسکتاپ
+                  GestureDetector(
+                    onTap: _showSearchCarDialog,
+                    child: Container(
+                      width: double.infinity,
+                      padding: const EdgeInsets.symmetric(vertical: 14, horizontal: 20),
+                      margin: const EdgeInsets.only(bottom: 24),
+                      decoration: BoxDecoration(
+                        color: Colors.green.withOpacity(0.1),
+                        borderRadius: BorderRadius.circular(12),
+                        border: Border.all(color: Colors.green, width: 1.5),
+                      ),
+                      child: const Row(
+                        textDirection: TextDirection.rtl,
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        children: [
+                          Icon(Icons.search, color: Colors.green, size: 22),
+                          SizedBox(width: 10),
+                          Text(
+                            'جستجوی سریع خودرو...',
+                            style: TextStyle(
+                              fontFamily: 'Peyda',
+                              fontSize: 15,
+                              fontWeight: FontWeight.w600,
+                              color: Colors.green,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+
                   Text(
                     'برندهای خودرو',
                     style: theme.textTheme.titleMedium?.copyWith(
@@ -1460,30 +1520,32 @@ class _HomeScreenState extends State<HomeScreen> {
         child: Container(
           padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
           decoration: BoxDecoration(
-            color: AppColors.primary.withOpacity(0.08),
+            color: isDark ? const Color(0xFF2C2C2C) : const Color(0xFFF8F9FA),
             borderRadius: BorderRadius.circular(12),
           ),
           child: Row(
             textDirection: TextDirection.rtl,
             children: [
-              Icon(item['icon'], color: AppColors.primary, size: 20),
+              Container(
+                width: 36,
+                height: 36,
+                decoration: BoxDecoration(
+                  color: Color(item['color']).withOpacity(0.1),
+                  borderRadius: BorderRadius.circular(8),
+                ),
+                child: Icon(item['icon'], color: Color(item['color']), size: 20),
+              ),
               const SizedBox(width: 12),
               Expanded(
                 child: Text(
                   item['title'],
                   style: TextStyle(
                     fontFamily: 'Peyda',
+                    fontSize: 14,
                     fontWeight: FontWeight.w600,
-                    fontSize: 13,
-                    color: theme.textTheme.bodyLarge?.color
+                    color: isDark ? Colors.white : Colors.grey[800],
                   ),
-                  overflow: TextOverflow.ellipsis,
-                )
-              ),
-              Icon(
-                Icons.chevron_right,
-                size: 18,
-                color: isDark ? Colors.white54 : AppColors.textSecondary,
+                ),
               ),
             ],
           ),
@@ -1493,26 +1555,35 @@ class _HomeScreenState extends State<HomeScreen> {
   }
 
   Widget _buildSidebarButton(String title, IconData icon, bool isDark, VoidCallback onTap) {
-    return SizedBox(
-      width: double.infinity,
-      height: 48,
-      child: ElevatedButton.icon(
-        style: ElevatedButton.styleFrom(
-          backgroundColor: AppColors.primary,
-          elevation: 0,
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(12)
+    return Material(
+      color: Colors.transparent,
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(12),
+        child: Container(
+          width: double.infinity,
+          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+          decoration: BoxDecoration(
+            color: AppColors.primary.withOpacity(0.1),
+            borderRadius: BorderRadius.circular(12),
+            border: Border.all(color: AppColors.primary.withOpacity(0.3), width: 1),
           ),
-        ),
-        onPressed: onTap,
-        icon: Icon(icon, color: Colors.white, size: 20),
-        label: Text(
-          title,
-          style: const TextStyle(
-            fontFamily: 'Peyda',
-            color: Colors.white,
-            fontSize: 13,
-            fontWeight: FontWeight.w600
+          child: Row(
+            textDirection: TextDirection.rtl,
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              Icon(icon, color: AppColors.primary, size: 20),
+              const SizedBox(width: 8),
+              Text(
+                title,
+                style: TextStyle(
+                  fontFamily: 'Peyda',
+                  fontSize: 14,
+                  fontWeight: FontWeight.w700,
+                  color: AppColors.primary,
+                ),
+              ),
+            ],
           ),
         ),
       ),
@@ -1520,41 +1591,45 @@ class _HomeScreenState extends State<HomeScreen> {
   }
 
   Widget _buildBrandCardDesktop(Map<String, dynamic> item, bool isDark, ThemeData theme) {
-    Color color = Color(item['color']);
-    return Material(
-      color: Colors.transparent,
-      child: InkWell(
-        onTap: () => _handleBrandTap(item['name']),
+    return Container(
+      decoration: BoxDecoration(
+        color: isDark ? const Color(0xFF1E293B) : Colors.white,
         borderRadius: BorderRadius.circular(12),
-        child: Container(
-          decoration: BoxDecoration(
-            color: isDark ? const Color(0xFF1E1E1E) : Colors.white,
-            borderRadius: BorderRadius.circular(12),
-            border: Border.all(
-              color: isDark ? Colors.white10 : Colors.grey.shade200,
-              width: 1
-            ),
-          ),
-          child: Column(
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: [
-              Icon(item['icon'], color: color, size: 26),
-              const SizedBox(height: 8),
-              Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 4),
-                child: Text(
-                  item['name'],
-                  textAlign: TextAlign.center,
-                  style: theme.textTheme.bodySmall?.copyWith(
-                    fontFamily: 'Peyda',
-                    fontWeight: FontWeight.w600,
-                    fontSize: 11
+        border: Border.all(color: isDark ? Colors.grey[800]! : Colors.grey[200]!, width: 1),
+      ),
+      child: Material(
+        color: Colors.transparent,
+        child: InkWell(
+          onTap: () => _handleBrandTap(item['name']),
+          borderRadius: BorderRadius.circular(12),
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+            child: Row(
+              textDirection: TextDirection.rtl,
+              children: [
+                Container(
+                  width: 40,
+                  height: 40,
+                  decoration: BoxDecoration(
+                    color: Color(item['color']).withOpacity(0.1),
+                    borderRadius: BorderRadius.circular(8),
                   ),
-                  overflow: TextOverflow.ellipsis,
-                  maxLines: 2,
+                  child: Icon(item['icon'], color: Color(item['color']), size: 22),
                 ),
-              ),
-            ],
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Text(
+                    item['name'],
+                    style: TextStyle(
+                      fontFamily: 'Peyda',
+                      fontSize: 14,
+                      fontWeight: FontWeight.w600,
+                      color: isDark ? Colors.white : Colors.grey[800],
+                    ),
+                  ),
+                ),
+              ],
+            ),
           ),
         ),
       ),
@@ -1578,47 +1653,37 @@ class _HomeScreenState extends State<HomeScreen> {
         child: Container(
           decoration: BoxDecoration(
             color: isDark ? Colors.grey[800] : Colors.white,
-            borderRadius: BorderRadius.circular(12)
+            borderRadius: BorderRadius.circular(12),
           ),
         ),
       ),
     );
   }
 
-  Widget _buildBanner(bool isDark, {required double height}) {
-    return ClipRRect(
-      borderRadius: BorderRadius.circular(16),
-      child: GestureDetector(
-        onTap: () {
-          if (_bannerLink.isNotEmpty && _bannerLink != 'https://websera.ir/offer') {
-            launchUrl(Uri.parse(_bannerLink));
-          }
-        },
+  Widget _buildBanner(bool isDark, {double height = 150}) {
+    return GestureDetector(
+      onTap: () async {
+        final uri = Uri.parse(_bannerLink);
+        if (await canLaunchUrl(uri)) {
+          await launchUrl(uri, mode: LaunchMode.externalApplication);
+        }
+      },
+      child: ClipRRect(
+        borderRadius: BorderRadius.circular(16),
         child: CachedNetworkImage(
           imageUrl: _bannerUrl,
           height: height,
           width: double.infinity,
           fit: BoxFit.cover,
-          httpHeaders: const {"Accept": "image/*"},
-          placeholder: (context, url) => Shimmer.fromColors(
-            baseColor: isDark ? Colors.grey[800]! : Colors.grey[200]!,
-            highlightColor: isDark ? Colors.grey[700]! : Colors.white,
-            child: Container(
-              height: height,
-              color: isDark ? Colors.grey[800] : Colors.white
-            ),
+          placeholder: (context, url) => Container(
+            height: height,
+            color: isDark ? Colors.grey[800] : Colors.grey[200],
+            child: const Center(child: CircularProgressIndicator()),
           ),
           errorWidget: (context, url, error) => Container(
             height: height,
-            width: double.infinity,
-            decoration: BoxDecoration(
-              color: isDark ? const Color(0xFF1E1E1E) : Colors.white,
-              borderRadius: BorderRadius.circular(16),
-            ),
-            child: const Icon(
-              Icons.image_not_supported_outlined,
-              color: AppColors.textSecondary
-            ),
+            color: isDark ? Colors.grey[800] : Colors.grey[200],
+            child: const Icon(Icons.broken_image, color: Colors.grey, size: 40),
           ),
         ),
       ),
@@ -1626,161 +1691,106 @@ class _HomeScreenState extends State<HomeScreen> {
   }
 }
 
+
 class NotificationsScreen extends StatelessWidget {
   const NotificationsScreen({Key? key}) : super(key: key);
-  @override
-  Widget build(BuildContext context) {
-    return Scaffold(
-      appBar: AppBar(title: const Text('اعلانات')),
-      body: const Center(child: Text('صفحه اعلانات')),
-    );
-  }
-}
 
-class PasswordScreen extends StatelessWidget {
-  final PasswordMode mode;
-  const PasswordScreen({Key? key, required this.mode}) : super(key: key);
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      backgroundColor: AppColors.primary,
+    return const Scaffold(
       body: Center(
-        child: Column(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            const Icon(Icons.lock_outline, color: Colors.white, size: 80),
-            const SizedBox(height: 24),
-            const Text(
-              'صفحه قفل',
-              style: TextStyle(
-                fontFamily: 'Peyda',
-                color: Colors.white,
-                fontSize: 24,
-                fontWeight: FontWeight.w700,
-              ),
-            ),
-            const SizedBox(height: 16),
-            const Text(
-              'برای دسترسی به برنامه رمز را وارد کنید',
-              style: TextStyle(
-                fontFamily: 'Peyda',
-                color: Colors.white70,
-                fontSize: 14,
-              ),
-            ),
-            const SizedBox(height: 32),
-            SizedBox(
-              width: 200,
-              height: 50,
-              child: ElevatedButton(
-                onPressed: () => Navigator.pop(context, true),
-                style: ElevatedButton.styleFrom(
-                  backgroundColor: Colors.white,
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(12),
-                  ),
-                ),
-                child: const Text(
-                  'ورود',
-                  style: TextStyle(
-                    fontFamily: 'Peyda',
-                    color: AppColors.primary,
-                    fontWeight: FontWeight.w700,
-                  ),
-                ),
-              ),
-            ),
-          ],
-        ),
+        child: Text('اعلانات', style: TextStyle(fontFamily: 'Peyda', fontSize: 18)),
       ),
     );
   }
 }
-
-enum PasswordMode { lockScreen, setPassword }
 
 class InquiryScreen extends StatelessWidget {
   const InquiryScreen({Key? key}) : super(key: key);
 
-  final List<Map<String, dynamic>> _inquiries = const [
-    {'title': 'استعلام خلافی خودرو', 'icon': Icons.gavel, 'url': 'https://khodrooi.ir/check-violation', 'color': 0xFFE53935},
-    {'title': 'استعلام سوابق بیمه', 'icon': Icons.security, 'url': 'https://www.iranecar.com/insurance-inquiry', 'color': 0xFF43A047},
-    {'title': 'استعلام کارت خودرو', 'icon': Icons.badge, 'url': 'https://estelam.naja24.ir/', 'color': 0xFF1E88E5},
-    {'title': 'استعلام تاریخچه پلاک', 'icon': Icons.history, 'url': 'https://pelak.ir/plate-history', 'color': 0xFFFB8C00},
-    {'title': 'استعلام نمره منفی', 'icon': Icons.remove_circle_outline, 'url': 'https://rahvar120.ir/negative-score', 'color': 0xFF8E24AA},
-    {'title': 'رهگیری مرسولات پستی', 'icon': Icons.local_post_office, 'url': 'https://tracking.post.ir/', 'color': 0xFF00ACC1},
-    {'title': 'نوبت‌دهی تعویض پلاک', 'icon': Icons.event, 'url': 'https://نوبت.police.ir/plate-appointment', 'color': 0xFF5E35B1},
-    {'title': 'ارسال مجدد کارت', 'icon': Icons.send, 'url': 'https://estelam.naja24.ir/request-card', 'color': 0xFF3949AB},
-  ];
-
   @override
   Widget build(BuildContext context) {
-    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final bool isDark = Theme.of(context).brightness == Brightness.dark;
+
+    const List<Map<String, dynamic>> inquiries = [
+      {'title': 'استعلام خلافی خودرو', 'icon': Icons.compare_arrows, 'color': Colors.blue, 'url': 'https://service.rahvar120.ir/'},
+      {'title': 'استعلام سوابق بیمه', 'icon': Icons.health_and_safety, 'color': Colors.red, 'url': 'https://bimebazar.com'},
+      {'title': 'استعلام کارت خودرو', 'icon': Icons.credit_card, 'color': Colors.purple, 'url': 'https://service.rahvar120.ir/'},
+      {'title': 'استعلام تاریخچه پلاک', 'icon': Icons.history, 'color': Colors.teal, 'url': 'https://service.rahvar120.ir/'},
+      {'title': 'استعلام نمره منفی', 'icon': Icons.gavel, 'color': Colors.brown, 'url': 'https://service.rahvar120.ir/'},
+      {'title': 'رهگیری مرسولات پستی', 'icon': Icons.local_shipping, 'color': Colors.orange, 'url': 'https://tracking.post.ir/'},
+      {'title': 'نوبت دهی تعویض پلاک', 'icon': Icons.sync_alt_rounded, 'color': Colors.indigo, 'url': 'https://nobatdehi.epolice.ir/'},
+      {'title': 'ارسال مجدد کارت', 'icon': Icons.outgoing_mail, 'color': Colors.cyan, 'url': 'https://service.rahvar120.ir/'},
+    ];
 
     return Scaffold(
-      backgroundColor: isDark ? const Color(0xFF121212) : const Color(0xFFF5F7FA),
+      backgroundColor: isDark ? const Color(0xFF0F172A) : const Color(0xFFF5F7FA),
       appBar: AppBar(
         backgroundColor: isDark ? const Color(0xFF1E1E1E) : Colors.white,
         elevation: 0,
-        title: const Text('استعلامات رسمی', style: TextStyle(fontFamily: 'Peyda', fontWeight: FontWeight.w700)),
+        title: const Text(
+          'استعلامات رسمی',
+          style: TextStyle(fontFamily: 'Peyda', fontWeight: FontWeight.w700),
+        ),
         centerTitle: true,
       ),
-      body: GridView.builder(
+      body: ListView.builder(
         padding: const EdgeInsets.all(16),
-        gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
-          crossAxisCount: 2,
-          crossAxisSpacing: 12,
-          mainAxisSpacing: 12,
-          childAspectRatio: 1.1,
-        ),
-        itemCount: _inquiries.length,
+        itemCount: inquiries.length,
         itemBuilder: (context, index) {
-          final item = _inquiries[index];
-          return InkWell(
-            onTap: () async {
-              final uri = Uri.parse(item['url']);
-              if (await canLaunchUrl(uri)) {
-                await launchUrl(uri, mode: LaunchMode.externalApplication);
-              }
-            },
-            borderRadius: BorderRadius.circular(16),
-            child: Container(
-              decoration: BoxDecoration(
-                color: isDark ? const Color(0xFF2C2C2C) : Colors.white,
+          final item = inquiries[index];
+          return Container(
+            margin: const EdgeInsets.only(bottom: 12),
+            decoration: BoxDecoration(
+              color: isDark ? const Color(0xFF1E293B) : Colors.white,
+              borderRadius: BorderRadius.circular(16),
+              boxShadow: [
+                BoxShadow(
+                  color: Colors.black.withOpacity(isDark ? 0.3 : 0.05),
+                  blurRadius: 10,
+                  offset: const Offset(0, 4),
+                ),
+              ],
+            ),
+            child: Material(
+              color: Colors.transparent,
+              child: InkWell(
                 borderRadius: BorderRadius.circular(16),
-                boxShadow: [
-                  BoxShadow(
-                    color: Colors.black.withOpacity(isDark ? 0.2 : 0.05),
-                    blurRadius: 10,
-                  )
-                ],
-              ),
-              child: Column(
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: [
-                  Container(
-                    padding: const EdgeInsets.all(12),
-                    decoration: BoxDecoration(
-                      color: Color(item['color']).withOpacity(0.1),
-                      shape: BoxShape.circle,
-                    ),
-                    child: Icon(
-                      item['icon'],
-                      color: Color(item['color']),
-                      size: 28,
-                    ),
+                onTap: () => _launchInquiryUrl(context, item['url'] as String), // ✅ Fixed: passing both arguments
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 16),
+                  child: Row(
+                    textDirection: TextDirection.rtl,
+                    children: [
+                      Container(
+                        width: 50,
+                        height: 50,
+                        decoration: BoxDecoration(
+                          color: (item['color'] as Color).withOpacity(0.15),
+                          borderRadius: BorderRadius.circular(12),
+                        ),
+                        child: Icon(item['icon'] as IconData, color: item['color'] as Color, size: 26),
+                      ),
+                      const SizedBox(width: 16),
+                      Expanded(
+                        child: Text(
+                          item['title'] as String,
+                          style: TextStyle(
+                            fontFamily: 'Peyda',
+                            fontSize: 15,
+                            fontWeight: FontWeight.w600,
+                            color: isDark ? Colors.white : Colors.grey[800],
+                          ),
+                        ),
+                      ),
+                      Icon(
+                        Icons.arrow_forward_ios,
+                        color: isDark ? Colors.white38 : Colors.grey[500],
+                        size: 22,
+                      ),
+                    ],
                   ),
-                  const SizedBox(height: 12),
-                  Text(
-                    item['title'],
-                    textAlign: TextAlign.center,
-                    style: const TextStyle(
-                      fontFamily: 'Peyda',
-                      fontWeight: FontWeight.w600,
-                      fontSize: 12,
-                    ),
-                  ),
-                ],
+                ),
               ),
             ),
           );
@@ -1790,231 +1800,143 @@ class InquiryScreen extends StatelessWidget {
   }
 }
 
-class ArchiveScreen extends StatefulWidget {
-  const ArchiveScreen({Key? key}) : super(key: key);
-
-  @override
-  State<ArchiveScreen> createState() => _ArchiveScreenState();
-}
-
-class _ArchiveScreenState extends State<ArchiveScreen> {
-  List<Map<String, dynamic>> _reports = [];
-
-  @override
-  void initState() {
-    super.initState();
-    _loadReports();
-  }
-
-  void _loadReports() {
-    setState(() {
-      _reports = ArchiveDatabase.getReports();
-    });
-  }
-
-  Future<void> _deleteReport(int id) async {
-    await ArchiveDatabase.deleteReport(id);
-    _loadReports();
+// The function can be placed outside the class or in a utils file
+void _launchInquiryUrl(BuildContext context, String url) async {
+  final uri = Uri.parse(url);
+  if (await canLaunchUrl(uri)) {
+    await launchUrl(uri, mode: LaunchMode.externalApplication);
+  } else {
     ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(content: Text('گزارش با موفقیت حذف شد'), backgroundColor: Colors.red),
-    );
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final isDark = Theme.of(context).brightness == Brightness.dark;
-
-    return Scaffold(
-      appBar: AppBar(
-        title: const Text('بایگانی گزارش‌ها', style: TextStyle(fontFamily: 'Peyda', fontWeight: FontWeight.w700)),
-        backgroundColor: isDark ? const Color(0xFF1E1E1E) : Colors.white,
-        elevation: 0,
-        actions: [
-          IconButton(
-            icon: const Icon(Icons.delete_sweep, color: Colors.red),
-            onPressed: () {
-              showDialog(
-                context: context,
-                builder: (ctx) => AlertDialog(
-                  title: const Text('پاکسازی همه'),
-                  content: const Text('آیا مطمئن هستید که تمام گزارش‌ها پاک شوند؟'),
-                  actions: [
-                    TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('خیر')),
-                    TextButton(
-                      onPressed: () async {
-                        await ArchiveDatabase.clearAll();
-                        _loadReports();
-                        Navigator.pop(ctx);
-                        ScaffoldMessenger.of(context).showSnackBar(
-                          const SnackBar(content: Text('همه گزارش‌ها پاک شدند'), backgroundColor: Colors.red),
-                        );
-                      },
-                      child: const Text('بله'),
-                    ),
-                  ],
-                ),
-              );
-            },
-          )
-        ],
+      const SnackBar(
+        content: Text('خطا در باز کردن مرورگر'),
+        backgroundColor: Colors.red,
       ),
-      body: _reports.isEmpty
-          ? Center(
-              child: Column(
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: [
-                  Icon(Icons.folder_open, size: 64, color: isDark ? Colors.white24 : Colors.grey.shade300),
-                  const SizedBox(height: 16),
-                  const Text('هنوز گزارشی ثبت نشده است.', style: TextStyle(fontFamily: 'Peyda')),
-                ],
-              ),
-            )
-          : ListView.builder(
-              padding: const EdgeInsets.all(16),
-              itemCount: _reports.length,
-              itemBuilder: (context, index) {
-                final report = _reports[index];
-                return Card(
-                  color: isDark ? const Color(0xFF2C2C2C) : Colors.white,
-                  margin: const EdgeInsets.only(bottom: 12),
-                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-                  child: ListTile(
-                    contentPadding: const EdgeInsets.all(12),
-                    title: Text(
-                      report['type'] ?? 'گزارش',
-                      style: const TextStyle(fontWeight: FontWeight.bold, fontFamily: 'Peyda')
-                    ),
-                    subtitle: Text(
-                      'تاریخ: ${report['date']} | شماره: ${report['caseNumber'] ?? '---'}',
-                      style: const TextStyle(fontFamily: 'Peyda')
-                    ),
-                    trailing: Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        IconButton(
-                          icon: const Icon(Icons.visibility),
-                          tooltip: 'مشاهده',
-                          onPressed: () {
-                            showDialog(
-                              context: context,
-                              builder: (ctx) => AlertDialog(
-                                title: Text(report['caseNumber'] ?? 'بدون شماره پرونده'),
-                                content: Text(report['summary'] ?? 'بدون توضیحات'),
-                                actions: [
-                                  TextButton(
-                                    onPressed: () => Navigator.pop(ctx),
-                                    child: const Text('بستن')
-                                  )
-                                ],
-                              )
-                            );
-                          },
-                        ),
-                        IconButton(
-                          icon: const Icon(Icons.picture_as_pdf, color: Colors.red),
-                          tooltip: 'PDF',
-                          onPressed: () async {
-                            final dynamic pdfData = report['pdfBytes'];
-                            if (pdfData is Uint8List) {
-                              await Printing.sharePdf(
-                                bytes: pdfData,
-                                filename: '${report['type']}_${report['id']}.pdf',
-                              );
-                            } else if (pdfData != null) {
-                              try {
-                                if (pdfData is String) {
-                                  final bytes = base64Decode(pdfData);
-                                  await Printing.sharePdf(
-                                    bytes: bytes,
-                                    filename: '${report['type']}_${report['id']}.pdf',
-                                  );
-                                  return;
-                                }
-                              } catch (e) {
-                                ScaffoldMessenger.of(context).showSnackBar(
-                                  const SnackBar(content: Text('فایل PDF یافت نشد. لطفا مجددا گزارش را بسازید.'), backgroundColor: Colors.red)
-                                );
-                              }
-                            } else {
-                              ScaffoldMessenger.of(context).showSnackBar(
-                                const SnackBar(content: Text('فایل PDF یافت نشد. لطفا مجددا گزارش را بسازید.'), backgroundColor: Colors.red)
-                              );
-                            }
-                          },
-                        ),
-                        IconButton(
-                          icon: Icon(Icons.delete_outline, color: Colors.red),
-                          tooltip: 'حذف',
-                          onPressed: () {
-                            showDialog(
-                              context: context,
-                              builder: (ctx) => AlertDialog(
-                                title: const Text('حذف گزارش'),
-                                content: const Text('آیا از حذف این گزارش اطمینان دارید؟'),
-                                actions: [
-                                  TextButton(
-                                    onPressed: () => Navigator.pop(ctx),
-                                    child: const Text('انصراف')
-                                  ),
-                                  TextButton(
-                                    onPressed: () {
-                                      Navigator.pop(ctx);
-                                      _deleteReport(report['id']);
-                                    },
-                                    child: const Text('حذف', style: TextStyle(color: Colors.red)),
-                                  ),
-                                ],
-                              ),
-                            );
-                          },
-                        ),
-                      ],
-                    ),
-                  ),
-                );
-              },
-            ),
     );
   }
 }
-
 class _SearchCarForm extends StatefulWidget {
   final List<Map<String, dynamic>> allCars;
   final String userId;
   final String userPhone;
 
   const _SearchCarForm({
+    Key? key,
     required this.allCars,
     required this.userId,
     required this.userPhone,
-  });
+  }) : super(key: key);
 
   @override
   State<_SearchCarForm> createState() => _SearchCarFormState();
 }
 
 class _SearchCarFormState extends State<_SearchCarForm> {
-  final TextEditingController _searchController = TextEditingController();
-  List<Map<String, dynamic>> _filteredCars = [];
-  bool _isSearching = false;
+  final _searchController = TextEditingController();
+  List<Map<String, dynamic>> _results = [];
+  final Set<int> _expandedCards = {}; // برای مدیریت حالت آکاردئون هر کارت
+
+  final Map<String, String> _fieldTitles = {
+    'car_name': 'نام خودرو',
+    'manufacturer_group': 'گروه سازنده',
+    'car_model': 'مدل',
+    'engine_number_location': 'محل حک موتور',
+    'engine_number_format': 'فرمت موتور',
+    'chassis_number_location': 'محل حک شاسی',
+    'chassis_number_format': 'فرمت شاسی',
+    'specs_plate_location': 'محل پلاک مشخصات',
+    'chassis_plate_location': 'محل پلاک شاسی',
+    'label_location': 'محل لیبل',
+    'vin_location': 'محل VIN',
+    'other_notes': 'توضیحات',
+    'created_by_username': 'ثبت شده توسط',
+  };
+
+  final List<String> _displayFields = [
+    'car_name', 'manufacturer_group', 'car_model', 'engine_number_location',
+    'engine_number_format', 'chassis_number_location', 'chassis_number_format',
+    'specs_plate_location', 'chassis_plate_location', 'label_location', 'vin_location', 'other_notes',
+  ];
 
   @override
   void initState() {
     super.initState();
-    _filteredCars = widget.allCars;
-    _searchController.addListener(() {
-      final query = _searchController.text.trim().toLowerCase();
-      setState(() {
-        _isSearching = query.isNotEmpty;
-        _filteredCars = query.isEmpty
-            ? widget.allCars
-            : widget.allCars.where((car) =>
-                (car['car_name']?.toString().toLowerCase() ?? '').contains(query) ||
-                (car['car_model']?.toString().toLowerCase() ?? '').contains(query) ||
-                (car['manufacturer_group']?.toString().toLowerCase() ?? '').contains(query)
-            ).toList();
-      });
+    _searchController.addListener(_performSearch);
+  }
+
+  void _performSearch() {
+    final query = _searchController.text.trim().toLowerCase();
+    if (query.isEmpty) {
+      setState(() => _results = []);
+      return;
+    }
+
+    setState(() {
+      _results = widget.allCars.where((car) {
+        final name = (car['car_name'] ?? '').toLowerCase();
+        return name.contains(query);
+      }).toList();
     });
+  }
+
+  bool _isOwner(Map<String, dynamic> car) {
+    if (car['is_seed'] == 1 || car['created_by_username'] == 'admin') return false;
+    String? carCreatedBy = car['created_by']?.toString();
+    String? carCreatedByUsername = car['created_by_username']?.toString();
+    if (carCreatedBy == widget.userId) return true;
+    if (carCreatedByUsername == widget.userPhone) return true;
+    return false;
+  }
+
+  void _deleteCar(int carId) async {
+    try {
+      SharedPreferences prefs = await SharedPreferences.getInstance();
+      String? sessionId = prefs.getString('PHPSESSID');
+      final response = await http.post(
+        Uri.parse('https://esalatcar.ir/api.php?action=deleteVehicle'),
+        headers: { 
+          'Content-Type': 'application/x-www-form-urlencoded',
+          if (sessionId != null) 'Cookie': 'PHPSESSID=$sessionId'
+        },
+        body: {'id': carId.toString()},
+      );
+
+      if (response.statusCode == 200) {
+        final data = jsonDecode(response.body);
+        if (data['success'] == true && mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(content: Text('خودرو با موفقیت حذف شد'), backgroundColor: Colors.green)
+          );
+          _performSearch(); // آپدیت لیست جستجو
+        } else if (mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(content: Text(data['message'] ?? 'خطا در حذف'), backgroundColor: Colors.red),
+          );
+        }
+      }
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('خطا در ارتباط با سرور'), backgroundColor: Colors.red),
+        );
+      }
+    }
+  }
+
+  void _editCar(Map<String, dynamic> car) {
+    Navigator.push(context, MaterialPageRoute(builder: (_) => AddCarScreen(carData: car))).then((isUpdated) {
+      if (isUpdated == true) _performSearch();
+    });
+  }
+
+  String _buildShareText(Map<String, dynamic> car) {
+    String text = '🚗 اطلاعات خودرو\n━━━━━━━━━━━━━━━━━━\n';
+    for (String field in _displayFields) {
+      String value = car[field]?.toString() ?? '';
+      String title = _fieldTitles[field] ?? field;
+      if (value.isNotEmpty) text += '🔹 $title: $value\n';
+    }
+    text += '━━━━━━━━━━━━━━━━━━\n📎 ارسال شده از اپلیکیشن اصالت خودرو';
+    return text;
   }
 
   @override
@@ -2025,284 +1947,183 @@ class _SearchCarFormState extends State<_SearchCarForm> {
 
   @override
   Widget build(BuildContext context) {
-    final isDark = Theme.of(context).brightness == Brightness.dark;
-    final theme = Theme.of(context);
+    final bool isDark = Theme.of(context).brightness == Brightness.dark;
 
     return Column(
       children: [
-        Container(
-          padding: const EdgeInsets.fromLTRB(16, 12, 16, 8),
-          decoration: BoxDecoration(
-            color: isDark ? const Color(0xFF1E1E1E) : Colors.white,
-            borderRadius: const BorderRadius.vertical(top: Radius.circular(24)),
-          ),
-          child: Row(
-            children: [
-              Expanded(
-                child: Text(
-                  'جستجوی پیشرفته خودرو',
-                  style: TextStyle(
-                    fontFamily: 'Peyda',
-                    fontSize: 18,
-                    fontWeight: FontWeight.w800,
-                    color: isDark ? Colors.white : Colors.black87,
-                  ),
-                ),
-              ),
-              IconButton(
-                icon: Icon(Icons.close, color: isDark ? Colors.white54 : Colors.grey[600]),
-                onPressed: () => Navigator.pop(context),
-              ),
-            ],
-          ),
-        ),
         Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-          child: Container(
-            decoration: BoxDecoration(
-              color: isDark ? Colors.grey[800] : Colors.grey[100],
-              borderRadius: BorderRadius.circular(14),
-              border: Border.all(
-                color: _isSearching ? AppColors.primary : Colors.transparent,
-                width: 2,
+          padding: const EdgeInsets.fromLTRB(16, 16, 16, 8),
+          child: TextField(
+            controller: _searchController,
+            autofocus: true,
+            textDirection: TextDirection.rtl,
+            decoration: InputDecoration(
+              hintText: 'نام خودرو را جستجو کنید...',
+              hintStyle: const TextStyle(fontFamily: 'Peyda'),
+              prefixIcon: const Icon(Icons.search),
+              suffixIcon: _searchController.text.isNotEmpty 
+                  ? IconButton(icon: const Icon(Icons.clear), onPressed: () { _searchController.clear(); })
+                  : null,
+              border: OutlineInputBorder(
+                borderRadius: BorderRadius.circular(12),
+                borderSide: BorderSide.none,
               ),
-            ),
-            child: TextField(
-              controller: _searchController,
-              autofocus: true,
-              style: TextStyle(
-                fontFamily: 'Peyda',
-                fontSize: 15,
-                color: isDark ? Colors.white : Colors.black87,
-              ),
-              decoration: InputDecoration(
-                hintText: 'جستجو بر اساس نام، مدل یا برند...',
-                hintStyle: TextStyle(
-                  fontFamily: 'Peyda',
-                  fontSize: 14,
-                  color: isDark ? Colors.white54 : Colors.grey[500],
-                ),
-                prefixIcon: Icon(
-                  Icons.search,
-                  color: isDark ? Colors.white54 : Colors.grey[500],
-                  size: 24,
-                ),
-                suffixIcon: _searchController.text.isNotEmpty
-                    ? IconButton(
-                        icon: Icon(
-                          Icons.clear,
-                          color: isDark ? Colors.white54 : Colors.grey[500],
-                          size: 20,
-                        ),
-                        onPressed: () {
-                          _searchController.clear();
-                        },
-                      )
-                    : null,
-                border: InputBorder.none,
-                contentPadding: const EdgeInsets.symmetric(vertical: 14, horizontal: 4),
-              ),
+              filled: true,
+              fillColor: isDark ? const Color(0xFF2C2C2C) : const Color(0xFFF1F5F9),
             ),
           ),
         ),
-        if (_searchController.text.isNotEmpty)
-          Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
-            child: Align(
-              alignment: Alignment.centerRight,
-              child: Text(
-                '${_filteredCars.length} نتیجه پیدا شد',
-                style: TextStyle(
-                  fontFamily: 'Peyda',
-                  fontSize: 13,
-                  color: isDark ? Colors.white54 : Colors.grey[600],
-                  fontWeight: FontWeight.w500,
-                ),
-              ),
-            ),
-          ),
-        const Divider(height: 1),
         Expanded(
-          child: _filteredCars.isEmpty && _searchController.text.isNotEmpty
-              ? Center(
-                  child: Column(
-                    mainAxisAlignment: MainAxisAlignment.center,
-                    children: [
-                      Icon(
-                        Icons.search_off,
-                        size: 64,
-                        color: isDark ? Colors.white24 : Colors.grey[300],
-                      ),
-                      const SizedBox(height: 16),
-                      Text(
-                        'نتیجه‌ای یافت نشد',
-                        style: TextStyle(
-                          fontFamily: 'Peyda',
-                          fontSize: 16,
-                          fontWeight: FontWeight.w600,
-                          color: isDark ? Colors.white54 : Colors.grey[600],
-                        ),
-                      ),
-                      const SizedBox(height: 8),
-                      Text(
-                        'سعی کنید با کلمات دیگری جستجو کنید',
-                        style: TextStyle(
-                          fontFamily: 'Peyda',
-                          fontSize: 13,
-                          color: isDark ? Colors.white38 : Colors.grey[400],
-                        ),
-                      ),
-                    ],
-                  ),
-                )
+          child: _results.isEmpty && _searchController.text.isEmpty
+              ? const Center(child: Text('جستجو را شروع کنید', style: TextStyle(fontFamily: 'Peyda', color: Colors.grey)))
               : ListView.builder(
-                  padding: const EdgeInsets.symmetric(vertical: 8),
-                  itemCount: _filteredCars.length,
-                  itemBuilder: (ctx, index) {
-                    final car = _filteredCars[index];
-                    final String carName = car['car_name']?.toString() ?? 'نامشخص';
-                    final String carModel = car['car_model']?.toString() ?? '';
-                    final String brandName = car['manufacturer_group']?.toString() ?? '';
-
-                    return Material(
-                      color: Colors.transparent,
-                      child: InkWell(
-                        onTap: () {
-                          Navigator.pop(ctx);
-                          if (brandName.isNotEmpty) {
-                            Navigator.push(
-                              ctx,
-                              MaterialPageRoute(
-                                builder: (_) => BrandsCarsScreen(
-                                  brandName: brandName,
-                                  allCars: widget.allCars,
-                                  userId: widget.userId,
-                                  userPhone: widget.userPhone,
-                                ),
-                              ),
-                            );
-                          } else {
-                            ScaffoldMessenger.of(ctx).showSnackBar(
-                              const SnackBar(
-                                content: Text('برند این خودرو مشخص نیست'),
-                                backgroundColor: Colors.orange,
-                              ),
-                            );
-                          }
-                        },
-                        borderRadius: BorderRadius.circular(12),
-                        child: Container(
-                          margin: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
-                          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-                          decoration: BoxDecoration(
-                            color: isDark ? const Color(0xFF2C2C2C) : Colors.white,
-                            borderRadius: BorderRadius.circular(12),
-                            boxShadow: [
-                              BoxShadow(
-                                color: Colors.black.withOpacity(isDark ? 0.2 : 0.03),
-                                blurRadius: 4,
-                                offset: const Offset(0, 2),
-                              ),
-                            ],
-                          ),
-                          child: Row(
-                            children: [
-                              Container(
-                                width: 48,
-                                height: 48,
-                                decoration: BoxDecoration(
-                                  color: AppColors.primary.withOpacity(0.1),
-                                  borderRadius: BorderRadius.circular(12),
-                                ),
-                                child: Icon(
-                                  Icons.directions_car,
-                                  color: AppColors.primary,
-                                  size: 28,
-                                ),
-                              ),
-                              const SizedBox(width: 14),
-                              Expanded(
-                                child: Column(
-                                  crossAxisAlignment: CrossAxisAlignment.start,
+                  padding: const EdgeInsets.only(bottom: 16),
+                  itemCount: _results.length,
+                  itemBuilder: (context, index) {
+                    final car = _results[index];
+                    bool isExpanded = _expandedCards.contains(index);
+                    bool isOwner = _isOwner(car);
+                    
+                    return Container(
+                      margin: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
+                      decoration: BoxDecoration(
+                        color: isDark ? const Color(0xFF1E293B) : const Color(0xFF1F2937),
+                        borderRadius: BorderRadius.circular(16),
+                        boxShadow: [
+                          BoxShadow(color: Colors.black.withOpacity(0.1), blurRadius: 8, offset: const Offset(0, 2)),
+                        ],
+                      ),
+                      child: Column(
+                        children: [
+                          // هدر آکاردئون (قسمتی که همیشه نمایش داده می‌شود و کلیک می‌خورد)
+                          Material(
+                            color: Colors.transparent,
+                            child: InkWell(
+                              borderRadius: BorderRadius.circular(16),
+                              onTap: () {
+                                setState(() {
+                                  if (isExpanded) {
+                                    _expandedCards.remove(index);
+                                  } else {
+                                    _expandedCards.add(index);
+                                  }
+                                });
+                              },
+                              child: Padding(
+                                padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+                                child: Row(
+                                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
                                   children: [
-                                    Text(
-                                      carName,
-                                      style: TextStyle(
-                                        fontFamily: 'Peyda',
-                                        fontSize: 16,
-                                        fontWeight: FontWeight.w700,
-                                        color: isDark ? Colors.white : Colors.black87,
-                                      ),
-                                      maxLines: 1,
-                                      overflow: TextOverflow.ellipsis,
-                                    ),
-                                    const SizedBox(height: 2),
-                                    Row(
-                                      children: [
-                                        if (carModel.isNotEmpty) ...[
-                                          Icon(
-                                            Icons.event_note,
-                                            size: 14,
-                                            color: isDark ? Colors.white54 : Colors.grey[500],
-                                          ),
-                                          const SizedBox(width: 4),
-                                          Text(
-                                            carModel,
-                                            style: TextStyle(
-                                              fontFamily: 'Peyda',
-                                              fontSize: 13,
-                                              color: isDark ? Colors.white70 : Colors.grey[700],
-                                            ),
-                                          ),
-                                        ],
-                                        if (brandName.isNotEmpty && carModel.isNotEmpty)
-                                          Container(
-                                            width: 4,
-                                            height: 4,
-                                            margin: const EdgeInsets.symmetric(horizontal: 8),
-                                            decoration: BoxDecoration(
-                                              color: isDark ? Colors.white38 : Colors.grey[400],
-                                              shape: BoxShape.circle,
-                                            ),
-                                          ),
-                                        if (brandName.isNotEmpty)
-                                          Flexible(
-                                            child: Row(
+                                    Expanded(
+                                      child: Row(
+                                        textDirection: TextDirection.rtl,
+                                        children: [
+                                          const Icon(Icons.directions_car_filled, color: AppColors.primary, size: 24),
+                                          const SizedBox(width: 12),
+                                          Expanded(
+                                            child: Column(
+                                              crossAxisAlignment: CrossAxisAlignment.start,
                                               children: [
-                                                Icon(
-                                                  Icons.business,
-                                                  size: 14,
-                                                  color: isDark ? Colors.white54 : Colors.grey[500],
+                                                Text(
+                                                  car['car_name'] ?? 'نامشخص',
+                                                  style: const TextStyle(fontFamily: 'Peyda', fontSize: 15, fontWeight: FontWeight.w800, color: Colors.white),
+                                                  overflow: TextOverflow.ellipsis,
                                                 ),
-                                                const SizedBox(width: 4),
-                                                Flexible(
-                                                  child: Text(
-                                                    brandName,
-                                                    style: TextStyle(
-                                                      fontFamily: 'Peyda',
-                                                      fontSize: 13,
-                                                      color: isDark ? Colors.white70 : Colors.grey[700],
-                                                    ),
-                                                    maxLines: 1,
-                                                    overflow: TextOverflow.ellipsis,
+                                                if (car['car_model']?.toString().isNotEmpty ?? false)
+                                                  Text(
+                                                    'مدل: ${car['car_model']}',
+                                                    style: const TextStyle(fontFamily: 'Peyda', fontSize: 13, color: Colors.grey),
                                                   ),
-                                                ),
                                               ],
                                             ),
                                           ),
-                                      ],
+                                        ],
+                                      ),
+                                    ),
+                                    // فلش چرخشی که جهت آن برعکس شده است
+                                    AnimatedRotation(
+                                      turns: isExpanded ? -0.5 : 0, // 0.5 یعنی 180 درجه برعکس میشود
+                                      duration: const Duration(milliseconds: 300),
+                                      child: const Icon(Icons.keyboard_arrow_left, color: Colors.grey, size: 24),
                                     ),
                                   ],
                                 ),
                               ),
-                              Icon(
-                                Icons.chevron_left,
-                                color: isDark ? Colors.white38 : Colors.grey[400],
-                                size: 28,
-                              ),
-                            ],
+                            ),
                           ),
-                        ),
+                          
+                          // محتوای داخل آکاردئون (جزئیات کارت شبیه صفحه برند)
+                          AnimatedCrossFade(
+                            firstChild: const SizedBox(height: 0, width: double.infinity),
+                            secondChild: Container(
+                              width: double.infinity,
+                              padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  // دکمه‌های اکشن
+                                  if (isOwner) ...[
+                                    Wrap(
+                                      alignment: WrapAlignment.end,
+                                      spacing: 6,
+                                      runSpacing: 6,
+                                      children: [
+                                        _buildActionChip(label: 'ویرایش', icon: Icons.edit_outlined, color: Colors.orange, onTap: () => _editCar(car)),
+                                        _buildActionChip(label: 'حذف', icon: Icons.delete_outline, color: Colors.red, onTap: () => _deleteCar(car['id'])),
+                                        _buildActionChip(label: 'اشتراک', icon: Icons.share_outlined, color: const Color(0xFF2457A8), onTap: () => Share.share(_buildShareText(car))),
+                                      ],
+                                    ),
+                                    const SizedBox(height: 12),
+                                  ] else ...[
+                                    Align(
+                                      alignment: Alignment.centerLeft,
+                                      child: _buildActionChip(label: 'اشتراک', icon: Icons.share_outlined, color: const Color(0xFF2457A8), onTap: () => Share.share(_buildShareText(car))),
+                                    ),
+                                    const SizedBox(height: 12),
+                                  ],
+
+                                  // جدول اطلاعات
+                                  Container(
+                                    padding: const EdgeInsets.all(8),
+                                    decoration: BoxDecoration(
+                                      color: isDark ? const Color(0xFF0F172A) : const Color(0xFF1E1E2E),
+                                      borderRadius: BorderRadius.circular(12),
+                                    ),
+                                    child: Table(
+                                      columnWidths: const {
+                                        0: FractionColumnWidth(0.35),
+                                        1: FractionColumnWidth(0.65),
+                                      },
+                                      defaultVerticalAlignment: TableCellVerticalAlignment.middle,
+                                      children: _displayFields.map((field) {
+                                        String value = car[field]?.toString() ?? '';
+                                        String title = _fieldTitles[field] ?? field;
+                                        if (value.isEmpty) return null;
+                                        return TableRow(
+                                          decoration: BoxDecoration(
+                                            border: Border(bottom: BorderSide(color: isDark ? Colors.grey[800]! : Colors.grey[700]!, width: 0.5)),
+                                          ),
+                                          children: [
+                                            Padding(
+                                              padding: const EdgeInsets.symmetric(vertical: 8, horizontal: 6),
+                                              child: Text(title, style: const TextStyle(fontFamily: 'Peyda', fontSize: 13, fontWeight: FontWeight.w600, color: Colors.blueAccent)),
+                                            ),
+                                            Padding(
+                                              padding: const EdgeInsets.symmetric(vertical: 8, horizontal: 6),
+                                              child: Text(value, style: const TextStyle(fontFamily: 'Peyda', fontSize: 13, color: Colors.white70)),
+                                            ),
+                                          ],
+                                        );
+                                      }).whereType<TableRow>().toList(),
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                            crossFadeState: isExpanded ? CrossFadeState.showSecond : CrossFadeState.showFirst,
+                            duration: const Duration(milliseconds: 300),
+                          ),
+                        ],
                       ),
                     );
                   },
@@ -2311,9 +2132,31 @@ class _SearchCarFormState extends State<_SearchCarForm> {
       ],
     );
   }
-}
 
-// این کلاس‌ها حذف شدند و به فایل‌های جداگانه منتقل شدند:
-// AccidentFormScreen -> accident_form_screen.dart
-// ExpertiseFormScreen -> expertise_form_screen.dart  
-// DamageFormScreen -> damage_form_screen.dart
+  // ویجت کمکی دکمه‌های اکشن
+  Widget _buildActionChip({required String label, required IconData icon, required Color color, required VoidCallback onTap}) {
+    return Material(
+      color: Colors.transparent,
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(8),
+        child: Container(
+          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+          decoration: BoxDecoration(
+            color: color.withOpacity(0.15),
+            borderRadius: BorderRadius.circular(8),
+            border: Border.all(color: color.withOpacity(0.3), width: 0.5),
+          ),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Icon(icon, color: color, size: 14),
+              const SizedBox(width: 4),
+              Text(label, style: TextStyle(fontFamily: 'Peyda', fontSize: 11, fontWeight: FontWeight.w600, color: color)),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
