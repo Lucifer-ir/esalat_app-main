@@ -49,6 +49,8 @@ class AuthService {
       await prefs.setString('userPhone', userPhone);
       await prefs.setString('userId', userId);
       await prefs.setBool('isLoggedIn', true);
+      // ذخیره زمان ایجاد Session
+      await prefs.setInt('sessionCreatedAt', DateTime.now().millisecondsSinceEpoch);
     } catch (e) {
       print('Error saving session: $e');
     }
@@ -66,6 +68,7 @@ class AuthService {
       await prefs.remove('hasActiveSubscription');
       await prefs.remove('appPurchased');
       await prefs.remove('isNewUser');
+      await prefs.remove('sessionCreatedAt');
       
       _sessionId = null;
       _userPhone = null;
@@ -74,6 +77,25 @@ class AuthService {
     } catch (e) {
       print('Error clearing session: $e');
     }
+  }
+
+  // بررسی انقضای Session (بیش از 24 ساعت)
+  Future<bool> isSessionExpired() async {
+    SharedPreferences prefs = await SharedPreferences.getInstance();
+    int? createdAt = prefs.getInt('sessionCreatedAt');
+    
+    if (createdAt == null) return true;
+    
+    // محاسبه مدت زمان گذشته (به ساعت)
+    int hoursPassed = (DateTime.now().millisecondsSinceEpoch - createdAt) ~/ (1000 * 60 * 60);
+    
+    // اگر بیش از 24 ساعت گذشته، Session منقضی شده
+    if (hoursPassed >= 24) {
+      await clearSession();
+      return true;
+    }
+    
+    return false;
   }
 
   // ارسال درخواست GET با احراز هویت

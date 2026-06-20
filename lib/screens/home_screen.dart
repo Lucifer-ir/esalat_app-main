@@ -22,6 +22,8 @@ import 'damage_form_screen.dart';
 import 'subscription_screen.dart';
 import 'archive_screen.dart';
 import 'password_screen.dart'; // ایمپورت صفحه قفل اضافه شد
+import '../services/auth_service.dart';
+import 'auth_screen.dart'; // اضافه کنید
 
 class ArchiveDatabase {
   static final List<Map<String, dynamic>> _reports = [];
@@ -127,7 +129,6 @@ class _HomeScreenState extends State<HomeScreen> {
     bool hasPassword = prefs.getBool('hasPassword') ?? false;
 
     if (hasPassword) {
-      // فقط یک فلگ ست می‌کنیم تا در build تصمیم بگیریم (جلوگیری از ارور dispose)
       if (mounted) {
         setState(() {
           _needsLockScreen = true;
@@ -135,7 +136,8 @@ class _HomeScreenState extends State<HomeScreen> {
         });
       }
     } else {
-      _loadHomeData();
+      // بررسی Session قبل از بارگذاری داده
+      await _checkSession();
     }
   }
 
@@ -175,10 +177,41 @@ class _HomeScreenState extends State<HomeScreen> {
     _fetchUserCars();
   }
 
+  Future<void> _checkSession() async {
+    // بارگذاری Session از SharedPreferences
+    await authService.loadSession();
+    
+    // اگر لاگین نیست، به صفحه ورود برو
+    if (!authService.isLoggedIn) {
+      if (mounted) {
+        Navigator.pushReplacement(
+          context,
+          MaterialPageRoute(builder: (_) => AuthScreen()),
+        );
+      }
+      return;
+    }
+    
+    // بررسی انقضای Session
+    bool expired = await authService.isSessionExpired();
+    if (expired && mounted) {
+      await authService.clearSession();
+      Navigator.pushReplacement(
+        context,
+        MaterialPageRoute(builder: (_) => AuthScreen()),
+      );
+      return;
+    }
+    
+    // اگر Session معتبر است، داده‌ها را بارگذاری کن
+    _loadHomeData();
+  }
   Future<void> _getUserInfo() async {
     try {
       SharedPreferences prefs = await SharedPreferences.getInstance();
-      String? sessionId = prefs.getString('PHPSESSID');
+      
+      // از AuthService برای دریافت Session استفاده کنید
+      String? sessionId = authService.sessionId; // به جای prefs.getString('PHPSESSID')
       String? phone = prefs.getString('userPhone');
       
       if (mounted) setState(() { _userPhone = phone ?? 'کاربر'; });
@@ -193,34 +226,45 @@ class _HomeScreenState extends State<HomeScreen> {
         return;
       }
 
-      final response = await http.post(
-        Uri.parse('$_apiUrl?action=getUserInfo'),
-        headers: { 
-          'Content-Type': 'application/x-www-form-urlencoded', 
-          'Cookie': 'PHPSESSID=$sessionId' 
-        },
-      );
+      // استفاده از authService برای درخواست با احراز هویت
+      try {
+        final response = await authService.authenticatedGet(
+          '$_apiUrl?action=getUserInfo',
+        );
 
-      if (response.statusCode == 200) {
-        final data = jsonDecode(response.body);
-        
-        if (data['success'] == true && data['data'] != null && mounted) {
-          int days = data['data']['remaining_days'] ?? 0;
+        if (response.statusCode == 200) {
+          final data = jsonDecode(response.body);
           
-          setState(() { 
-            _daysLeft = days; 
-            _hasSubscription = days > 0; 
-          });
-          
-          await prefs.setInt('remainingDays', days);
-        } else {
-          int days = prefs.getInt('remainingDays') ?? 0;
-          if (mounted) setState(() { 
-            _daysLeft = days; 
-            _hasSubscription = days > 0; 
-          });
+          if (data['success'] == true && data['data'] != null && mounted) {
+            int days = data['data']['remaining_days'] ?? 0;
+            
+            setState(() { 
+              _daysLeft = days; 
+              _hasSubscription = days > 0; 
+            });
+            
+            await prefs.setInt('remainingDays', days);
+          } else {
+            int days = prefs.getInt('remainingDays') ?? 0;
+            if (mounted) setState(() { 
+              _daysLeft = days; 
+              _hasSubscription = days > 0; 
+            });
+          }
         }
-      } else {
+      } catch (e) {
+        // اگر Session منقضی شده باشد، کاربر را به صفحه ورود ببرید
+        if (e.toString().contains('expired')) {
+          if (mounted) {
+            await authService.clearSession();
+            Navigator.pushReplacement(
+              context,
+              MaterialPageRoute(builder: (_) => AuthScreen()),
+            );
+          }
+          return;
+        }
+        debugPrint("Error getting user info: $e");
         int days = prefs.getInt('remainingDays') ?? 0;
         if (mounted) setState(() { 
           _daysLeft = days; 
@@ -228,7 +272,7 @@ class _HomeScreenState extends State<HomeScreen> {
         });
       }
     } catch (e) {
-      debugPrint("Error getting user info: $e");
+      debugPrint("Error in getUserInfo: $e");
       SharedPreferences prefs = await SharedPreferences.getInstance();
       int days = prefs.getInt('remainingDays') ?? 0;
       if (mounted) setState(() { 
