@@ -21,9 +21,9 @@ import 'expertise_form_screen.dart';
 import 'damage_form_screen.dart';
 import 'subscription_screen.dart';
 import 'archive_screen.dart';
-import 'password_screen.dart'; // ایمپورت صفحه قفل اضافه شد
+import 'password_screen.dart';
 import '../services/auth_service.dart';
-import 'auth_screen.dart'; // اضافه کنید
+import 'auth_screen.dart';
 
 class ArchiveDatabase {
   static final List<Map<String, dynamic>> _reports = [];
@@ -75,9 +75,10 @@ class HomeScreen extends StatefulWidget {
 class _HomeScreenState extends State<HomeScreen> {
   bool _isUnlocked = false;
   bool _checkingLock = true;
-  bool _needsLockScreen = false; // متغیر جدید برای کنترل صحیح صفحه قفل
+  bool _needsLockScreen = false;
   bool _isLoadingGroups = true;
   bool _hasSubscription = false;
+  bool _isAppPurchased = false;
 
   String _userPhone = '';
   String _userId = '';
@@ -136,7 +137,6 @@ class _HomeScreenState extends State<HomeScreen> {
         });
       }
     } else {
-      // بررسی Session قبل از بارگذاری داده
       await _checkSession();
     }
   }
@@ -150,7 +150,7 @@ class _HomeScreenState extends State<HomeScreen> {
       )
     ).then((isSuccess) {
       if (!mounted) {
-        SystemNavigator.pop(); // اگر صفحه اصلی پاک شده بود، اپ را ببند
+        SystemNavigator.pop();
         return;
       }
       
@@ -171,6 +171,7 @@ class _HomeScreenState extends State<HomeScreen> {
     await _getUserData();
     await _getUserInfo();
     await _checkSubscriptionStatus();
+    await _fetchAppPurchaseInfo();
     _fetchGroups();
     _fetchAllCarsForSearch();
     _fetchHomeData();
@@ -178,10 +179,8 @@ class _HomeScreenState extends State<HomeScreen> {
   }
 
   Future<void> _checkSession() async {
-    // بارگذاری Session از SharedPreferences
     await authService.loadSession();
     
-    // اگر لاگین نیست، به صفحه ورود برو
     if (!authService.isLoggedIn) {
       if (mounted) {
         Navigator.pushReplacement(
@@ -192,7 +191,6 @@ class _HomeScreenState extends State<HomeScreen> {
       return;
     }
     
-    // بررسی انقضای Session
     bool expired = await authService.isSessionExpired();
     if (expired && mounted) {
       await authService.clearSession();
@@ -203,15 +201,43 @@ class _HomeScreenState extends State<HomeScreen> {
       return;
     }
     
-    // اگر Session معتبر است، داده‌ها را بارگذاری کن
     _loadHomeData();
   }
+
+  Future<void> _fetchAppPurchaseInfo() async {
+    try {
+      SharedPreferences prefs = await SharedPreferences.getInstance();
+      String? sessionId = prefs.getString('PHPSESSID');
+      
+      if (sessionId == null) return;
+      
+      final response = await http.get(
+        Uri.parse('https://esalatcar.ir/app_purchase.php?action=check_app_purchase'),
+        headers: {
+          'Cookie': 'PHPSESSID=$sessionId',
+          'Content-Type': 'application/json',
+        },
+      );
+
+      if (response.statusCode == 200) {
+        final data = jsonDecode(response.body);
+        if (data['status'] == 'success') {
+          int appPurchased = data['app_purchased'] ?? 0;
+          setState(() {
+            _isAppPurchased = appPurchased == 1;
+          });
+          await prefs.setBool('appPurchased', _isAppPurchased);
+        }
+      }
+    } catch (e) {
+      debugPrint("Error fetching app purchase info: $e");
+    }
+  }
+
   Future<void> _getUserInfo() async {
     try {
       SharedPreferences prefs = await SharedPreferences.getInstance();
-      
-      // از AuthService برای دریافت Session استفاده کنید
-      String? sessionId = authService.sessionId; // به جای prefs.getString('PHPSESSID')
+      String? sessionId = authService.sessionId;
       String? phone = prefs.getString('userPhone');
       
       if (mounted) setState(() { _userPhone = phone ?? 'کاربر'; });
@@ -226,7 +252,6 @@ class _HomeScreenState extends State<HomeScreen> {
         return;
       }
 
-      // استفاده از authService برای درخواست با احراز هویت
       try {
         final response = await authService.authenticatedGet(
           '$_apiUrl?action=getUserInfo',
@@ -253,7 +278,6 @@ class _HomeScreenState extends State<HomeScreen> {
           }
         }
       } catch (e) {
-        // اگر Session منقضی شده باشد، کاربر را به صفحه ورود ببرید
         if (e.toString().contains('expired')) {
           if (mounted) {
             await authService.clearSession();
@@ -450,9 +474,20 @@ class _HomeScreenState extends State<HomeScreen> {
     await prefs.setBool('isDarkMode', !isDark);
   }
 
-  void _handleNavigation(String title, String route) {
-    // استعلامات رسمی بدون نیاز به اشتراک کار می‌کند
-    if (route != 'inquiry' && !_hasSubscription) {
+  void _checkAccessAndNavigate(String title, String route) {
+    // استعلامات رسمی رایگان است
+    if (route == 'inquiry') {
+      Navigator.push(context, MaterialPageRoute(builder: (_) => const InquiryScreen()));
+      return;
+    }
+    
+    // بررسی خرید برنامه و اشتراک
+    if (!_isAppPurchased) {
+      _showForceSubscriptionDialog();
+      return;
+    }
+    
+    if (!_hasSubscription) {
       _showForceSubscriptionDialog();
       return;
     }
@@ -470,9 +505,6 @@ class _HomeScreenState extends State<HomeScreen> {
       case 'archive':
         Navigator.push(context, MaterialPageRoute(builder: (_) => const ArchiveScreen()));
         break;
-      case 'inquiry':
-        Navigator.push(context, MaterialPageRoute(builder: (_) => const InquiryScreen()));
-        break;
       default:
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(content: Text('باز شدن: $title'), backgroundColor: AppColors.primary)
@@ -481,7 +513,17 @@ class _HomeScreenState extends State<HomeScreen> {
   }
   
   void _handleBrandTap(String title) {
-    if (!_hasSubscription) { _showForceSubscriptionDialog(); return; }
+    // بررسی خرید برنامه و اشتراک
+    if (!_isAppPurchased) {
+      _showForceSubscriptionDialog();
+      return;
+    }
+    
+    if (!_hasSubscription) { 
+      _showForceSubscriptionDialog(); 
+      return; 
+    }
+    
     Navigator.push(
       context,
       MaterialPageRoute(
@@ -496,6 +538,17 @@ class _HomeScreenState extends State<HomeScreen> {
   }
 
   void _showSearchCarDialog() {
+    // بررسی خرید برنامه و اشتراک
+    if (!_isAppPurchased) {
+      _showForceSubscriptionDialog();
+      return;
+    }
+    
+    if (!_hasSubscription) {
+      _showForceSubscriptionDialog();
+      return;
+    }
+    
     final bool isDark = Theme.of(context).brightness == Brightness.dark;
     showModalBottomSheet(
       context: context,
@@ -566,18 +619,18 @@ class _HomeScreenState extends State<HomeScreen> {
                 width: 72,
                 height: 72,
                 decoration: BoxDecoration(
-                  color: AppColors.primary.withOpacity(0.12),
+                  color: Colors.orange.withOpacity(0.12),
                   shape: BoxShape.circle,
                 ),
                 child: const Icon(
-                  Icons.lock_outline,
-                  color: AppColors.primary,
+                  Icons.shopping_bag_outlined,
+                  color: Colors.orange,
                   size: 36,
                 ),
               ),
               const SizedBox(height: 20),
               Text(
-                'دسترسی محدود',
+                'خرید اپلیکیشن و اشتراک',
                 style: TextStyle(
                   fontFamily: 'Peyda',
                   fontSize: 20,
@@ -591,7 +644,9 @@ class _HomeScreenState extends State<HomeScreen> {
               Padding(
                 padding: const EdgeInsets.symmetric(horizontal: 8),
                 child: Text(
-                  'برای استفاده از این بخش نیاز به اشتراک فعال دارید.',
+                  'برای استفاده از این بخش نیاز به خرید اپلیکیشن و اشتراک فعال دارید.\n\n'
+                  '💰 قیمت اپلیکیشن: $_appPrice\n'
+                  '💰 اشتراک ماهانه: $_subscriptionPrice',
                   textAlign: TextAlign.center,
                   style: TextStyle(
                     fontFamily: 'Peyda',
@@ -624,7 +679,7 @@ class _HomeScreenState extends State<HomeScreen> {
                     elevation: 0,
                   ),
                   child: const Text(
-                    'خرید اشتراک',
+                    'خرید اپلیکیشن و اشتراک',
                     style: TextStyle(
                       fontFamily: 'Peyda',
                       fontSize: 16,
@@ -644,7 +699,7 @@ class _HomeScreenState extends State<HomeScreen> {
   Widget _buildServiceCard(Map<String, dynamic> item, bool isDark) {
     Color color = Color(item['color']);
     return GestureDetector(
-      onTap: () => _handleNavigation(item['title'], item['route']),
+      onTap: () => _checkAccessAndNavigate(item['title'], item['route']),
       child: AspectRatio(
         aspectRatio: 1,
         child: Container(
@@ -735,7 +790,6 @@ class _HomeScreenState extends State<HomeScreen> {
 
   @override
   Widget build(BuildContext context) {
-    // 1. اگر در حال چک کردن هستیم لودینگ نشان بده
     if (_checkingLock) {
       return const Scaffold(
         backgroundColor: AppColors.primary,
@@ -743,7 +797,6 @@ class _HomeScreenState extends State<HomeScreen> {
       );
     }
     
-    // 2. اگر نیاز به صفحه قفل بود، قبل از ساخت صفحه اصلی آن را نشان بده
     if (_needsLockScreen && !_isUnlocked) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (mounted && _needsLockScreen) {
@@ -757,7 +810,6 @@ class _HomeScreenState extends State<HomeScreen> {
       );
     }
 
-    // 3. در غیر این صورت صفحه اصلی را لود کن
     final theme = Theme.of(context);
     bool isDark = theme.brightness == Brightness.dark;
 
@@ -844,16 +896,16 @@ class _HomeScreenState extends State<HomeScreen> {
               icon: Icons.add_circle,
               label: 'ثبت خودرو جدید',
               isDark: isDark,
-              onTap: () async {
-                final result = await Navigator.push(
-                  context, 
-                  MaterialPageRoute(builder: (_) => const AddCarScreen())
-                );
-                if (result == true) {
-                  _fetchAllCarsForSearch();
-                  _fetchUserCars();
-                  _fetchGroups();
+              onTap: () {
+                if (!_isAppPurchased) {
+                  _showForceSubscriptionDialog();
+                  return;
                 }
+                if (!_hasSubscription) {
+                  _showForceSubscriptionDialog();
+                  return;
+                }
+                _navigateToAddCar();
               },
             ),
           ),
@@ -875,6 +927,18 @@ class _HomeScreenState extends State<HomeScreen> {
         ],
       ),
     );
+  }
+
+  void _navigateToAddCar() async {
+    final result = await Navigator.push(
+      context, 
+      MaterialPageRoute(builder: (_) => const AddCarScreen())
+    );
+    if (result == true) {
+      _fetchAllCarsForSearch();
+      _fetchUserCars();
+      _fetchGroups();
+    }
   }
 
   Widget _buildNavButton({
@@ -1060,6 +1124,14 @@ class _HomeScreenState extends State<HomeScreen> {
                     icon: Icons.edit_outlined,
                     color: Colors.orange,
                     onTap: () async {
+                      if (!_isAppPurchased) {
+                        _showForceSubscriptionDialog();
+                        return;
+                      }
+                      if (!_hasSubscription) {
+                        _showForceSubscriptionDialog();
+                        return;
+                      }
                       final result = await Navigator.push(
                         context,
                         MaterialPageRoute(builder: (_) => AddCarScreen(carData: car)),
@@ -1075,6 +1147,14 @@ class _HomeScreenState extends State<HomeScreen> {
                     icon: Icons.delete_outline,
                     color: Colors.red,
                     onTap: () {
+                      if (!_isAppPurchased) {
+                        _showForceSubscriptionDialog();
+                        return;
+                      }
+                      if (!_hasSubscription) {
+                        _showForceSubscriptionDialog();
+                        return;
+                      }
                       _showDeleteCarDialog(car['id'], car['car_name'] ?? '');
                     },
                   ),
@@ -1206,7 +1286,7 @@ class _HomeScreenState extends State<HomeScreen> {
     );
   }
 
-    Widget _buildDesktopLayout(bool isDark, ThemeData theme) {
+  Widget _buildDesktopLayout(bool isDark, ThemeData theme) {
     return SafeArea(
       top: false,
       child: Row(
@@ -1282,6 +1362,14 @@ class _HomeScreenState extends State<HomeScreen> {
                         theme,
                         textColor: _hasSubscription ? Colors.green : Colors.red
                       ),
+                      const SizedBox(height: 4),
+                      _buildInfoRow(
+                        'وضعیت برنامه:',
+                        _isAppPurchased ? 'خریداری شده' : 'خریداری نشده',
+                        isDark,
+                        theme,
+                        textColor: _isAppPurchased ? Colors.green : Colors.orange
+                      ),
                     ],
                   ),
                 ),
@@ -1295,16 +1383,16 @@ class _HomeScreenState extends State<HomeScreen> {
                   'ثبت خودروی جدید',
                   Icons.add_circle,
                   isDark,
-                  () async {
-                    final result = await Navigator.push(
-                      context, 
-                      MaterialPageRoute(builder: (_) => const AddCarScreen())
-                    );
-                    if (result == true) {
-                      _fetchAllCarsForSearch();
-                      _fetchUserCars();
-                      _fetchGroups();
+                  () {
+                    if (!_isAppPurchased) {
+                      _showForceSubscriptionDialog();
+                      return;
                     }
+                    if (!_hasSubscription) {
+                      _showForceSubscriptionDialog();
+                      return;
+                    }
+                    _navigateToAddCar();
                   }
                 ),
                 const SizedBox(height: 10),
@@ -1326,7 +1414,6 @@ class _HomeScreenState extends State<HomeScreen> {
                   _buildBanner(isDark, height: 250),
                   const SizedBox(height: 32),
                   
-                  // دکمه جستجوی جدید برای دسترسی سریع در دسکتاپ
                   GestureDetector(
                     onTap: _showSearchCarDialog,
                     child: Container(
@@ -1466,6 +1553,14 @@ class _HomeScreenState extends State<HomeScreen> {
                 icon: Icons.edit_outlined,
                 color: Colors.orange,
                 onTap: () async {
+                  if (!_isAppPurchased) {
+                    _showForceSubscriptionDialog();
+                    return;
+                  }
+                  if (!_hasSubscription) {
+                    _showForceSubscriptionDialog();
+                    return;
+                  }
                   final result = await Navigator.push(
                     context,
                     MaterialPageRoute(builder: (_) => AddCarScreen(carData: car)),
@@ -1482,6 +1577,14 @@ class _HomeScreenState extends State<HomeScreen> {
                 icon: Icons.delete_outline,
                 color: Colors.red,
                 onTap: () {
+                  if (!_isAppPurchased) {
+                    _showForceSubscriptionDialog();
+                    return;
+                  }
+                  if (!_hasSubscription) {
+                    _showForceSubscriptionDialog();
+                    return;
+                  }
                   _showDeleteCarDialog(car['id'], car['car_name'] ?? '');
                 },
               ),
@@ -1559,7 +1662,7 @@ class _HomeScreenState extends State<HomeScreen> {
     return Material(
       color: Colors.transparent,
       child: InkWell(
-        onTap: () => _handleNavigation(item['title'], item['route']),
+        onTap: () => _checkAccessAndNavigate(item['title'], item['route']),
         borderRadius: BorderRadius.circular(12),
         child: Container(
           padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
@@ -1800,7 +1903,7 @@ class InquiryScreen extends StatelessWidget {
               color: Colors.transparent,
               child: InkWell(
                 borderRadius: BorderRadius.circular(16),
-                onTap: () => _launchInquiryUrl(context, item['url'] as String), // ✅ Fixed: passing both arguments
+                onTap: () => _launchInquiryUrl(context, item['url'] as String),
                 child: Padding(
                   padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 16),
                   child: Row(
@@ -1844,7 +1947,6 @@ class InquiryScreen extends StatelessWidget {
   }
 }
 
-// The function can be placed outside the class or in a utils file
 void _launchInquiryUrl(BuildContext context, String url) async {
   final uri = Uri.parse(url);
   if (await canLaunchUrl(uri)) {
@@ -1858,6 +1960,7 @@ void _launchInquiryUrl(BuildContext context, String url) async {
     );
   }
 }
+
 class _SearchCarForm extends StatefulWidget {
   final List<Map<String, dynamic>> allCars;
   final String userId;
@@ -1877,7 +1980,7 @@ class _SearchCarForm extends StatefulWidget {
 class _SearchCarFormState extends State<_SearchCarForm> {
   final _searchController = TextEditingController();
   List<Map<String, dynamic>> _results = [];
-  final Set<int> _expandedCards = {}; // برای مدیریت حالت آکاردئون هر کارت
+  final Set<int> _expandedCards = {};
 
   final Map<String, String> _fieldTitles = {
     'car_name': 'نام خودرو',
@@ -1950,7 +2053,7 @@ class _SearchCarFormState extends State<_SearchCarForm> {
           ScaffoldMessenger.of(context).showSnackBar(
             const SnackBar(content: Text('خودرو با موفقیت حذف شد'), backgroundColor: Colors.green)
           );
-          _performSearch(); // آپدیت لیست جستجو
+          _performSearch();
         } else if (mounted) {
           ScaffoldMessenger.of(context).showSnackBar(
             SnackBar(content: Text(data['message'] ?? 'خطا در حذف'), backgroundColor: Colors.red),
@@ -2039,7 +2142,6 @@ class _SearchCarFormState extends State<_SearchCarForm> {
                       ),
                       child: Column(
                         children: [
-                          // هدر آکاردئون (قسمتی که همیشه نمایش داده می‌شود و کلیک می‌خورد)
                           Material(
                             color: Colors.transparent,
                             child: InkWell(
@@ -2084,9 +2186,8 @@ class _SearchCarFormState extends State<_SearchCarForm> {
                                         ],
                                       ),
                                     ),
-                                    // فلش چرخشی که جهت آن برعکس شده است
                                     AnimatedRotation(
-                                      turns: isExpanded ? -0.5 : 0, // 0.5 یعنی 180 درجه برعکس میشود
+                                      turns: isExpanded ? -0.5 : 0,
                                       duration: const Duration(milliseconds: 300),
                                       child: const Icon(Icons.keyboard_arrow_left, color: Colors.grey, size: 24),
                                     ),
@@ -2096,7 +2197,6 @@ class _SearchCarFormState extends State<_SearchCarForm> {
                             ),
                           ),
                           
-                          // محتوای داخل آکاردئون (جزئیات کارت شبیه صفحه برند)
                           AnimatedCrossFade(
                             firstChild: const SizedBox(height: 0, width: double.infinity),
                             secondChild: Container(
@@ -2105,7 +2205,6 @@ class _SearchCarFormState extends State<_SearchCarForm> {
                               child: Column(
                                 crossAxisAlignment: CrossAxisAlignment.start,
                                 children: [
-                                  // دکمه‌های اکشن
                                   if (isOwner) ...[
                                     Wrap(
                                       alignment: WrapAlignment.end,
@@ -2126,7 +2225,6 @@ class _SearchCarFormState extends State<_SearchCarForm> {
                                     const SizedBox(height: 12),
                                   ],
 
-                                  // جدول اطلاعات
                                   Container(
                                     padding: const EdgeInsets.all(8),
                                     decoration: BoxDecoration(
@@ -2177,7 +2275,6 @@ class _SearchCarFormState extends State<_SearchCarForm> {
     );
   }
 
-  // ویجت کمکی دکمه‌های اکشن
   Widget _buildActionChip({required String label, required IconData icon, required Color color, required VoidCallback onTap}) {
     return Material(
       color: Colors.transparent,
