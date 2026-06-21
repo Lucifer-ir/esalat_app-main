@@ -36,32 +36,74 @@ jobs:
       - name: Install dependencies
         run: flutter pub get
 
-      - name: Build APK
-        run: flutter build apk --release
-
-      - name: Prepare APK directory
+      - name: Decode Keystore
         run: |
-          mkdir -p apks
-          rm -f apks/*.apk
+          echo "${{ secrets.KEYSTORE_BASE64 }}" | base64 --decode > android/app/upload-keystore.jks
 
-      - name: Copy APK
+      - name: Create key.properties
         run: |
-          SOURCE="build/app/outputs/flutter-apk/app-release.apk"
-          DEST="apks/app-release.apk"
+          echo "storePassword=${{ secrets.KEYSTORE_PASSWORD }}" > android/key.properties
+          echo "keyPassword=${{ secrets.KEY_PASSWORD }}" >> android/key.properties
+          echo "keyAlias=${{ secrets.KEY_ALIAS }}" >> android/key.properties
+          echo "storeFile=app/upload-keystore.jks" >> android/key.properties
 
-          if [ -f "$SOURCE" ]; then
-            cp "$SOURCE" "$DEST"
-            echo "APK size: $(du -h $DEST | cut -f1)"
+      - name: Build Universal APK (All Devices)
+        run: flutter build apk --release --no-tree-shake-icons --obfuscate --split-debug-info=debug_symbols
+
+      - name: Build Split APKs (Per ABI)
+        run: flutter build apk --release --no-tree-shake-icons --obfuscate --split-debug-info=debug_symbols --split-per-abi
+
+      - name: Build AAB
+        run: flutter build appbundle --release --no-tree-shake-icons --obfuscate --split-debug-info=debug_symbols
+
+      - name: Prepare output directory
+        run: |
+          mkdir -p outputs
+          rm -f outputs/*.apk outputs/*.aab
+
+      - name: Copy output files
+        run: |
+          UNIVERSAL_APK_SOURCE="build/app/outputs/flutter-apk/app-release.apk"
+          if [ -f "$UNIVERSAL_APK_SOURCE" ]; then
+            cp "$UNIVERSAL_APK_SOURCE" "outputs/VOKABIT-universal-release.apk"
+            echo "Universal APK size: $(du -h outputs/VOKABIT-universal-release.apk | cut -f1)"
           else
-            echo "Source APK not found!"
+            echo "Universal APK not found!"
+            ls build/app/outputs/flutter-apk/
             exit 1
           fi
 
-      - name: Push APK to repository
+          ARM64_APK_SOURCE="build/app/outputs/flutter-apk/app-arm64-v8a-release.apk"
+          if [ -f "$ARM64_APK_SOURCE" ]; then
+            cp "$ARM64_APK_SOURCE" "outputs/VOKABIT-arm64-release.apk"
+            echo "ARM64 APK size: $(du -h outputs/VOKABIT-arm64-release.apk | cut -f1)"
+          else
+            echo "ARM64 APK not found!"
+            ls build/app/outputs/flutter-apk/
+            exit 1
+          fi
+
+          AAB_SOURCE="build/app/outputs/bundle/release/app-release.aab"
+          if [ -f "$AAB_SOURCE" ]; then
+            cp "$AAB_SOURCE" "outputs/VOKABIT-release.aab"
+            echo "AAB size: $(du -h outputs/VOKABIT-release.aab | cut -f1)"
+          else
+            echo "Source AAB not found!"
+            exit 1
+          fi
+
+      - name: Save Debug Symbols
+        run: |
+          if [ -d "debug_symbols" ]; then
+            cp -r debug_symbols outputs/debug_symbols
+            echo "Debug symbols saved."
+          fi
+
+      - name: Push files to repository
         run: |
           git config user.name "GitHub Actions Bot"
           git config user.email "bot@github.com"
 
-          git add apks/app-release.apk
-          git commit -m "Auto-build APK $(date '+%Y-%m-%d %H:%M:%S')" || echo "No changes"
+          git add outputs/
+          git commit -m "Auto-build Universal & ARM64 APKs + AAB + Symbols - $(date '+%Y-%m-%d %H:%M:%S')" || echo "No changes"
           git push

@@ -9,6 +9,7 @@ class AuthService {
 
   String? _sessionId;
   String? _userPhone;
+  String? _userPassword;
   String? _userId;
   bool _isLoggedIn = false;
 
@@ -18,60 +19,64 @@ class AuthService {
   String? get userId => _userId;
   bool get isLoggedIn => _isLoggedIn;
 
-  // بارگذاری اطلاعات از SharedPreferences
-  Future<void> loadSession() async {
+  // شماره، رمز و سشن رو از حافظه می‌خونه
+  Future<void> loadCredentials() async {
     try {
       SharedPreferences prefs = await SharedPreferences.getInstance();
-      _sessionId = prefs.getString('PHPSESSID');
+      _sessionId = prefs.getString('PHPSESSID'); // خوندن سشن
       _userPhone = prefs.getString('userPhone');
+      _userPassword = prefs.getString('userPassword');
       _userId = prefs.getString('userId');
-      _isLoggedIn = _sessionId != null && _sessionId!.isNotEmpty;
+      _isLoggedIn = (_userPhone != null && _userPhone!.isNotEmpty && 
+                     _userPassword != null && _userPassword!.isNotEmpty);
     } catch (e) {
-      print('Error loading session: $e');
+      print('Error loading credentials: $e');
       _isLoggedIn = false;
     }
   }
 
-  // ذخیره Session
+  // ذخیره شماره، رمز و سشن
   Future<void> saveSession({
     required String sessionId,
     required String userPhone,
     required String userId,
+    String userPassword = '',
   }) async {
     try {
       SharedPreferences prefs = await SharedPreferences.getInstance();
       _sessionId = sessionId;
       _userPhone = userPhone;
+      _userPassword = userPassword;
       _userId = userId;
       _isLoggedIn = true;
       
-      await prefs.setString('PHPSESSID', sessionId);
+      await prefs.setString('PHPSESSID', sessionId); // ذخیره سشن
       await prefs.setString('userPhone', userPhone);
+      await prefs.setString('userPassword', userPassword);
       await prefs.setString('userId', userId);
       await prefs.setBool('isLoggedIn', true);
-      // ذخیره زمان ایجاد Session
-      await prefs.setInt('sessionCreatedAt', DateTime.now().millisecondsSinceEpoch);
     } catch (e) {
-      print('Error saving session: $e');
+      print('Error saving credentials: $e');
     }
   }
 
-  // پاک کردن Session (خروج)
+  // پاک کردن اطلاعات (خروج)
   Future<void> clearSession() async {
     try {
       SharedPreferences prefs = await SharedPreferences.getInstance();
-      await prefs.remove('PHPSESSID');
+      await prefs.remove('PHPSESSID'); // پاک کردن سشن
       await prefs.remove('userPhone');
+      await prefs.remove('userPassword');
       await prefs.remove('userId');
       await prefs.remove('isLoggedIn');
       await prefs.remove('remainingDays');
       await prefs.remove('hasActiveSubscription');
       await prefs.remove('appPurchased');
       await prefs.remove('isNewUser');
-      await prefs.remove('sessionCreatedAt');
       
       _sessionId = null;
       _userPhone = null;
+      _userPassword = null;
       _userId = null;
       _isLoggedIn = false;
     } catch (e) {
@@ -79,29 +84,80 @@ class AuthService {
     }
   }
 
-  // بررسی انقضای Session (بیش از 24 ساعت)
-  Future<bool> isSessionExpired() async {
-    SharedPreferences prefs = await SharedPreferences.getInstance();
-    int? createdAt = prefs.getInt('sessionCreatedAt');
-    
-    if (createdAt == null) return true;
-    
-    // محاسبه مدت زمان گذشته (به ساعت)
-    int hoursPassed = (DateTime.now().millisecondsSinceEpoch - createdAt) ~/ (1000 * 60 * 60);
-    
-    // اگر بیش از 24 ساعت گذشته، Session منقضی شده
-    if (hoursPassed >= 24) {
-      await clearSession();
-      return true;
+  // متد اصلی: هر بار با رمز عبور لاگین می‌کند و سشن تازه می‌گیرد و ذخیره می‌کند
+  Future<bool> loginWithPassword() async {
+    if (_userPhone == null || _userPhone!.isEmpty || 
+        _userPassword == null || _userPassword!.isEmpty) {
+      return false;
     }
-    
+
+    try {
+      final response = await http.post(
+        Uri.parse('https://esalatcar.ir/app_login.php?action=auto_login'),
+        headers: {'Content-Type': 'application/x-www-form-urlencoded'},
+        body: {
+          'phone': _userPhone,
+          'password': _userPassword,
+        },
+      );
+
+      if (response.statusCode == 200) {
+        String cleanBody = response.body.trim();
+        if (cleanBody.startsWith('<')) {
+          return false; 
+        }
+
+        final data = jsonDecode(cleanBody);
+        
+        if (data['status'] == 'success') {
+          String? rawCookie = response.headers['set-cookie'];
+          String? newSessionId;
+          
+          if (rawCookie != null) {
+            final cookieParts = rawCookie.split(';');
+            for (var part in cookieParts) {
+              final trimmedPart = part.trim();
+              if (trimmedPart.startsWith('PHPSESSID=')) {
+                newSessionId = trimmedPart.substring('PHPSESSID='.length);
+                break;
+              }
+            }
+          }
+
+          if (newSessionId != null && newSessionId.isNotEmpty) {
+            _sessionId = newSessionId;
+            _isLoggedIn = true;
+            
+            // ذخیره خودکار سشن جدید در حافظه گوشی
+            SharedPreferences prefs = await SharedPreferences.getInstance();
+            await prefs.setString('PHPSESSID', newSessionId);
+            
+            return true;
+          }
+        }
+      }
+    } catch (e) {
+      print('Login with password failed: $e');
+    }
     return false;
+  }
+
+  // ==========================================
+  // متد کمکی برای جلوگیری از کرش با خطاهای HTML سرور
+  // ==========================================
+  http.Response _cleanResponse(http.Response response) {
+    if (response.body.trimLeft().startsWith('<')) {
+      return http.Response('{}', response.statusCode, headers: response.headers);
+    }
+    return response;
   }
 
   // ارسال درخواست GET با احراز هویت
   Future<http.Response> authenticatedGet(String url) async {
-    await loadSession();
-    return http.get(
+    if (_sessionId == null || _sessionId!.isEmpty) {
+      await loginWithPassword();
+    }
+    var response = await http.get(
       Uri.parse(url),
       headers: {
         'Content-Type': 'application/json',
@@ -109,12 +165,15 @@ class AuthService {
           'Cookie': 'PHPSESSID=$_sessionId',
       },
     );
+    return _cleanResponse(response);
   }
 
   // ارسال درخواست POST با احراز هویت
   Future<http.Response> authenticatedPost(String url, {Map<String, String>? body}) async {
-    await loadSession();
-    return http.post(
+    if (_sessionId == null || _sessionId!.isEmpty) {
+      await loginWithPassword();
+    }
+    var response = await http.post(
       Uri.parse(url),
       headers: {
         'Content-Type': 'application/x-www-form-urlencoded',
@@ -123,12 +182,15 @@ class AuthService {
       },
       body: body,
     );
+    return _cleanResponse(response);
   }
 
   // ارسال درخواست POST با JSON
   Future<http.Response> authenticatedPostJson(String url, {Map<String, dynamic>? body}) async {
-    await loadSession();
-    return http.post(
+    if (_sessionId == null || _sessionId!.isEmpty) {
+      await loginWithPassword();
+    }
+    var response = await http.post(
       Uri.parse(url),
       headers: {
         'Content-Type': 'application/json',
@@ -137,14 +199,13 @@ class AuthService {
       },
       body: jsonEncode(body),
     );
+    return _cleanResponse(response);
   }
 
   // بررسی وضعیت اشتراک
   Future<Map<String, dynamic>> checkSubscription() async {
-    await loadSession();
-    
     if (!_isLoggedIn) {
-      return {'hasSubscription': false, 'daysLeft': 0};
+      return {"hasSubscription": false, "daysLeft": 0};
     }
 
     try {
@@ -152,18 +213,13 @@ class AuthService {
         'https://esalatcar.ir/api.php?action=getUserInfo',
       );
 
-      if (response.statusCode == 200) {
+      if (response.statusCode == 200 && response.body != '{}') {
         final data = jsonDecode(response.body);
         if (data['success'] == true && data['data'] != null) {
           int days = data['data']['remaining_days'] ?? 0;
-          
           SharedPreferences prefs = await SharedPreferences.getInstance();
           await prefs.setInt('remainingDays', days);
-          
-          return {
-            'hasSubscription': days > 0,
-            'daysLeft': days,
-          };
+          return {"hasSubscription": days > 0, "daysLeft": days};
         }
       }
     } catch (e) {
@@ -172,35 +228,26 @@ class AuthService {
 
     SharedPreferences prefs = await SharedPreferences.getInstance();
     int days = prefs.getInt('remainingDays') ?? 0;
-    return {
-      'hasSubscription': days > 0,
-      'daysLeft': days,
-    };
+    return {"hasSubscription": days > 0, "daysLeft": days};
   }
 
-  // دریافت اطلاعات کاربر
   Future<Map<String, dynamic>> getUserInfo() async {
-    await loadSession();
-    
     if (!_isLoggedIn) {
-      return {'success': false, 'message': 'لطفاً ابتدا وارد شوید'};
+      return {"success": false, "message": "لطفاً ابتدا وارد شوید"};
     }
 
     try {
       final response = await authenticatedPost(
         'https://esalatcar.ir/api.php?action=getUserInfo',
       );
-
-      if (response.statusCode == 200) {
+      if (response.statusCode == 200 && response.body != '{}') {
         return jsonDecode(response.body);
       }
     } catch (e) {
       print('Error getting user info: $e');
     }
-    
-    return {'success': false, 'message': 'خطا در دریافت اطلاعات کاربر'};
+    return {"success": false, "message": "خطا در دریافت اطلاعات کاربر"};
   }
 }
 
-// سینگلتون برای دسترسی آسان
 final authService = AuthService();

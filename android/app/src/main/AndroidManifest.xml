@@ -21,18 +21,15 @@
               android:resource="@style/NormalTheme"
               />
             
-            <!-- اینتنت فیلتر اصلی برنامه (آیکون اپ) -->
             <intent-filter>
                 <action android:name="android.intent.action.MAIN"/>
                 <category android:name="android.intent.category.LAUNCHER"/>
             </intent-filter>
 
-            <!-- اینتنت فیلتر برای باز شدن اپلیکیشن از طریق لینک (درگاه پرداخت) -->
             <intent-filter>
                 <action android:name="android.intent.action.VIEW"/>
                 <category android:name="android.intent.category.DEFAULT"/>
                 <category android:name="android.intent.category.BROWSABLE"/>
-                <!-- دقیقاً همان لینکی که در verify.php تنظیم کردیم -->
                 <data android:scheme="myapp" android:host="payment-result"/>
             </intent-filter>
 
@@ -43,11 +40,9 @@
             android:value="2" />
     </application>
 
-    <!-- دسترسی‌های شبکه (اینترنت) -->
     <uses-permission android:name="android.permission.INTERNET" />
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
 
-    <!-- دسترسی‌های دوربین و گالری (برای ثبت تصویر) -->
     <uses-permission android:name="android.permission.CAMERA"/>
     <uses-feature android:name="android.hardware.camera" android:required="false"/>
     <uses-permission android:name="android.permission.READ_MEDIA_IMAGES"/> <!-- برای اندروید 13 به بالا -->
@@ -55,6 +50,15 @@
     <uses-permission android:name="android.permission.WRITE_EXTERNAL_STORAGE" android:maxSdkVersion="28"/> <!-- برای ذخیره عکس در اندرویدهای قدیمی -->
 
     <queries>
+        <intent>
+            <action android:name="android.intent.action.VIEW" />
+            <data android:scheme="https" />
+        </intent>
+        <intent>
+            <action android:name="android.intent.action.VIEW" />
+            <data android:scheme="http" />
+        </intent>
+        
         <intent>
             <action android:name="android.intent.action.PROCESS_TEXT"/>
             <data android:mimeType="text/plain"/>

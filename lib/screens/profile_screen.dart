@@ -319,7 +319,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                     _buildMenuItem(
                       context, 
                       icon: Icons.group_outlined, 
-                      title: 'دعوت از دوستان', 
+                      title: 'معرفی اپلیکیشن به دوستان', 
                       isDark: isDark, 
                       theme: theme, 
                       onTap: _shareApp

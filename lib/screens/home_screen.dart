@@ -102,19 +102,19 @@ class _HomeScreenState extends State<HomeScreen> {
   ];
 
   final List<Map<String, dynamic>> _brandIcons = [
-    {'icon': Icons.directions_car, 'color': 0xFFEF4444},
-    {'icon': Icons.directions_car, 'color': 0xFFF97316},
-    {'icon': Icons.directions_car, 'color': 0xFFEAB308},
-    {'icon': Icons.directions_car, 'color': 0xFF22C55E},
-    {'icon': Icons.directions_car, 'color': 0xFF3B82F6},
-    {'icon': Icons.directions_car, 'color': 0xFF8B5CF6},
-    {'icon': Icons.local_shipping, 'color': 0xFFEC4899},
-    {'icon': Icons.public, 'color': 0xFF14B8A6},
-    {'icon': Icons.directions_car, 'color': 0xFFF59E0B},
-    {'icon': Icons.two_wheeler, 'color': 0xFF6366F1},
-    {'icon': Icons.directions_bus, 'color': 0xFF84CC16},
-    {'icon': Icons.agriculture, 'color': 0xFF06B6D4},
-    {'icon': Icons.local_shipping, 'color': 0xFFF472B6},
+    {'icon': Icons.directions_car, 'color': 0xFFEAB308},     // ایران خودرو
+    {'icon': Icons.directions_car, 'color': 0xFF22C55E},     // سایپا
+    {'icon': Icons.directions_car, 'color': 0xFF3B82F6},     // کرمان موتور
+    {'icon': Icons.directions_car, 'color': 0xFF8B5CF6},    // مدیران خودرو
+    {'icon': Icons.directions_car, 'color': 0xFFEF4444},     // بهمن موتور
+    {'icon': Icons.directions_car, 'color': 0xFFF97316},     // پارس خودرو
+    {'icon': Icons.two_wheeler, 'color': 0xFFEC4899},        // موتور سیکلت
+    {'icon': Icons.public, 'color': 0xFF14B8A6},             // وارداتی جدید
+    {'icon': Icons.local_shipping, 'color': 0xFFF59E0B},     // وانت و پیکاپ
+    {'icon': Icons.local_shipping, 'color': 0xFF6366F1},     // سنگین و نیمه‌سنگین
+    {'icon': Icons.agriculture, 'color': 0xFF84CC16},        // راه‌سازی و کشاورزی
+    {'icon': Icons.directions_bus, 'color': 0xFF06B6D4},     // اتوبوس و مینی‌بوس
+    {'icon': Icons.more_horiz, 'color': 0xFFF472B6},         // سایر گروه‌ها (سه نقطه)
   ];
 
   final String _apiUrl = 'https://esalatcar.ir/api.php';
@@ -179,7 +179,7 @@ class _HomeScreenState extends State<HomeScreen> {
   }
 
   Future<void> _checkSession() async {
-    await authService.loadSession();
+    await authService.loadCredentials();
     
     if (!authService.isLoggedIn) {
       if (mounted) {
@@ -191,9 +191,8 @@ class _HomeScreenState extends State<HomeScreen> {
       return;
     }
     
-    bool expired = await authService.isSessionExpired();
-    if (expired && mounted) {
-      await authService.clearSession();
+    // اگر کاربر لاگین نکرده بود (شماره و رمز نداشت)، بفرست به صفحه ورود
+    if (!authService.isLoggedIn && mounted) {
       Navigator.pushReplacement(
         context,
         MaterialPageRoute(builder: (_) => AuthScreen()),
@@ -1855,6 +1854,34 @@ class NotificationsScreen extends StatelessWidget {
 class InquiryScreen extends StatelessWidget {
   const InquiryScreen({Key? key}) : super(key: key);
 
+  // تابع را به داخل کلاس منتقل کنید
+  void _launchInquiryUrl(BuildContext context, String url) async {
+    final uri = Uri.parse(url);
+    try {
+      if (await canLaunchUrl(uri)) {
+        await launchUrl(uri, mode: LaunchMode.externalApplication);
+      } else {
+        if (context.mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(
+              content: Text('خطا در باز کردن مرورگر'),
+              backgroundColor: Colors.red,
+            ),
+          );
+        }
+      }
+    } catch (e) {
+      if (context.mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text('خطا: $e'),
+            backgroundColor: Colors.red,
+          ),
+        );
+      }
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final bool isDark = Theme.of(context).brightness == Brightness.dark;
@@ -1942,20 +1969,6 @@ class InquiryScreen extends StatelessWidget {
             ),
           );
         },
-      ),
-    );
-  }
-}
-
-void _launchInquiryUrl(BuildContext context, String url) async {
-  final uri = Uri.parse(url);
-  if (await canLaunchUrl(uri)) {
-    await launchUrl(uri, mode: LaunchMode.externalApplication);
-  } else {
-    ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(
-        content: Text('خطا در باز کردن مرورگر'),
-        backgroundColor: Colors.red,
       ),
     );
   }

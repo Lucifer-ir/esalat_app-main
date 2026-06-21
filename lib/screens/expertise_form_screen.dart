@@ -115,118 +115,280 @@ class _ExpertiseFormScreenState extends State<ExpertiseFormScreen> {
     final pw.Font peydaFont = await _loadPeydaFont();
     final pw.Font titrFont = await _loadTitrFont();
     
-    // رفع باگ حروف ه و اعداد در نسخه 3.12.0
     final pdf = pw.Document(theme: pw.ThemeData.withFont(base: pw.Font.helvetica()));
     
     final now = Jalali.now();
     final dateStr = '${now.year}/${now.month}/${now.day}';
 
-    // استفاده از MultiPage برای جلوگیری از بریده شدن متن‌ها
     pdf.addPage(
       pw.MultiPage(
         pageFormat: PdfPageFormat.a4,
-        margin: const pw.EdgeInsets.all(24),
+        margin: const pw.EdgeInsets.all(16),
         build: (pw.Context context) => [
-          pw.Directionality(
-            textDirection: pw.TextDirection.rtl,
-            child: pw.Column(
-              crossAxisAlignment: pw.CrossAxisAlignment.start,
-              children: [
-                pw.Row(
-                  mainAxisAlignment: pw.MainAxisAlignment.spaceBetween,
-                  crossAxisAlignment: pw.CrossAxisAlignment.start,
-                  children: [
-                    pw.Column(
-                      crossAxisAlignment: pw.CrossAxisAlignment.start,
-                      children: [
-                        pw.Text('بسمه تعالی', style: pw.TextStyle(font: titrFont, fontSize: 16, color: PdfColors.black)),
-                      ],
-                    ),
-                    pw.Column(
-                      crossAxisAlignment: pw.CrossAxisAlignment.end,
-                      children: [
-                        pw.Text('شماره پرونده: ${_caseNumber.text.isEmpty ? '---' : _caseNumber.text}', style: pw.TextStyle(font: peydaFont, fontSize: 10, color: PdfColors.black)),
-                        pw.SizedBox(height: 2),
-                        pw.Text('تاریخ: $_year/$_month/$_day', style: pw.TextStyle(font: peydaFont, fontSize: 10, color: PdfColors.black)),
-                        pw.SizedBox(height: 2),
-                        pw.Text('پیوست: ${_attachment.text.isEmpty ? '---' : _attachment.text}', style: pw.TextStyle(font: peydaFont, fontSize: 10, color: PdfColors.black)),
-                      ],
-                    ),
-                  ],
-                ),
-                pw.SizedBox(height: 16),
-                pw.Center(child: pw.Text('گزارش تعیین اصالت', style: pw.TextStyle(font: titrFont, fontSize: 14, fontWeight: pw.FontWeight.bold, color: PdfColors.black))),
-                pw.SizedBox(height: 12),
-                pw.Text('گزارش کارشناس:', style: pw.TextStyle(font: titrFont, fontSize: 12, fontWeight: pw.FontWeight.bold)),
-                pw.SizedBox(height: 4),
-                pw.Container(
-                  padding: const pw.EdgeInsets.all(8),
-                  decoration: pw.BoxDecoration(border: pw.Border.all(color: PdfColors.grey400, width: 1), borderRadius: pw.BorderRadius.circular(4)),
-                  child: pw.Text(_reportText.text.isEmpty ? '--------------------' : _reportText.text, style: pw.TextStyle(font: peydaFont, fontSize: 10)),
-                ),
-                pw.SizedBox(height: 16),
-                
-                // حذف شرط if تا تمام فیلدها حتی خالی هم چاپ شوند
-                pw.Text('مشخصات وسیله نقلیه:', style: pw.TextStyle(font: titrFont, fontSize: 12, fontWeight: pw.FontWeight.bold)),
-                pw.SizedBox(height: 4),
-                pw.Container(
-                  decoration: pw.BoxDecoration(border: pw.Border.all(color: PdfColors.grey400, width: 1), borderRadius: pw.BorderRadius.circular(4)),
-                  child: pw.Table(
-                    border: pw.TableBorder.all(color: PdfColors.grey400, width: 0.5),
-                    columnWidths: const { 0: pw.FlexColumnWidth(0.35), 1: pw.FlexColumnWidth(0.65) },
+          // ============================================================
+          // بوردر سراسری برای هر صفحه
+          // ============================================================
+          pw.Container(
+            decoration: pw.BoxDecoration(
+              border: pw.Border.all(
+                color: PdfColors.black,
+                width: 2.0,
+              ),
+              borderRadius: pw.BorderRadius.circular(6),
+            ),
+            padding: const pw.EdgeInsets.all(18),
+            child: pw.Directionality(
+              textDirection: pw.TextDirection.rtl,
+              child: pw.Column(
+                crossAxisAlignment: pw.CrossAxisAlignment.start,
+                children: [
+                  // هدر - بسمه تعالی و اطلاعات پرونده
+                  pw.Row(
+                    mainAxisAlignment: pw.MainAxisAlignment.spaceBetween,
+                    crossAxisAlignment: pw.CrossAxisAlignment.start,
                     children: [
-                      _buildPdfRow(peydaFont, 'نوع وسیله', _vehicleType.text),
-                      _buildPdfRow(peydaFont, 'سیستم', _system.text),
-                      _buildPdfRow(peydaFont, 'تیپ', _tip.text),
-                      _buildPdfRow(peydaFont, 'شماره انتظامی', _policeNumber.text),
-                      _buildPdfRow(peydaFont, 'شماره موتور', _engineNo.text),
-                      _buildPdfRow(peydaFont, 'شماره شاسی', _chassisNo.text),
-                      _buildPdfRow(peydaFont, 'رنگ', _color.text),
-                      _buildPdfRow(peydaFont, 'تعداد محور', _axles.text),
-                      _buildPdfRow(peydaFont, 'مدل', _model.text),
+                      pw.Column(
+                        crossAxisAlignment: pw.CrossAxisAlignment.start,
+                        children: [
+                          pw.Text(
+                            'بسمه تعالی',
+                            style: pw.TextStyle(
+                              font: titrFont,
+                              fontSize: 16,
+                              color: PdfColors.black,
+                            )
+                          )
+                        ]
+                      ),
+                      pw.Column(
+                        crossAxisAlignment: pw.CrossAxisAlignment.end,
+                        children: [
+                          pw.Text(
+                            'شماره پرونده: ${_caseNumber.text.isEmpty ? '---' : _caseNumber.text}',
+                            style: pw.TextStyle(
+                              font: peydaFont,
+                              fontSize: 10,
+                              color: PdfColors.black,
+                            )
+                          ),
+                          pw.SizedBox(height: 2),
+                          pw.Text(
+                            'تاریخ: $_year/$_month/$_day',
+                            style: pw.TextStyle(
+                              font: peydaFont,
+                              fontSize: 10,
+                              color: PdfColors.black,
+                            )
+                          ),
+                          pw.SizedBox(height: 2),
+                          pw.Text(
+                            'پیوست: ${_attachment.text.isEmpty ? '---' : _attachment.text}',
+                            style: pw.TextStyle(
+                              font: peydaFont,
+                              fontSize: 10,
+                              color: PdfColors.black,
+                            )
+                          ),
+                        ]
+                      ),
                     ],
                   ),
-                ),
-                pw.SizedBox(height: 16),
-                
-                pw.Text('نظریه کارشناسی:', style: pw.TextStyle(font: titrFont, fontSize: 12, fontWeight: pw.FontWeight.bold)),
-                pw.SizedBox(height: 4),
-                pw.Container(
-                  padding: const pw.EdgeInsets.all(8),
-                  decoration: pw.BoxDecoration(border: pw.Border.all(color: PdfColors.grey400, width: 1), borderRadius: pw.BorderRadius.circular(4)),
-                  child: pw.Text(_opinion.text.isEmpty ? '--------------------' : _opinion.text, style: pw.TextStyle(font: peydaFont, fontSize: 10)),
-                ),
-                pw.SizedBox(height: 16),
-                pw.Divider(color: PdfColors.black, thickness: 1, height: 20),
-                pw.SizedBox(height: 8),
-                pw.Row(
-                  mainAxisAlignment: pw.MainAxisAlignment.spaceBetween,
-                  children: [
-                    pw.Text('مهر و امضای کارشناس', style: pw.TextStyle(font: titrFont, fontSize: 12, fontWeight: pw.FontWeight.bold)),
-                    pw.Text(_expertSignature.text.isEmpty ? '________________' : _expertSignature.text, style: pw.TextStyle(font: peydaFont, fontSize: 11)),
-                  ],
-                ),
-                pw.SizedBox(height: 4),
-                pw.Row(
-                  mainAxisAlignment: pw.MainAxisAlignment.spaceBetween,
-                  children: [
-                    pw.Text('نام کارشناس: ${_expertSignature.text.isEmpty ? '________________' : _expertSignature.text}', style: pw.TextStyle(font: peydaFont, fontSize: 10, color: PdfColors.grey700)),
-                    pw.SizedBox(),
-                  ],
-                ),
-                pw.SizedBox(height: 8),
-                pw.Divider(color: PdfColors.grey400, thickness: 0.5),
-                pw.SizedBox(height: 4),
-                pw.Row(
-                  mainAxisAlignment: pw.MainAxisAlignment.spaceBetween,
-                  children: [
-                    pw.Text('تاریخ چاپ: $dateStr', style: pw.TextStyle(font: peydaFont, fontSize: 8, color: PdfColors.grey600)),
-                    pw.Text('نسخه چاپی', style: pw.TextStyle(font: peydaFont, fontSize: 8, color: PdfColors.grey600)),
-                  ],
-                ),
-              ],
+                  pw.SizedBox(height: 16),
+                  
+                  // عنوان
+                  pw.Center(
+                    child: pw.Text(
+                      'گزارش تعیین اصالت',
+                      style: pw.TextStyle(
+                        font: titrFont,
+                        fontSize: 14,
+                        fontWeight: pw.FontWeight.bold,
+                        color: PdfColors.black,
+                      )
+                    )
+                  ),
+                  pw.SizedBox(height: 12),
+                  
+                  // بخش گزارش کارشناس
+                  pw.Text(
+                    'گزارش کارشناس:',
+                    style: pw.TextStyle(
+                      font: titrFont,
+                      fontSize: 12,
+                      fontWeight: pw.FontWeight.bold,
+                    )
+                  ),
+                  pw.SizedBox(height: 4),
+                  pw.Container(
+                    padding: const pw.EdgeInsets.all(8),
+                    decoration: pw.BoxDecoration(
+                      border: pw.Border.all(
+                        color: PdfColors.grey400,
+                        width: 1,
+                      ),
+                      borderRadius: pw.BorderRadius.circular(4),
+                    ),
+                    child: pw.Text(
+                      _reportText.text.isEmpty ? '--------------------' : _reportText.text,
+                      style: pw.TextStyle(
+                        font: peydaFont,
+                        fontSize: 10,
+                      )
+                    ),
+                  ),
+                  pw.SizedBox(height: 16),
+                  
+                  // مشخصات وسیله نقلیه
+                  pw.Text(
+                    'مشخصات وسیله نقلیه:',
+                    style: pw.TextStyle(
+                      font: titrFont,
+                      fontSize: 12,
+                      fontWeight: pw.FontWeight.bold,
+                    )
+                  ),
+                  pw.SizedBox(height: 4),
+                  pw.Container(
+                    decoration: pw.BoxDecoration(
+                      border: pw.Border.all(
+                        color: PdfColors.grey400,
+                        width: 1,
+                      ),
+                      borderRadius: pw.BorderRadius.circular(4),
+                    ),
+                    child: pw.Table(
+                      border: pw.TableBorder.all(
+                        color: PdfColors.grey400,
+                        width: 0.5,
+                      ),
+                      columnWidths: const {
+                        0: pw.FlexColumnWidth(0.35),
+                        1: pw.FlexColumnWidth(0.65),
+                      },
+                      children: [
+                        _buildPdfRow(peydaFont, 'نوع وسیله', _vehicleType.text),
+                        _buildPdfRow(peydaFont, 'سیستم', _system.text),
+                        _buildPdfRow(peydaFont, 'تیپ', _tip.text),
+                        _buildPdfRow(peydaFont, 'شماره انتظامی', _policeNumber.text),
+                        _buildPdfRow(peydaFont, 'شماره موتور', _engineNo.text),
+                        _buildPdfRow(peydaFont, 'شماره شاسی', _chassisNo.text),
+                        _buildPdfRow(peydaFont, 'رنگ', _color.text),
+                        _buildPdfRow(peydaFont, 'تعداد محور', _axles.text),
+                        _buildPdfRow(peydaFont, 'مدل', _model.text),
+                      ]
+                    ),
+                  ),
+                  pw.SizedBox(height: 16),
+                  
+                  // نظریه کارشناسی
+                  pw.Text(
+                    'نظریه کارشناسی:',
+                    style: pw.TextStyle(
+                      font: titrFont,
+                      fontSize: 12,
+                      fontWeight: pw.FontWeight.bold,
+                    )
+                  ),
+                  pw.SizedBox(height: 4),
+                  pw.Container(
+                    padding: const pw.EdgeInsets.all(8),
+                    decoration: pw.BoxDecoration(
+                      border: pw.Border.all(
+                        color: PdfColors.grey400,
+                        width: 1,
+                      ),
+                      borderRadius: pw.BorderRadius.circular(4),
+                    ),
+                    child: pw.Text(
+                      _opinion.text.isEmpty ? '--------------------' : _opinion.text,
+                      style: pw.TextStyle(
+                        font: peydaFont,
+                        fontSize: 10,
+                      )
+                    ),
+                  ),
+                  pw.SizedBox(height: 16),
+                  
+                  // خط جداکننده
+                  pw.Divider(
+                    color: PdfColors.black,
+                    thickness: 1,
+                    height: 20,
+                  ),
+                  pw.SizedBox(height: 8),
+                  
+                  // مهر و امضای کارشناس
+                  pw.Row(
+                    mainAxisAlignment: pw.MainAxisAlignment.spaceBetween,
+                    children: [
+                      pw.Text(
+                        'مهر و امضای کارشناس',
+                        style: pw.TextStyle(
+                          font: titrFont,
+                          fontSize: 12,
+                          fontWeight: pw.FontWeight.bold,
+                        )
+                      ),
+                      pw.Text(
+                        _expertSignature.text.isEmpty ? '________________' : _expertSignature.text,
+                        style: pw.TextStyle(
+                          font: peydaFont,
+                          fontSize: 11,
+                        )
+                      ),
+                    ]
+                  ),
+                  pw.SizedBox(height: 4),
+                  pw.Row(
+                    mainAxisAlignment: pw.MainAxisAlignment.spaceBetween,
+                    children: [
+                      pw.Text(
+                        'نام کارشناس: ${_expertSignature.text.isEmpty ? '________________' : _expertSignature.text}',
+                        style: pw.TextStyle(
+                          font: peydaFont,
+                          fontSize: 10,
+                          color: PdfColors.grey700,
+                        )
+                      ),
+                      pw.SizedBox(),
+                    ]
+                  ),
+                  pw.SizedBox(height: 8),
+                  
+                  // خط جداکننده پایین
+                  pw.Divider(
+                    color: PdfColors.grey400,
+                    thickness: 0.5,
+                  ),
+                  pw.SizedBox(height: 4),
+                  
+                  // فوتر
+                  pw.Row(
+                    mainAxisAlignment: pw.MainAxisAlignment.spaceBetween,
+                    children: [
+                      pw.Text(
+                        'تاریخ چاپ: $dateStr',
+                        style: pw.TextStyle(
+                          font: peydaFont,
+                          fontSize: 8,
+                          color: PdfColors.grey600,
+                        )
+                      ),
+                      pw.Text(
+                        'نسخه چاپی',
+                        style: pw.TextStyle(
+                          font: peydaFont,
+                          fontSize: 8,
+                          color: PdfColors.grey600,
+                        )
+                      ),
+                    ]
+                  ),
+                ],
+              ),
             ),
           ),
+          // ============================================================
         ],
       ),
     );
@@ -284,7 +446,7 @@ class _ExpertiseFormScreenState extends State<ExpertiseFormScreen> {
         if (res['success'] == true) {
           ScaffoldMessenger.of(context).showSnackBar(
             SnackBar(
-              content: Text(res['message'] ?? 'با موفقیت ذخیره شد'), 
+              content: Text(res['message'] ?? 'با موفقیت ذخیره شد'),
               backgroundColor: _isEditing ? Colors.blue : Colors.green
             )
           );
@@ -292,14 +454,20 @@ class _ExpertiseFormScreenState extends State<ExpertiseFormScreen> {
           Navigator.pop(context, true);
         } else {
           ScaffoldMessenger.of(context).showSnackBar(
-            SnackBar(content: Text(res['message'] ?? 'خطایی رخ داد'), backgroundColor: Colors.red),
+            SnackBar(
+              content: Text(res['message'] ?? 'خطایی رخ داد'),
+              backgroundColor: Colors.red,
+            ),
           );
         }
       }
     } catch (e) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('خطا در ارتباط با سرور: $e'), backgroundColor: Colors.red),
+          SnackBar(
+            content: Text('خطا در ارتباط با سرور: $e'),
+            backgroundColor: Colors.red,
+          ),
         );
       }
     } finally {

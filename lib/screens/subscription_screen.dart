@@ -248,7 +248,7 @@ class _SubscriptionScreenState extends State<SubscriptionScreen> {
   }
 
   // ==========================================
-  // 7. ارسال رسید
+  // 7. ارسال رسید (بهینه شده برای هاست‌های ایرانی)
   // ==========================================
   void _submitReceipt() async {
     if (_receiptImage == null) {
@@ -265,21 +265,16 @@ class _SubscriptionScreenState extends State<SubscriptionScreen> {
 
       print('📱 Submitting receipt...');
 
-      // ✅ اگر برنامه رو نخریده، رسید رو به app_purchase.php بفرست
-      // ✅ اگر برنامه رو خریده، رسید رو به api.php بفرست (فقط تمدید اشتراک)
-      
       String url;
       Map<String, String> fields = {};
 
       if (!_isAppPurchased) {
-        // خرید برنامه + تمدید اشتراک
         url = '$_appPurchaseUrl?action=submit_app_receipt';
         fields = {
           'vehicle_name': 'خرید برنامه + تمدید اشتراک',
           'description': 'خرید برنامه و تمدید اشتراک توسط $phone',
         };
       } else {
-        // فقط تمدید اشتراک
         url = '$_apiUrl?action=submitReceipt';
         fields = {
           'vehicle_name': 'اشتراک ماهانه',
@@ -287,11 +282,9 @@ class _SubscriptionScreenState extends State<SubscriptionScreen> {
         };
       }
 
-      var request = http.MultipartRequest(
-        'POST',
-        Uri.parse(url),
-      );
+      var request = http.MultipartRequest('POST', Uri.parse(url));
 
+      // ✅ فقط کوکی را می‌فرستیم. هیچ هدر Content-Type ای اضافه نمی‌کنیم!
       if (sessionId != null) {
         request.headers['Cookie'] = 'PHPSESSID=$sessionId';
       }
@@ -300,40 +293,52 @@ class _SubscriptionScreenState extends State<SubscriptionScreen> {
 
       var stream = http.ByteStream(_receiptImage!.openRead());
       var length = await _receiptImage!.length();
+      
       var multipartFile = http.MultipartFile(
-        'receipt', 
+        'receipt', // نام فیلد دقیقاً receipt است
         stream, 
         length, 
         filename: 'receipt_${DateTime.now().millisecondsSinceEpoch}.jpg'
       );
       request.files.add(multipartFile);
 
-      var response = await request.send();
+      // ✅ اضافه کردن تایم‌اوت ۳۰ ثانیه‌ای برای جلوگیری از قطع شدن توسط هاست
+      var response = await request.send().timeout(const Duration(seconds: 30));
       var responseData = await response.stream.bytesToString();
-      final data = jsonDecode(responseData);
 
       print('📱 submitReceipt Response: $responseData');
 
+      // ✅ بررسی امن برای جلوگیری از کرش برنامه (اگر پاسخ JSON نبود)
+      if (!responseData.trim().startsWith('{')) {
+        _showAlert('خطای سرور: پاسخ نامعتبر از سمت هاست', isError: true);
+        return;
+      }
+
+      final data = jsonDecode(responseData);
+
+      // ✅ اگر هنوز در حالت دیباگ هستیم (در PHP قرار داده بودیم)
+      if (data['status'] == 'debug') {
+         _showAlert('تست سرور: ${data['message']}', isError: false);
+         return;
+      }
+
       if (data['success'] == true || data['status'] == 'success') {
         if (mounted) {
-          String message = '✅ رسید با موفقیت ارسال شد!\nپس از تایید ادمین، اشتراک شما فعال می‌شود.';
-          if (!_isAppPurchased) {
-            message = '✅ رسید با موفقیت ارسال شد!\nپس از تایید ادمین، اشتراک و برنامه شما فعال می‌شود.';
-          }
+          String message = _isAppPurchased 
+              ? '✅ رسید با موفقیت ارسال شد!\nپس از تایید ادمین، اشتراک شما فعال می‌شود.'
+              : '✅ رسید با موفقیت ارسال شد!\nپس از تایید ادمین، اشتراک و برنامه شما فعال می‌شود.';
+          
           _showAlert(message, isError: false);
           Future.delayed(const Duration(seconds: 3), () {
             if (mounted) Navigator.pop(context);
           });
         }
       } else {
-        _showAlert(
-          data['message'] ?? 'خطا در ارسال رسید', 
-          isError: true
-        );
+        _showAlert(data['message'] ?? 'خطا در ارسال رسید', isError: true);
       }
     } catch (e) {
       print('❌ Error submitting receipt: $e');
-      _showAlert('خطا در ارسال رسید', isError: true);
+      _showAlert('خطا در ارتباط با سرور', isError: true);
     } finally {
       if (mounted) setState(() => _isUploading = false);
     }

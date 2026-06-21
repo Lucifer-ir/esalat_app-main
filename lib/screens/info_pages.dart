@@ -1,5 +1,6 @@
 // lib/screens/info_pages.dart
 import 'package:flutter/material.dart';
+import 'package:url_launcher/url_launcher.dart';
 import '../core/app_theme.dart';
 
 // یک کلاس پایه برای ساخت صفحات اطلاعاتی (جلوگیری از تکرار کد)
@@ -65,7 +66,7 @@ class InfoPage extends StatelessWidget {
         children: [
           Row(
             children: [
-              Icon(icon, color: AppColors.primary, size: 22),
+              Icon(section.icon, color: AppColors.primary, size: 22),
               const SizedBox(width: 10),
               Expanded(
                 child: Text(
@@ -81,16 +82,40 @@ class InfoPage extends StatelessWidget {
             ],
           ),
           const SizedBox(height: 12),
-          Text(
-            section.content,
-            textAlign: TextAlign.right,
-            style: TextStyle(
-              fontFamily: 'Peyda',
-              fontSize: 14,
-              height: 1.8,
-              color: isDark ? Colors.white70 : AppColors.textSecondary,
+          if (section.isClickable)
+            GestureDetector(
+              onTap: section.onTap,
+              child: Container(
+                padding: const EdgeInsets.all(12),
+                decoration: BoxDecoration(
+                  color: Colors.blue.withOpacity(0.08),
+                  borderRadius: BorderRadius.circular(10),
+                  border: Border.all(color: Colors.blue.withOpacity(0.2)),
+                ),
+                child: Text(
+                  section.content,
+                  textAlign: TextAlign.center,
+                  style: TextStyle(
+                    fontFamily: 'Peyda',
+                    fontSize: 14,
+                    height: 1.8,
+                    color: Colors.blue,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+              ),
+            )
+          else
+            Text(
+              section.content,
+              textAlign: TextAlign.right,
+              style: TextStyle(
+                fontFamily: 'Peyda',
+                fontSize: 14,
+                height: 1.8,
+                color: isDark ? Colors.white70 : AppColors.textSecondary,
+              ),
             ),
-          ),
         ],
       ),
     );
@@ -101,14 +126,30 @@ class InfoPage extends StatelessWidget {
 class InfoSection {
   final String heading;
   final String content;
+  final IconData icon;
+  final bool isClickable;
+  final VoidCallback? onTap;
 
-  InfoSection({required this.heading, required this.content});
+  InfoSection({
+    required this.heading, 
+    required this.content,
+    this.icon = Icons.info_outline,
+    this.isClickable = false,
+    this.onTap,
+  });
 }
 
 // --------------------------------- صفحات مجزا ---------------------------------
 
 class AboutUsScreen extends StatelessWidget {
   const AboutUsScreen({Key? key}) : super(key: key);
+
+  void _launchUrl(String url) async {
+    final Uri uri = Uri.parse(url);
+    if (await canLaunchUrl(uri)) {
+      await launchUrl(uri, mode: LaunchMode.externalApplication);
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -117,16 +158,21 @@ class AboutUsScreen extends StatelessWidget {
       icon: Icons.info_outline,
       sections: [
         InfoSection(
-          heading: 'چه کسی هستیم؟',
-          content: 'تیم اصالت خودرو با هدف ایجاد امنیت و شفافیت در بازار خرید و فروش خودرو در سال ۱۴۰۲ تاسیس شد. ما با بهره‌گیری از جدیدترین تکنولوژی‌ها و اتصال مستقیم به پایگاه‌های داده معتبر، امکان استعلام دقیق و لحظه‌ای را برای کاربران فراهم کرده‌ایم.',
+          heading: 'وب اپلیکیشن اصالت خودرو',
+          icon: Icons.web,
+          content: 'وب اپلیکیشن اصالت خودرو ابزاری جامع برای اشتراک گذاری و دانش افزایی اطلاعات و مشخصات فنی خودروهای داخلی و خارجی می باشد. این برنامه با هدف تسهیل دسترسی به مشخصات فنی خودروها و کمک به متخصصین حوزه کارشناسی خودرو طراحی شده است.',
         ),
         InfoSection(
-          heading: 'ماموریت ما',
-          content: 'ماموریت ما جلوگیری از کلاهبرداری، فروش خودروهای تصادفی و مفقودی است. ما می‌خواهیم هر ایرانی پیش از انجام معامله، با خیالی آسوده اصالت خودروی مورد نظر خود را بررسی کند.',
+          heading: 'وبسایت',
+          icon: Icons.public,
+          content: 'www.esalatcar.ir',
+          isClickable: true,
+          onTap: () => _launchUrl('https://www.esalatcar.ir'),
         ),
         InfoSection(
-          heading: 'توسعه‌دهندگان',
-          content: 'این اپلیکیشن توسط تیم طراحی و توسعه وب‌سرا (Websera) طراحی و پیاده‌سازی شده است.\n🌐 وبسایت: websera.ir',
+          heading: 'توسعه‌دهنده',
+          icon: Icons.code,
+          content: 'توسط محمد بیرامی جم\n📱 ۰۹۰۰۱۹۰۵۰۸۸',
         ),
       ],
     );
@@ -136,6 +182,13 @@ class AboutUsScreen extends StatelessWidget {
 class ContactUsScreen extends StatelessWidget {
   const ContactUsScreen({Key? key}) : super(key: key);
 
+  void _launchPhone(String phone) async {
+    final Uri uri = Uri.parse('tel:$phone');
+    if (await canLaunchUrl(uri)) {
+      await launchUrl(uri);
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     return InfoPage(
@@ -143,20 +196,16 @@ class ContactUsScreen extends StatelessWidget {
       icon: Icons.headset_mic_outlined,
       sections: [
         InfoSection(
-          heading: 'پشتیبانی مشتریان',
-          content: 'برای سوالات، پیشنهادات و گزارش مشکلات فنی، می‌توانید از بخش "ثبت تیکت" در اپلیکیشن استفاده نمایید. تیم پشتیبانی ما در اسرع وقت به پیام شما پاسخ خواهد داد.',
+          heading: 'ارتباط با ما',
+          icon: Icons.phone,
+          content: '📞 ۰۹۳۷۲۵۲۱۱۴۵',
+          isClickable: true,
+          onTap: () => _launchPhone('09372521145'),
         ),
         InfoSection(
-          heading: 'شماره تماس',
-          content: '۰۲۱-۱۲۳۴۵۶۷۸\n(شنبه تا پنجشنبه، ساعت ۹ الی ۱۸)',
-        ),
-        InfoSection(
-          heading: 'پست الکترونیک',
-          content: 'support@esalatcar.ir\nبرای مکاتبات رسمی و اداری از این ایمیل استفاده نمایید.',
-        ),
-        InfoSection(
-          heading: 'آدرس دفتر',
-          content: 'تهران، خیابان ولیعصر، برج ...، طبقه ...، تیم اصالت خودرو',
+          heading: 'پشتیبانی',
+          icon: Icons.support_agent,
+          content: 'تنها راه ارتباطی ما از طریق شماره تماس فوق می‌باشد.\n\nساعات پاسخگویی:\nشنبه تا پنجشنبه\nساعت ۹ الی ۱۸',
         ),
       ],
     );
@@ -174,18 +223,22 @@ class PrivacySecurityScreen extends StatelessWidget {
       sections: [
         InfoSection(
           heading: 'محافظت از داده‌ها',
+          icon: Icons.lock_outline,
           content: 'ما به حریم خصوصی کاربران خود احترام می‌گذاریم. اطلاعات شخصی شما (مانند شماره موبایل) تنها برای احراز هویت و ارائه خدمات استفاده می‌شود و هرگز به شخص ثالث فروخته یا منتقل نخواهد شد.',
         ),
         InfoSection(
           heading: 'امنیت تراکنش‌ها',
+          icon: Icons.verified,
           content: 'تمامی ارتباطات بین اپلیکیشن شما و سرورهای ما از طریق پروتکل‌های رمزنگاری شده (SSL/HTTPS) انجام می‌شود تا از شنود اطلاعات جلوگیری شود.',
         ),
         InfoSection(
           heading: 'رمز عبور برنامه',
+          icon: Icons.password_outlined,
           content: 'شما می‌توانید با تنظیم رمز عبور در بخش حساب کاربری، از ورود افراد غیرمجاز به اپلیکیشن خود جلوگیری کنید. این رمز به صورت محلی روی دستگاه شما ذخیره می‌شود.',
         ),
         InfoSection(
           heading: 'دسترسی‌های اپلیکیشن',
+          icon: Icons.phone_android,
           content: 'این اپلیکیشن تنها به حداقل دسترسی‌های لازم (دسترسی به اینترنت برای ارسال درخواست‌ها) نیاز دارد و هیچ دسترسی غیرضروری به مخاطبین، گالری یا موقعیت مکانی شما ندارد.',
         ),
       ],
@@ -204,19 +257,28 @@ class FAQScreen extends StatelessWidget {
       sections: [
         InfoSection(
           heading: 'چگونه اشتراک خود را فعال کنم؟',
-          content: 'پس از ثبت‌نام در اپلیکیشن، شما ۷ روز اشتراک رایگان خواهید داشت. پس از آن می‌توانید از بخش "خرید اشتراک" یکی از پلن‌های ماهانه یا سالانه را خریداری نمایید.',
+          icon: Icons.shopping_bag_outlined,
+          content: 'پس از ثبت‌نام در اپلیکیشن، شما ۷ روز اشتراک رایگان خواهید داشت. پس از آن می‌توانید از بخش "خرید اشتراک" اشتراک خود را تمدید کنید.',
         ),
         InfoSection(
-          heading: 'اطلاعات استعلام شده چقدر دقیق است؟',
-          content: 'اطلاعات مستقیماً از پایگاه‌های داده رسمی و شرکت‌های بیمه دریافت می‌شود، لذا دقت اطلاعات تا ۹۹.۹٪ تضمین شده است.',
+          heading: 'اطلاعات خودروها از کجا می‌آید؟',
+          icon: Icons.storage,  // جایگزین Icons.database
+          content: 'اطلاعات خودروها توسط متخصصین و کارشناسان حوزه خودرو جمع‌آوری و ثبت می‌شود و به مرور زمان تکمیل خواهد شد.',
         ),
         InfoSection(
-          heading: 'آیا امکان بازگشت وجه وجود دارد؟',
-          content: 'بله، در صورتی که به دلیل قطعی سرور نتوانید سرویس را دریافت کنید، تا ۲۴ ساعت پس از خرید امکان درخواست بازگشت وجه وجود دارد.',
+          heading: 'چگونه می‌توانم خودرو جدید ثبت کنم؟',
+          icon: Icons.add_circle_outline,
+          content: 'از صفحه اصلی اپلیکیشن روی دکمه "ثبت خودرو جدید" بزنید و اطلاعات خودرو را وارد کنید. پس از تایید، خودرو به لیست خودروهای شما اضافه می‌شود.',
         ),
         InfoSection(
           heading: 'چرا کد تایید برای من ارسال نمی‌شود؟',
+          icon: Icons.sms_failed,
           content: 'لطفاً مطمئن شوید شماره موبایل را به درستی وارد کرده‌اید و گوشی شما آنتن شبکه موبایل دارد. همچنین پیامک‌های تبلیغاتی گوشی خود را غیرمسدود کنید.',
+        ),
+        InfoSection(
+          heading: 'آیا استفاده از برنامه رایگان است؟',
+          icon: Icons.money_off,
+          content: 'استفاده از بخش استعلامات رسمی رایگان است. برای استفاده از سایر بخش‌ها نیاز به خرید اشتراک دارید.',
         ),
       ],
     );
