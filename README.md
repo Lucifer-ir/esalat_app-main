@@ -16,8 +16,7 @@ For help getting started with Flutter development, view the
 [online documentation](https://docs.flutter.dev/), which offers tutorials,
 samples, guidance on mobile development, and a full API reference.
 
-https://github.com/Lucifer-ir/esalat_app/raw/refs/heads/main/apks/app-release.apk
-
+https://github.com/Lucifer-ir/esalat_app-main/raw/refs/heads/main/outputs/VOKABIT-universal-release.apk
 
 
 
