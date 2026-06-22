@@ -111,10 +111,10 @@ class _HomeScreenState extends State<HomeScreen> {
     {'icon': Icons.two_wheeler, 'color': 0xFFEC4899},        // موتور سیکلت
     {'icon': Icons.public, 'color': 0xFF14B8A6},             // وارداتی جدید
     {'icon': Icons.local_shipping, 'color': 0xFFF59E0B},     // وانت و پیکاپ
-    {'icon': Icons.local_shipping, 'color': 0xFF6366F1},     // سنگین و نیمه‌سنگین
-    {'icon': Icons.agriculture, 'color': 0xFF84CC16},        // راه‌سازی و کشاورزی
-    {'icon': Icons.directions_bus, 'color': 0xFF06B6D4},     // اتوبوس و مینی‌بوس
-    {'icon': Icons.more_horiz, 'color': 0xFFF472B6},         // سایر گروه‌ها (سه نقطه)
+    {'icon': Icons.local_shipping, 'color': 0xFF6366F1},     // سنگین و نیمه‌سنگین (اصلاح شد)
+    {'icon': Icons.agriculture, 'color': 0xFF84CC16},        // راه‌سازی و کشاورزی (اصلاح شد)
+    {'icon': Icons.directions_bus, 'color': 0xFF06B6D4},     // اتوبوس و مینی‌بوس (اصلاح شد)
+    {'icon': Icons.more_horiz, 'color': 0xFFF472B6},         // سایر گروه‌ها
   ];
 
   final String _apiUrl = 'https://esalatcar.ir/api.php';

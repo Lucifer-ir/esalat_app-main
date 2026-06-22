@@ -5,9 +5,16 @@ plugins {
     id("dev.flutter.flutter-gradle-plugin")
 }
 
+// بارگذاری فایل key.properties برای اطلاعات امضا
+def keystoreProperties = new Properties()
+def keystorePropertiesFile = rootProject.file("key.properties")
+if (keystorePropertiesFile.exists()) {
+    keystoreProperties.load(new FileInputStream(keystorePropertiesFile))
+}
+
 android {
     namespace = "com.esalatcar.app"
-    compileSdk = 36 // تنظیم دستی روی SDK 34 (اندروید 14)
+    compileSdk = 36
     ndkVersion = flutter.ndkVersion
 
     compileOptions {
@@ -21,17 +28,45 @@ android {
 
     defaultConfig {
         applicationId = "com.esalatcar.app"
-        // تنظیم دستی نسخه‌ها برای جلوگیری از ارور Parsing Package در گوشی
-        minSdk = 24 // حداقل نسخه اندروید 7.0 (مناسب برای پکیج image_picker)
-        targetSdk = 36 // هدف اندروید 14
+        minSdk = 24
+        targetSdk = 36
         versionCode = flutter.versionCode
         versionName = flutter.versionName
     }
 
+    signingConfigs {
+        create("release") {
+            // اگر key.properties وجود داشت، از اون استفاده کن
+            if (keystorePropertiesFile.exists()) {
+                keyAlias = keystoreProperties["keyAlias"] as String
+                keyPassword = keystoreProperties["keyPassword"] as String
+                storeFile = keystoreProperties["storeFile"] ? file(keystoreProperties["storeFile"] as String) : null
+                storePassword = keystoreProperties["storePassword"] as String
+            } else {
+                // برای حالت توسعه، از دیباگ استفاده کن
+                // توجه: این فقط برای تست محلی هست
+                keyAlias = "androiddebugkey"
+                keyPassword = "android"
+                storeFile = file("../debug.keystore")
+                storePassword = "android"
+            }
+        }
+    }
+
     buildTypes {
         release {
-            // TODO: Add your own signing config for the release build.
-            // Signing with the debug keys for now, so `flutter run --release` works.
+            // استفاده از تنظیمات Release برای امضا
+            signingConfig = signingConfigs.getByName("release")
+            
+            // فعال‌سازی بهینه‌سازی‌ها
+            minifyEnabled = true
+            shrinkResources = true
+            proguardFiles(
+                getDefaultProguardFile("proguard-android-optimize.txt"),
+                "proguard-rules.pro"
+            )
+        }
+        debug {
             signingConfig = signingConfigs.getByName("debug")
         }
     }

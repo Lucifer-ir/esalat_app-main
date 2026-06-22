@@ -384,6 +384,7 @@ class _DamageFormScreenState extends State<DamageFormScreen> {
                   // مهر و امضای کارشناس
                   pw.Row(
                     mainAxisAlignment: pw.MainAxisAlignment.spaceBetween,
+                    crossAxisAlignment: pw.CrossAxisAlignment.end,
                     children: [
                       pw.Text(
                         'مهر و امضای کارشناس',
@@ -393,29 +394,25 @@ class _DamageFormScreenState extends State<DamageFormScreen> {
                           fontWeight: pw.FontWeight.bold,
                         )
                       ),
-                      pw.Text(
-                        _expertSignature.text.isEmpty ? '________________' : _expertSignature.text,
-                        style: pw.TextStyle(
-                          font: peydaFont,
-                          fontSize: 11,
-                        )
+                      pw.SizedBox(
+                        width: 120,
+                        height: 50, // فضای خالی برای مهر و امضا
                       ),
                     ]
                   ),
                   pw.SizedBox(height: 4),
-                  pw.Row(
-                    mainAxisAlignment: pw.MainAxisAlignment.spaceBetween,
-                    children: [
-                      pw.Text(
-                        'نام کارشناس: ${_expertSignature.text.isEmpty ? '________________' : _expertSignature.text}',
-                        style: pw.TextStyle(
-                          font: peydaFont,
-                          fontSize: 10,
-                          color: PdfColors.grey700,
-                        )
-                      ),
-                      pw.SizedBox(),
-                    ]
+                  // نام کارشناس در زیرین بخش امضا، بدون بولد بودن
+                  // نام کارشناس در زیرین بخش امضا، بدون بولد بودن و راست چین
+                  pw.Align(
+                    alignment: pw.Alignment.centerRight,
+                    child: pw.Text(
+                      _expertSignature.text.isEmpty ? '________________' : _expertSignature.text,
+                      style: pw.TextStyle(
+                        font: peydaFont,
+                        fontSize: 11,
+                        fontWeight: pw.FontWeight.normal,
+                      )
+                    ),
                   ),
                   pw.SizedBox(height: 8),
                   

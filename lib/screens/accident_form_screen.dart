@@ -205,6 +205,11 @@ class _AccidentFormScreenState extends State<AccidentFormScreen> {
     }
   }
 
+  // متد کمکی برای بررسی اینکه آیا بخشی اطلاعات دارد یا خالی است
+  bool _hasData(List<TextEditingController> controllers) {
+    return controllers.any((c) => c.text.trim().isNotEmpty);
+  }
+
   Future<void> _saveAndGeneratePdf() async {
     if (!widget.viewOnly && !_formKey.currentState!.validate()) return;
 
@@ -366,205 +371,180 @@ class _AccidentFormScreenState extends State<AccidentFormScreen> {
                   ),
                   pw.SizedBox(height: 16),
                   
-                  // مقصر اول
-                  pw.Text(
-                    'مقصر',
-                    style: pw.TextStyle(
-                      font: titrFont,
-                      fontSize: 12,
-                      fontWeight: pw.FontWeight.bold,
-                      color: PdfColors.red800,
-                    )
-                  ),
-                  pw.SizedBox(height: 4),
-                  pw.Container(
-                    decoration: pw.BoxDecoration(
-                      border: pw.Border.all(
-                        color: PdfColors.grey400,
-                        width: 1,
-                      ),
-                      borderRadius: pw.BorderRadius.circular(4),
+                  // ============================================================
+                  // مقصر اول (فقط اگر پر شده باشد)
+                  // ============================================================
+                  if (_hasData([_guilty1Vehicle, _guilty1Police, _guilty1Name, _guilty1Father, _guilty1License, _guilty1Route])) ...[
+                    pw.Text(
+                      'مقصر',
+                      style: pw.TextStyle(
+                        font: titrFont,
+                        fontSize: 12,
+                        fontWeight: pw.FontWeight.bold,
+                        color: PdfColors.red800,
+                      )
                     ),
-                    child: pw.Table(
-                      border: pw.TableBorder.all(
-                        color: PdfColors.grey400,
-                        width: 0.5,
+                    pw.SizedBox(height: 4),
+                    pw.Container(
+                      decoration: pw.BoxDecoration(
+                        border: pw.Border.all(color: PdfColors.grey400, width: 1),
+                        borderRadius: pw.BorderRadius.circular(4),
                       ),
-                      columnWidths: const {
-                        0: pw.FlexColumnWidth(0.35),
-                        1: pw.FlexColumnWidth(0.65),
-                      },
-                      children: [
-                        _buildPdfRow(peydaFont, 'نوع وسیله نقلیه', _guilty1Vehicle.text),
-                        _buildPdfRow(peydaFont, 'شماره انتظامی', _guilty1Police.text),
-                        _buildPdfRow(peydaFont, 'نام راننده', _guilty1Name.text),
-                        _buildPdfRow(peydaFont, 'نام پدر', _guilty1Father.text),
-                        _buildPdfRow(peydaFont, 'شماره گواهینامه', _guilty1License.text),
-                        _buildPdfRow(peydaFont, 'مسیر حرکت', _guilty1Route.text),
-                      ]
+                      child: pw.Table(
+                        border: pw.TableBorder.all(color: PdfColors.grey400, width: 0.5),
+                        columnWidths: const {0: pw.FlexColumnWidth(0.35), 1: pw.FlexColumnWidth(0.65)},
+                        children: [
+                          _buildPdfRow(peydaFont, 'نوع وسیله نقلیه', _guilty1Vehicle.text),
+                          _buildPdfRow(peydaFont, 'شماره انتظامی', _guilty1Police.text),
+                          _buildPdfRow(peydaFont, 'نام راننده', _guilty1Name.text),
+                          _buildPdfRow(peydaFont, 'نام پدر', _guilty1Father.text),
+                          _buildPdfRow(peydaFont, 'شماره گواهینامه', _guilty1License.text),
+                          _buildPdfRow(peydaFont, 'مسیر حرکت', _guilty1Route.text),
+                        ]
+                      ),
                     ),
-                  ),
-                  pw.SizedBox(height: 12),
+                    pw.SizedBox(height: 12),
+                  ],
                   
-                  // مقصر دوم
-                  pw.Text(
-                    'مقصر دوم',
-                    style: pw.TextStyle(
-                      font: titrFont,
-                      fontSize: 12,
-                      fontWeight: pw.FontWeight.bold,
-                      color: PdfColors.orange800,
-                    )
-                  ),
-                  pw.SizedBox(height: 4),
-                  pw.Container(
-                    decoration: pw.BoxDecoration(
-                      border: pw.Border.all(
-                        color: PdfColors.grey400,
-                        width: 1,
-                      ),
-                      borderRadius: pw.BorderRadius.circular(4),
+                  // ============================================================
+                  // مقصر دوم (فقط اگر پر شده باشد)
+                  // ============================================================
+                  if (_hasData([_guilty2Vehicle, _guilty2Police, _guilty2Name, _guilty2Father, _guilty2License, _guilty2Route])) ...[
+                    pw.Text(
+                      'مقصر دوم',
+                      style: pw.TextStyle(
+                        font: titrFont,
+                        fontSize: 12,
+                        fontWeight: pw.FontWeight.bold,
+                        color: PdfColors.orange800,
+                      )
                     ),
-                    child: pw.Table(
-                      border: pw.TableBorder.all(
-                        color: PdfColors.grey400,
-                        width: 0.5,
+                    pw.SizedBox(height: 4),
+                    pw.Container(
+                      decoration: pw.BoxDecoration(
+                        border: pw.Border.all(color: PdfColors.grey400, width: 1),
+                        borderRadius: pw.BorderRadius.circular(4),
                       ),
-                      columnWidths: const {
-                        0: pw.FlexColumnWidth(0.35),
-                        1: pw.FlexColumnWidth(0.65),
-                      },
-                      children: [
-                        _buildPdfRow(peydaFont, 'نوع وسیله نقلیه', _guilty2Vehicle.text),
-                        _buildPdfRow(peydaFont, 'شماره انتظامی', _guilty2Police.text),
-                        _buildPdfRow(peydaFont, 'نام راننده', _guilty2Name.text),
-                        _buildPdfRow(peydaFont, 'نام پدر', _guilty2Father.text),
-                        _buildPdfRow(peydaFont, 'شماره گواهینامه', _guilty2License.text),
-                        _buildPdfRow(peydaFont, 'مسیر حرکت', _guilty2Route.text),
-                      ]
+                      child: pw.Table(
+                        border: pw.TableBorder.all(color: PdfColors.grey400, width: 0.5),
+                        columnWidths: const {0: pw.FlexColumnWidth(0.35), 1: pw.FlexColumnWidth(0.65)},
+                        children: [
+                          _buildPdfRow(peydaFont, 'نوع وسیله نقلیه', _guilty2Vehicle.text),
+                          _buildPdfRow(peydaFont, 'شماره انتظامی', _guilty2Police.text),
+                          _buildPdfRow(peydaFont, 'نام راننده', _guilty2Name.text),
+                          _buildPdfRow(peydaFont, 'نام پدر', _guilty2Father.text),
+                          _buildPdfRow(peydaFont, 'شماره گواهینامه', _guilty2License.text),
+                          _buildPdfRow(peydaFont, 'مسیر حرکت', _guilty2Route.text),
+                        ]
+                      ),
                     ),
-                  ),
-                  pw.SizedBox(height: 12),
+                    pw.SizedBox(height: 12),
+                  ],
                   
-                  // زیاندیده اول
-                  pw.Text(
-                    'زیاندیده',
-                    style: pw.TextStyle(
-                      font: titrFont,
-                      fontSize: 12,
-                      fontWeight: pw.FontWeight.bold,
-                      color: PdfColors.green800,
-                    )
-                  ),
-                  pw.SizedBox(height: 4),
-                  pw.Container(
-                    decoration: pw.BoxDecoration(
-                      border: pw.Border.all(
-                        color: PdfColors.grey400,
-                        width: 1,
-                      ),
-                      borderRadius: pw.BorderRadius.circular(4),
+                  // ============================================================
+                  // زیاندیده اول (فقط اگر پر شده باشد)
+                  // ============================================================
+                  if (_hasData([_victim1Vehicle, _victim1Police, _victim1Name, _victim1Father, _victim1License, _victim1Route])) ...[
+                    pw.Text(
+                      'زیاندیده',
+                      style: pw.TextStyle(
+                        font: titrFont,
+                        fontSize: 12,
+                        fontWeight: pw.FontWeight.bold,
+                        color: PdfColors.green800,
+                      )
                     ),
-                    child: pw.Table(
-                      border: pw.TableBorder.all(
-                        color: PdfColors.grey400,
-                        width: 0.5,
+                    pw.SizedBox(height: 4),
+                    pw.Container(
+                      decoration: pw.BoxDecoration(
+                        border: pw.Border.all(color: PdfColors.grey400, width: 1),
+                        borderRadius: pw.BorderRadius.circular(4),
                       ),
-                      columnWidths: const {
-                        0: pw.FlexColumnWidth(0.35),
-                        1: pw.FlexColumnWidth(0.65),
-                      },
-                      children: [
-                        _buildPdfRow(peydaFont, 'نوع وسیله نقلیه', _victim1Vehicle.text),
-                        _buildPdfRow(peydaFont, 'شماره انتظامی', _victim1Police.text),
-                        _buildPdfRow(peydaFont, 'نام راننده', _victim1Name.text),
-                        _buildPdfRow(peydaFont, 'نام پدر', _victim1Father.text),
-                        _buildPdfRow(peydaFont, 'شماره گواهینامه', _victim1License.text),
-                        _buildPdfRow(peydaFont, 'مسیر حرکت', _victim1Route.text),
-                      ]
+                      child: pw.Table(
+                        border: pw.TableBorder.all(color: PdfColors.grey400, width: 0.5),
+                        columnWidths: const {0: pw.FlexColumnWidth(0.35), 1: pw.FlexColumnWidth(0.65)},
+                        children: [
+                          _buildPdfRow(peydaFont, 'نوع وسیله نقلیه', _victim1Vehicle.text),
+                          _buildPdfRow(peydaFont, 'شماره انتظامی', _victim1Police.text),
+                          _buildPdfRow(peydaFont, 'نام راننده', _victim1Name.text),
+                          _buildPdfRow(peydaFont, 'نام پدر', _victim1Father.text),
+                          _buildPdfRow(peydaFont, 'شماره گواهینامه', _victim1License.text),
+                          _buildPdfRow(peydaFont, 'مسیر حرکت', _victim1Route.text),
+                        ]
+                      ),
                     ),
-                  ),
-                  pw.SizedBox(height: 12),
+                    pw.SizedBox(height: 12),
+                  ],
                   
-                  // زیاندیده دوم
-                  pw.Text(
-                    'زیاندیده دوم',
-                    style: pw.TextStyle(
-                      font: titrFont,
-                      fontSize: 12,
-                      fontWeight: pw.FontWeight.bold,
-                      color: PdfColors.blue800,
-                    )
-                  ),
-                  pw.SizedBox(height: 4),
-                  pw.Container(
-                    decoration: pw.BoxDecoration(
-                      border: pw.Border.all(
-                        color: PdfColors.grey400,
-                        width: 1,
-                      ),
-                      borderRadius: pw.BorderRadius.circular(4),
+                  // ============================================================
+                  // زیاندیده دوم (فقط اگر پر شده باشد)
+                  // ============================================================
+                  if (_hasData([_victim2Vehicle, _victim2Police, _victim2Name, _victim2Father, _victim2License, _victim2Route])) ...[
+                    pw.Text(
+                      'زیاندیده دوم',
+                      style: pw.TextStyle(
+                        font: titrFont,
+                        fontSize: 12,
+                        fontWeight: pw.FontWeight.bold,
+                        color: PdfColors.blue800,
+                      )
                     ),
-                    child: pw.Table(
-                      border: pw.TableBorder.all(
-                        color: PdfColors.grey400,
-                        width: 0.5,
+                    pw.SizedBox(height: 4),
+                    pw.Container(
+                      decoration: pw.BoxDecoration(
+                        border: pw.Border.all(color: PdfColors.grey400, width: 1),
+                        borderRadius: pw.BorderRadius.circular(4),
                       ),
-                      columnWidths: const {
-                        0: pw.FlexColumnWidth(0.35),
-                        1: pw.FlexColumnWidth(0.65),
-                      },
-                      children: [
-                        _buildPdfRow(peydaFont, 'نوع وسیله نقلیه', _victim2Vehicle.text),
-                        _buildPdfRow(peydaFont, 'شماره انتظامی', _victim2Police.text),
-                        _buildPdfRow(peydaFont, 'نام راننده', _victim2Name.text),
-                        _buildPdfRow(peydaFont, 'نام پدر', _victim2Father.text),
-                        _buildPdfRow(peydaFont, 'شماره گواهینامه', _victim2License.text),
-                        _buildPdfRow(peydaFont, 'مسیر حرکت', _victim2Route.text),
-                      ]
+                      child: pw.Table(
+                        border: pw.TableBorder.all(color: PdfColors.grey400, width: 0.5),
+                        columnWidths: const {0: pw.FlexColumnWidth(0.35), 1: pw.FlexColumnWidth(0.65)},
+                        children: [
+                          _buildPdfRow(peydaFont, 'نوع وسیله نقلیه', _victim2Vehicle.text),
+                          _buildPdfRow(peydaFont, 'شماره انتظامی', _victim2Police.text),
+                          _buildPdfRow(peydaFont, 'نام راننده', _victim2Name.text),
+                          _buildPdfRow(peydaFont, 'نام پدر', _victim2Father.text),
+                          _buildPdfRow(peydaFont, 'شماره گواهینامه', _victim2License.text),
+                          _buildPdfRow(peydaFont, 'مسیر حرکت', _victim2Route.text),
+                        ]
+                      ),
                     ),
-                  ),
-                  pw.SizedBox(height: 12),
+                    pw.SizedBox(height: 12),
+                  ],
                   
-                  // زیاندیده سوم
-                  pw.Text(
-                    'زیاندیده سوم',
-                    style: pw.TextStyle(
-                      font: titrFont,
-                      fontSize: 12,
-                      fontWeight: pw.FontWeight.bold,
-                      color: PdfColors.purple800,
-                    )
-                  ),
-                  pw.SizedBox(height: 4),
-                  pw.Container(
-                    decoration: pw.BoxDecoration(
-                      border: pw.Border.all(
-                        color: PdfColors.grey400,
-                        width: 1,
-                      ),
-                      borderRadius: pw.BorderRadius.circular(4),
+                  // ============================================================
+                  // زیاندیده سوم (فقط اگر پر شده باشد)
+                  // ============================================================
+                  if (_hasData([_victim3Vehicle, _victim3Police, _victim3Name, _victim3Father, _victim3License, _victim3Route])) ...[
+                    pw.Text(
+                      'زیاندیده سوم',
+                      style: pw.TextStyle(
+                        font: titrFont,
+                        fontSize: 12,
+                        fontWeight: pw.FontWeight.bold,
+                        color: PdfColors.purple800,
+                      )
                     ),
-                    child: pw.Table(
-                      border: pw.TableBorder.all(
-                        color: PdfColors.grey400,
-                        width: 0.5,
+                    pw.SizedBox(height: 4),
+                    pw.Container(
+                      decoration: pw.BoxDecoration(
+                        border: pw.Border.all(color: PdfColors.grey400, width: 1),
+                        borderRadius: pw.BorderRadius.circular(4),
                       ),
-                      columnWidths: const {
-                        0: pw.FlexColumnWidth(0.35),
-                        1: pw.FlexColumnWidth(0.65),
-                      },
-                      children: [
-                        _buildPdfRow(peydaFont, 'نوع وسیله نقلیه', _victim3Vehicle.text),
-                        _buildPdfRow(peydaFont, 'شماره انتظامی', _victim3Police.text),
-                        _buildPdfRow(peydaFont, 'نام راننده', _victim3Name.text),
-                        _buildPdfRow(peydaFont, 'نام پدر', _victim3Father.text),
-                        _buildPdfRow(peydaFont, 'شماره گواهینامه', _victim3License.text),
-                        _buildPdfRow(peydaFont, 'مسیر حرکت', _victim3Route.text),
-                      ]
+                      child: pw.Table(
+                        border: pw.TableBorder.all(color: PdfColors.grey400, width: 0.5),
+                        columnWidths: const {0: pw.FlexColumnWidth(0.35), 1: pw.FlexColumnWidth(0.65)},
+                        children: [
+                          _buildPdfRow(peydaFont, 'نوع وسیله نقلیه', _victim3Vehicle.text),
+                          _buildPdfRow(peydaFont, 'شماره انتظامی', _victim3Police.text),
+                          _buildPdfRow(peydaFont, 'نام راننده', _victim3Name.text),
+                          _buildPdfRow(peydaFont, 'نام پدر', _victim3Father.text),
+                          _buildPdfRow(peydaFont, 'شماره گواهینامه', _victim3License.text),
+                          _buildPdfRow(peydaFont, 'مسیر حرکت', _victim3Route.text),
+                        ]
+                      ),
                     ),
-                  ),
-                  pw.SizedBox(height: 12),
+                    pw.SizedBox(height: 12),
+                  ],
                   
                   // تجزیه و تحلیل
                   pw.Text(
@@ -635,6 +615,7 @@ class _AccidentFormScreenState extends State<AccidentFormScreen> {
                   // مهر و امضای کارشناس
                   pw.Row(
                     mainAxisAlignment: pw.MainAxisAlignment.spaceBetween,
+                    crossAxisAlignment: pw.CrossAxisAlignment.end,
                     children: [
                       pw.Text(
                         'مهر و امضای کارشناس',
@@ -644,29 +625,25 @@ class _AccidentFormScreenState extends State<AccidentFormScreen> {
                           fontWeight: pw.FontWeight.bold,
                         )
                       ),
-                      pw.Text(
-                        _expertSignature.text.isEmpty ? '________________' : _expertSignature.text,
-                        style: pw.TextStyle(
-                          font: peydaFont,
-                          fontSize: 11,
-                        )
+                      pw.SizedBox(
+                        width: 120,
+                        height: 50, // فضای خالی برای مهر و امضا
                       ),
                     ]
                   ),
                   pw.SizedBox(height: 4),
-                  pw.Row(
-                    mainAxisAlignment: pw.MainAxisAlignment.spaceBetween,
-                    children: [
-                      pw.Text(
-                        'نام کارشناس: ${_expertSignature.text.isEmpty ? '________________' : _expertSignature.text}',
-                        style: pw.TextStyle(
-                          font: peydaFont,
-                          fontSize: 10,
-                          color: PdfColors.grey700,
-                        )
-                      ),
-                      pw.SizedBox(),
-                    ]
+                  // نام کارشناس در زیرین بخش امضا، بدون بولد بودن
+                  // نام کارشناس در زیرین بخش امضا، بدون بولد بودن و راست چین
+                  pw.Align(
+                    alignment: pw.Alignment.centerRight,
+                    child: pw.Text(
+                      _expertSignature.text.isEmpty ? '________________' : _expertSignature.text,
+                      style: pw.TextStyle(
+                        font: peydaFont,
+                        fontSize: 11,
+                        fontWeight: pw.FontWeight.normal,
+                      )
+                    ),
                   ),
                   pw.SizedBox(height: 8),
                   

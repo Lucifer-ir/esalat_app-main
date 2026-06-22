@@ -72,16 +72,60 @@ class _BrandsCarsScreenState extends State<BrandsCarsScreen> {
   @override
   void initState() {
     super.initState();
-    _filterCarsByBrand();
+    _loadData(); // بار اولی که صفحه باز می‌شود
   }
 
-  void _filterCarsByBrand() {
-    setState(() {
-      _cars = widget.allCars.where((car) =>
-          car['manufacturer_group']?.toString().trim() == widget.brandName.trim()
-      ).toList();
-      _isLoading = false;
-    });
+  // متد جدید برای دریافت دیتای تازه از سرور و نمایش لودینگ
+  Future<void> _loadData() async {
+    if (mounted) {
+      setState(() {
+        _isLoading = true; // شروع لودینگ اسکلتی
+      });
+    }
+
+    // یک تاخیر کوچک برای اینکه کاربر لودینگ را ببیند
+    await Future.delayed(const Duration(milliseconds: 600));
+
+    try {
+      SharedPreferences prefs = await SharedPreferences.getInstance();
+      String? sessionId = prefs.getString('PHPSESSID');
+
+      final response = await http.get(
+        Uri.parse('$_apiUrl?action=getAllVehiclesFull'),
+        headers: {
+          if (sessionId != null) 'Cookie': 'PHPSESSID=$sessionId'
+        },
+      );
+
+      if (response.statusCode == 200) {
+        final data = jsonDecode(response.body);
+        if (data['success'] == true && mounted) {
+          List<Map<String, dynamic>> freshCars = List<Map<String, dynamic>>.from(data['data']);
+          
+          // فیلتر کردن ماشین‌های حذف شده (برای اطمینان)
+          freshCars = freshCars.where((car) => car['is_deleted'] != 1).toList();
+
+          // فیلتر کردن بر اساس نام برند
+          final filtered = freshCars.where((car) =>
+              car['manufacturer_group']?.toString().trim() == widget.brandName.trim()
+          ).toList();
+
+          setState(() {
+            _cars = filtered;
+            _isLoading = false; // پایان لودینگ
+          });
+        } else if (mounted) {
+          setState(() => _isLoading = false);
+        }
+      } else if (mounted) {
+        setState(() => _isLoading = false);
+      }
+    } catch (e) {
+      debugPrint("Error loading fresh data: $e");
+      if (mounted) {
+        setState(() => _isLoading = false);
+      }
+    }
   }
 
   bool _isOwner(Map<String, dynamic> car) {
@@ -222,7 +266,7 @@ class _BrandsCarsScreenState extends State<BrandsCarsScreen> {
           ScaffoldMessenger.of(context).showSnackBar(
             const SnackBar(content: Text('خودرو با موفقیت حذف شد'), backgroundColor: Colors.green)
           );
-          _filterCarsByBrand();
+          _loadData(); // به جای فیلتر کردن لیست قدیمی، دیتای تازه می‌گیرد با لودینگ
         } else if (mounted) {
           ScaffoldMessenger.of(context).showSnackBar(
             SnackBar(content: Text(data['message'] ?? 'خطا در حذف'), backgroundColor: AppColors.danger)
@@ -240,7 +284,9 @@ class _BrandsCarsScreenState extends State<BrandsCarsScreen> {
 
   void _editCar(Map<String, dynamic> car) {
     Navigator.push(context, MaterialPageRoute(builder: (_) => AddCarScreen(carData: car))).then((isUpdated) {
-      if (isUpdated == true) _filterCarsByBrand();
+      if (isUpdated == true) {
+        _loadData(); // به جای فیلتر کردن لیست قدیمی، دیتای تازه می‌گیرد با لودینگ
+      }
     });
   }
 
@@ -426,7 +472,7 @@ class _BrandsCarsScreenState extends State<BrandsCarsScreen> {
                                   children: [
                                     Text(
                                       car['car_name'] ?? 'نامشخص',
-                                      style: TextStyle(
+                                      style: const TextStyle(
                                         fontFamily: 'Peyda',
                                         fontSize: 16,
                                         fontWeight: FontWeight.w800,
@@ -537,7 +583,7 @@ class _BrandsCarsScreenState extends State<BrandsCarsScreen> {
                                           padding: const EdgeInsets.symmetric(vertical: 8, horizontal: 6),
                                           child: Text(
                                             value,
-                                            style: TextStyle(
+                                            style: const TextStyle(
                                               fontFamily: 'Peyda',
                                               fontSize: 13,
                                               color: Colors.white70,
