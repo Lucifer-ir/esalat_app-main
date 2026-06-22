@@ -1,77 +1,75 @@
 plugins {
     id("com.android.application")
     id("kotlin-android")
-    // The Flutter Gradle Plugin must be applied after the Android and Kotlin Gradle plugins.
     id("dev.flutter.flutter-gradle-plugin")
 }
 
-// بارگذاری فایل key.properties برای اطلاعات امضا
-def keystoreProperties = new Properties()
-def keystorePropertiesFile = rootProject.file("key.properties")
+import java.util.Properties
+import java.io.FileInputStream
+
+val keystoreProperties = Properties()
+val keystorePropertiesFile = rootProject.file("key.properties")
 if (keystorePropertiesFile.exists()) {
-    keystoreProperties.load(new FileInputStream(keystorePropertiesFile))
+    keystoreProperties.load(FileInputStream(keystorePropertiesFile))
+}
+
+val keystoreFilePath = keystoreProperties["storeFile"]?.let { 
+    rootProject.file(it).absolutePath 
 }
 
 android {
-    namespace = "com.esalatcar.app"
+    namespace = "com.vokabit.app"
     compileSdk = 36
-    ndkVersion = flutter.ndkVersion
+
+    ndkVersion = "28.2.13676358"
 
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17
+        isCoreLibraryDesugaringEnabled = true
     }
 
     kotlinOptions {
-        jvmTarget = JavaVersion.VERSION_17.toString()
+        jvmTarget = "17"
     }
 
     defaultConfig {
-        applicationId = "com.esalatcar.app"
-        minSdk = 24
-        targetSdk = 36
-        versionCode = flutter.versionCode
-        versionName = flutter.versionName
+        applicationId = "com.vokabit.app"
+        minSdk = 21
+        targetSdk = 35
+        versionCode = 1
+        versionName = "1.0.0"
+        multiDexEnabled = true
     }
 
     signingConfigs {
         create("release") {
-            // اگر key.properties وجود داشت، از اون استفاده کن
-            if (keystorePropertiesFile.exists()) {
-                keyAlias = keystoreProperties["keyAlias"] as String
-                keyPassword = keystoreProperties["keyPassword"] as String
-                storeFile = keystoreProperties["storeFile"] ? file(keystoreProperties["storeFile"] as String) : null
-                storePassword = keystoreProperties["storePassword"] as String
-            } else {
-                // برای حالت توسعه، از دیباگ استفاده کن
-                // توجه: این فقط برای تست محلی هست
-                keyAlias = "androiddebugkey"
-                keyPassword = "android"
-                storeFile = file("../debug.keystore")
-                storePassword = "android"
-            }
+            keyAlias = keystoreProperties["keyAlias"] as String?
+            keyPassword = keystoreProperties["keyPassword"] as String?
+            storePassword = keystoreProperties["storePassword"] as String?
+            storeFile = keystoreFilePath?.let { file(it) }
         }
     }
 
     buildTypes {
-        release {
-            // استفاده از تنظیمات Release برای امضا
+        getByName("release") {
             signingConfig = signingConfigs.getByName("release")
-            
-            // فعال‌سازی بهینه‌سازی‌ها
-            minifyEnabled = true
-            shrinkResources = true
+            isMinifyEnabled = true
+            isShrinkResources = true
             proguardFiles(
                 getDefaultProguardFile("proguard-android-optimize.txt"),
                 "proguard-rules.pro"
             )
-        }
-        debug {
-            signingConfig = signingConfigs.getByName("debug")
         }
     }
 }
 
 flutter {
     source = "../.."
+}
+
+dependencies {
+    "coreLibraryDesugaring"("com.android.tools:desugar_jdk_libs:2.0.4")
+    implementation("androidx.multidex:multidex:2.0.1")
+    implementation("androidx.media:media:1.6.0")
 }
