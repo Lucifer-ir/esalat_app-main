@@ -31,13 +31,19 @@ class _AccidentFormScreenState extends State<AccidentFormScreen> {
   final TextEditingController _address = TextEditingController();
   final TextEditingController _time = TextEditingController();
   final TextEditingController _weather = TextEditingController();
-
+  
   // ============================================================
   // اضافه شدن فیلد گزارش کارشناسی با متن پیش‌فرض
   // ============================================================
   final TextEditingController _reportText = TextEditingController(
     text: 'با احترام در اجرای قرار صادره موضوع پرونده کلاسه فوق در تاریخ مندرج ضمن بازدید و معاینه فنی خودروی مذکور نظریه کارشناسی به شرح ذیل به آگاهی می رساند'
   );
+  // ============================================================
+
+  // ============================================================
+  // اضافه شدن فیلد شرح مختصر حادثه
+  // ============================================================
+  final TextEditingController _briefDescription = TextEditingController();
   // ============================================================
 
   final TextEditingController _guilty1Vehicle = TextEditingController();
@@ -112,6 +118,12 @@ class _AccidentFormScreenState extends State<AccidentFormScreen> {
         _reportText.text = widget.editData!['report_text'] ?? _reportText.text;
         // ============================================================
         
+        // ============================================================
+        // بارگذاری شرح مختصر حادثه از دیتابیس
+        // ============================================================
+        _briefDescription.text = widget.editData!['brief_description'] ?? '';
+        // ============================================================
+        
         _analysis.text = widget.editData!['analysis'] ?? '';
         _theory.text = widget.editData!['theory'] ?? '';
         _expertSignature.text = widget.editData!['expert_signature'] ?? '';
@@ -175,7 +187,8 @@ class _AccidentFormScreenState extends State<AccidentFormScreen> {
     _address.dispose();
     _time.dispose();
     _weather.dispose();
-    _reportText.dispose(); // اضافه شد
+    _reportText.dispose();
+    _briefDescription.dispose(); // اضافه شد
     _guilty1Vehicle.dispose(); _guilty1Police.dispose(); _guilty1Name.dispose(); _guilty1Father.dispose(); _guilty1License.dispose(); _guilty1Route.dispose();
     _guilty2Vehicle.dispose(); _guilty2Police.dispose(); _guilty2Name.dispose(); _guilty2Father.dispose(); _guilty2License.dispose(); _guilty2Route.dispose();
     _victim1Vehicle.dispose(); _victim1Police.dispose(); _victim1Name.dispose(); _victim1Father.dispose(); _victim1License.dispose(); _victim1Route.dispose();
@@ -205,7 +218,6 @@ class _AccidentFormScreenState extends State<AccidentFormScreen> {
     }
   }
 
-  // متد کمکی برای بررسی اینکه آیا بخشی اطلاعات دارد یا خالی است
   bool _hasData(List<TextEditingController> controllers) {
     return controllers.any((c) => c.text.trim().isNotEmpty);
   }
@@ -228,9 +240,6 @@ class _AccidentFormScreenState extends State<AccidentFormScreen> {
         pageFormat: PdfPageFormat.a4,
         margin: const pw.EdgeInsets.all(16),
         build: (pw.Context context) => [
-          // ============================================================
-          // بوردر سراسری برای هر صفحه
-          // ============================================================
           pw.Container(
             decoration: pw.BoxDecoration(
               border: pw.Border.all(
@@ -245,7 +254,6 @@ class _AccidentFormScreenState extends State<AccidentFormScreen> {
               child: pw.Column(
                 crossAxisAlignment: pw.CrossAxisAlignment.start,
                 children: [
-                  // هدر - بسمه تعالی و اطلاعات پرونده
                   pw.Row(
                     mainAxisAlignment: pw.MainAxisAlignment.spaceBetween,
                     crossAxisAlignment: pw.CrossAxisAlignment.start,
@@ -298,7 +306,6 @@ class _AccidentFormScreenState extends State<AccidentFormScreen> {
                   ),
                   pw.SizedBox(height: 16),
                   
-                  // عنوان
                   pw.Center(
                     child: pw.Text(
                       'گزارش کارشناسی تصادفات',
@@ -372,8 +379,38 @@ class _AccidentFormScreenState extends State<AccidentFormScreen> {
                   pw.SizedBox(height: 16),
                   
                   // ============================================================
-                  // مقصر اول (فقط اگر پر شده باشد)
+                  // شرح مختصر حادثه در PDF
                   // ============================================================
+                  pw.Text(
+                    'شرح مختصر حادثه:',
+                    style: pw.TextStyle(
+                      font: titrFont,
+                      fontSize: 12,
+                      fontWeight: pw.FontWeight.bold,
+                    )
+                  ),
+                  pw.SizedBox(height: 4),
+                  pw.Container(
+                    padding: const pw.EdgeInsets.all(8),
+                    decoration: pw.BoxDecoration(
+                      border: pw.Border.all(
+                        color: PdfColors.grey400,
+                        width: 1,
+                      ),
+                      borderRadius: pw.BorderRadius.circular(4),
+                    ),
+                    child: pw.Text(
+                      _briefDescription.text.isEmpty ? '---' : _briefDescription.text,
+                      style: pw.TextStyle(
+                        font: peydaFont,
+                        fontSize: 10,
+                      )
+                    ),
+                  ),
+                  pw.SizedBox(height: 16),
+                  // ============================================================
+                  
+                  // مقصر اول
                   if (_hasData([_guilty1Vehicle, _guilty1Police, _guilty1Name, _guilty1Father, _guilty1License, _guilty1Route])) ...[
                     pw.Text(
                       'مقصر',
@@ -406,9 +443,7 @@ class _AccidentFormScreenState extends State<AccidentFormScreen> {
                     pw.SizedBox(height: 12),
                   ],
                   
-                  // ============================================================
-                  // مقصر دوم (فقط اگر پر شده باشد)
-                  // ============================================================
+                  // مقصر دوم
                   if (_hasData([_guilty2Vehicle, _guilty2Police, _guilty2Name, _guilty2Father, _guilty2License, _guilty2Route])) ...[
                     pw.Text(
                       'مقصر دوم',
@@ -441,9 +476,7 @@ class _AccidentFormScreenState extends State<AccidentFormScreen> {
                     pw.SizedBox(height: 12),
                   ],
                   
-                  // ============================================================
-                  // زیاندیده اول (فقط اگر پر شده باشد)
-                  // ============================================================
+                  // زیاندیده اول
                   if (_hasData([_victim1Vehicle, _victim1Police, _victim1Name, _victim1Father, _victim1License, _victim1Route])) ...[
                     pw.Text(
                       'زیاندیده',
@@ -476,9 +509,7 @@ class _AccidentFormScreenState extends State<AccidentFormScreen> {
                     pw.SizedBox(height: 12),
                   ],
                   
-                  // ============================================================
-                  // زیاندیده دوم (فقط اگر پر شده باشد)
-                  // ============================================================
+                  // زیاندیده دوم
                   if (_hasData([_victim2Vehicle, _victim2Police, _victim2Name, _victim2Father, _victim2License, _victim2Route])) ...[
                     pw.Text(
                       'زیاندیده دوم',
@@ -511,9 +542,7 @@ class _AccidentFormScreenState extends State<AccidentFormScreen> {
                     pw.SizedBox(height: 12),
                   ],
                   
-                  // ============================================================
-                  // زیاندیده سوم (فقط اگر پر شده باشد)
-                  // ============================================================
+                  // زیاندیده سوم
                   if (_hasData([_victim3Vehicle, _victim3Police, _victim3Name, _victim3Father, _victim3License, _victim3Route])) ...[
                     pw.Text(
                       'زیاندیده سوم',
@@ -604,7 +633,6 @@ class _AccidentFormScreenState extends State<AccidentFormScreen> {
                   ),
                   pw.SizedBox(height: 16),
                   
-                  // خط جداکننده
                   pw.Divider(
                     color: PdfColors.black,
                     thickness: 1,
@@ -612,7 +640,6 @@ class _AccidentFormScreenState extends State<AccidentFormScreen> {
                   ),
                   pw.SizedBox(height: 8),
                   
-                  // مهر و امضای کارشناس
                   pw.Row(
                     mainAxisAlignment: pw.MainAxisAlignment.spaceBetween,
                     crossAxisAlignment: pw.CrossAxisAlignment.end,
@@ -627,13 +654,11 @@ class _AccidentFormScreenState extends State<AccidentFormScreen> {
                       ),
                       pw.SizedBox(
                         width: 120,
-                        height: 50, // فضای خالی برای مهر و امضا
+                        height: 50,
                       ),
                     ]
                   ),
                   pw.SizedBox(height: 4),
-                  // نام کارشناس در زیرین بخش امضا، بدون بولد بودن
-                  // نام کارشناس در زیرین بخش امضا، بدون بولد بودن و راست چین
                   pw.Align(
                     alignment: pw.Alignment.centerRight,
                     child: pw.Text(
@@ -647,14 +672,12 @@ class _AccidentFormScreenState extends State<AccidentFormScreen> {
                   ),
                   pw.SizedBox(height: 8),
                   
-                  // خط جداکننده پایین
                   pw.Divider(
                     color: PdfColors.grey400,
                     thickness: 0.5,
                   ),
                   pw.SizedBox(height: 4),
                   
-                  // فوتر
                   pw.Row(
                     mainAxisAlignment: pw.MainAxisAlignment.spaceBetween,
                     children: [
@@ -680,7 +703,6 @@ class _AccidentFormScreenState extends State<AccidentFormScreen> {
               ),
             ),
           ),
-          // ============================================================
         ],
       ),
     );
@@ -703,6 +725,7 @@ class _AccidentFormScreenState extends State<AccidentFormScreen> {
       'time': _time.text,
       'weather': _weather.text,
       'report_text': _reportText.text,
+      'brief_description': _briefDescription.text, // اضافه شد
       'guilty1': {
         'vehicle': _guilty1Vehicle.text,
         'police': _guilty1Police.text,
@@ -802,7 +825,7 @@ class _AccidentFormScreenState extends State<AccidentFormScreen> {
       }
     }
   }
-  // متد ساخت ردیف های جدول با ترتیب صحیح راست به چپ
+
   pw.TableRow _buildPdfRow(pw.Font font, String label, String value) {
     return pw.TableRow(
       children: [
@@ -944,6 +967,15 @@ class _AccidentFormScreenState extends State<AccidentFormScreen> {
                     // اضافه شدن فیلد گزارش کارشناسی در فرم
                     // ============================================================
                     _buildFormField(controller: _reportText, label: 'گزارش کارشناسی', maxLines: 3),
+                    // ============================================================
+                    // اضافه شدن فیلد شرح مختصر حادثه در فرم
+                    // ============================================================
+                    _buildFormField(
+                      controller: _briefDescription, 
+                      label: 'شرح مختصر حادثه', 
+                      maxLines: 3,
+                      hint: 'توضیحات مختصر در مورد نحوه وقوع حادثه'
+                    ),
                     // ============================================================
                   ]),
                   _buildToggleCard('مقصر', _showGuilty1, (val) => setState(() => _showGuilty1 = val), [
