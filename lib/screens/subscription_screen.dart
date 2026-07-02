@@ -15,12 +15,14 @@ class SubscriptionScreen extends StatefulWidget {
 
 class _SubscriptionScreenState extends State<SubscriptionScreen> {
   final String _apiUrl = 'https://esalatcar.ir/api.php';
-  final String _appPurchaseUrl = 'https://esalatcar.ir/app_purchase.php'; // ✅ آدرس جدید
+  final String _appPurchaseUrl = 'https://esalatcar.ir/app_purchase.php';
   
   bool _isLoading = true;
   bool _isUploading = false;
   bool _isAppPurchased = false;
   bool _hasSubscription = false;
+  
+  bool _isSubmittedSuccessfully = false;
   
   String _monthlyPrice = '...';
   String _appPrice = '...';
@@ -39,9 +41,6 @@ class _SubscriptionScreenState extends State<SubscriptionScreen> {
     _checkUserStatus();
   }
 
-  // ==========================================
-  // 1. بررسی وضعیت کاربر (از api.php)
-  // ==========================================
   Future<void> _checkUserStatus() async {
     try {
       SharedPreferences prefs = await SharedPreferences.getInstance();
@@ -57,7 +56,6 @@ class _SubscriptionScreenState extends State<SubscriptionScreen> {
         return;
       }
 
-      // ✅ 1. دریافت اطلاعات اشتراک از api.php
       final response = await http.get(
         Uri.parse('$_apiUrl?action=getUserInfo'),
         headers: {
@@ -73,7 +71,6 @@ class _SubscriptionScreenState extends State<SubscriptionScreen> {
         
         if (data['success'] == true && data['data'] != null) {
           Map<String, dynamic> userData = data['data'];
-          
           int remainingDays = userData['remaining_days'] ?? 0;
           
           print('📱 Remaining Days: $remainingDays');
@@ -82,10 +79,7 @@ class _SubscriptionScreenState extends State<SubscriptionScreen> {
             _hasSubscription = remainingDays > 0;
           });
           
-          // ✅ 2. بررسی خرید برنامه از app_purchase.php
           await _checkAppPurchase(sessionId);
-          
-          // اطلاعات قیمت‌ها رو بگیر
           print('⏳ دریافت اطلاعات قیمت‌ها');
           _fetchPaymentInfo();
         } else {
@@ -105,9 +99,6 @@ class _SubscriptionScreenState extends State<SubscriptionScreen> {
     }
   }
 
-  // ==========================================
-  // 2. بررسی خرید برنامه از app_purchase.php
-  // ==========================================
   Future<void> _checkAppPurchase(String sessionId) async {
     try {
       final response = await http.get(
@@ -125,7 +116,6 @@ class _SubscriptionScreenState extends State<SubscriptionScreen> {
         
         if (data['status'] == 'success') {
           int appPurchased = data['app_purchased'] ?? 0;
-          
           print('📱 App Purchased: $appPurchased');
           
           setState(() {
@@ -138,9 +128,6 @@ class _SubscriptionScreenState extends State<SubscriptionScreen> {
     }
   }
 
-  // ==========================================
-  // 3. گرفتن اطلاعات قیمت‌ها
-  // ==========================================
   void _fetchPaymentInfo() async {
     try {
       SharedPreferences prefs = await SharedPreferences.getInstance();
@@ -159,7 +146,6 @@ class _SubscriptionScreenState extends State<SubscriptionScreen> {
         final data = jsonDecode(response.body);
         if (data['success'] == true && data['data'] != null) {
           setState(() {
-            // قیمت اشتراک
             String? priceStr = data['data']['monthly_subscription_price'];
             if (priceStr != null && priceStr.isNotEmpty) {
               _monthlyPriceValue = int.tryParse(priceStr) ?? 0;
@@ -169,7 +155,6 @@ class _SubscriptionScreenState extends State<SubscriptionScreen> {
               _monthlyPriceValue = 0;
             }
             
-            // قیمت اپلیکیشن
             String? appPriceStr = data['data']['app_purchase_price'];
             if (appPriceStr != null && appPriceStr.isNotEmpty) {
               _appPriceValue = int.tryParse(appPriceStr) ?? 0;
@@ -179,7 +164,6 @@ class _SubscriptionScreenState extends State<SubscriptionScreen> {
               _appPriceValue = 0;
             }
 
-            // شماره کارت و نام صاحب کارت
             String? card = data['data']['card_number'];
             _cardNumber = (card != null && card.isNotEmpty) ? card : 'تنظیم نشده';
             
@@ -200,9 +184,6 @@ class _SubscriptionScreenState extends State<SubscriptionScreen> {
     }
   }
 
-  // ==========================================
-  // 4. فرمت قیمت
-  // ==========================================
   String _formatPrice(String priceString) {
     try {
       int price = int.parse(priceString);
@@ -216,9 +197,6 @@ class _SubscriptionScreenState extends State<SubscriptionScreen> {
     }
   }
 
-  // ==========================================
-  // 5. محاسبه مبلغ کل
-  // ==========================================
   String _getTotalPrice() {
     int total = _monthlyPriceValue;
     if (!_isAppPurchased) {
@@ -232,10 +210,9 @@ class _SubscriptionScreenState extends State<SubscriptionScreen> {
     return '$formatted تومان';
   }
 
-  // ==========================================
-  // 6. انتخاب تصویر
-  // ==========================================
   Future<void> _pickImage() async {
+    if (_isSubmittedSuccessfully) return;
+    
     final XFile? image = await _picker.pickImage(
       source: ImageSource.gallery, 
       imageQuality: 70
@@ -247,10 +224,12 @@ class _SubscriptionScreenState extends State<SubscriptionScreen> {
     }
   }
 
-  // ==========================================
-  // 7. ارسال رسید (بهینه شده برای هاست‌های ایرانی)
-  // ==========================================
   void _submitReceipt() async {
+    if (_isSubmittedSuccessfully) {
+      _showAlert('رسید شما قبلاً ارسال شده است. در انتظار تایید ادمین باشید.', isError: false);
+      return;
+    }
+    
     if (_receiptImage == null) {
       _showAlert('لطفاً تصویر رسید را انتخاب کنید', isError: true);
       return;
@@ -284,7 +263,6 @@ class _SubscriptionScreenState extends State<SubscriptionScreen> {
 
       var request = http.MultipartRequest('POST', Uri.parse(url));
 
-      // ✅ فقط کوکی را می‌فرستیم. هیچ هدر Content-Type ای اضافه نمی‌کنیم!
       if (sessionId != null) {
         request.headers['Cookie'] = 'PHPSESSID=$sessionId';
       }
@@ -295,58 +273,54 @@ class _SubscriptionScreenState extends State<SubscriptionScreen> {
       var length = await _receiptImage!.length();
       
       var multipartFile = http.MultipartFile(
-        'receipt', // نام فیلد دقیقاً receipt است
+        'receipt',
         stream, 
         length, 
         filename: 'receipt_${DateTime.now().millisecondsSinceEpoch}.jpg'
       );
       request.files.add(multipartFile);
 
-      // ✅ اضافه کردن تایم‌اوت ۳۰ ثانیه‌ای برای جلوگیری از قطع شدن توسط هاست
       var response = await request.send().timeout(const Duration(seconds: 30));
       var responseData = await response.stream.bytesToString();
 
       print('📱 submitReceipt Response: $responseData');
 
-      // ✅ بررسی امن برای جلوگیری از کرش برنامه (اگر پاسخ JSON نبود)
       if (!responseData.trim().startsWith('{')) {
-        _showAlert('خطای سرور: پاسخ نامعتبر از سمت هاست', isError: true);
+        _showAlert('خطای سرور: پاسخ نامعتبر', isError: true);
+        setState(() => _isUploading = false);
         return;
       }
 
       final data = jsonDecode(responseData);
 
-      // ✅ اگر هنوز در حالت دیباگ هستیم (در PHP قرار داده بودیم)
       if (data['status'] == 'debug') {
          _showAlert('تست سرور: ${data['message']}', isError: false);
+         setState(() => _isUploading = false);
          return;
       }
 
       if (data['success'] == true || data['status'] == 'success') {
-        if (mounted) {
-          String message = _isAppPurchased 
-              ? '✅ رسید با موفقیت ارسال شد!\nپس از تایید ادمین، اشتراک شما فعال می‌شود.'
-              : '✅ رسید با موفقیت ارسال شد!\nپس از تایید ادمین، اشتراک و برنامه شما فعال می‌شود.';
-          
-          _showAlert(message, isError: false);
-          Future.delayed(const Duration(seconds: 3), () {
-            if (mounted) Navigator.pop(context);
-          });
-        }
+        setState(() {
+          _isUploading = false;
+          _isSubmittedSuccessfully = true;
+        });
+        
+        _showAlert(
+          '✅ رسید با موفقیت ارسال شد!\nپس از تایید ادمین، اشتراک شما فعال می‌شود.',
+          isError: false
+        );
+        
       } else {
         _showAlert(data['message'] ?? 'خطا در ارسال رسید', isError: true);
+        setState(() => _isUploading = false);
       }
     } catch (e) {
       print('❌ Error submitting receipt: $e');
       _showAlert('خطا در ارتباط با سرور', isError: true);
-    } finally {
-      if (mounted) setState(() => _isUploading = false);
+      setState(() => _isUploading = false);
     }
   }
 
-  // ==========================================
-  // 8. نمایش پیام
-  // ==========================================
   void _showAlert(String message, {bool isError = false}) {
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
@@ -362,18 +336,12 @@ class _SubscriptionScreenState extends State<SubscriptionScreen> {
     );
   }
 
-  // ==========================================
-  // 9. هدایت به صفحه ورود
-  // ==========================================
   void _navigateToLogin() {
     if (mounted) {
       Navigator.pop(context);
     }
   }
 
-  // ==========================================
-  // 10. Build Widget
-  // ==========================================
   @override
   Widget build(BuildContext context) {
     final bool isDark = Theme.of(context).brightness == Brightness.dark;
@@ -402,7 +370,6 @@ class _SubscriptionScreenState extends State<SubscriptionScreen> {
                 : Column(
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
-                      // کارت اطلاعات پرداخت
                       Container(
                         width: double.infinity,
                         padding: const EdgeInsets.all(20),
@@ -445,7 +412,6 @@ class _SubscriptionScreenState extends State<SubscriptionScreen> {
                               )
                             ),
                             
-                            // بخش خرید برنامه - فقط اگه برنامه رو نخریده باشه
                             if (!_isAppPurchased && _appPrice != 'تنظیم نشده' && _appPrice != '...') ...[
                               const SizedBox(height: 16),
                               const Divider(color: Colors.white24, height: 8),
@@ -500,7 +466,6 @@ class _SubscriptionScreenState extends State<SubscriptionScreen> {
                               ),
                             ],
                             
-                            // پیام هشدار - فقط اگه برنامه رو نخریده باشه
                             if (!_isAppPurchased) ...[
                               const SizedBox(height: 16),
                               const Divider(color: Colors.white24, height: 8),
@@ -556,7 +521,6 @@ class _SubscriptionScreenState extends State<SubscriptionScreen> {
                               ),
                             ],
                             
-                            // پیام برای کسایی که برنامه رو خریدن
                             if (_isAppPurchased) ...[
                               const SizedBox(height: 16),
                               const Divider(color: Colors.white24, height: 8),
@@ -611,7 +575,6 @@ class _SubscriptionScreenState extends State<SubscriptionScreen> {
                               ),
                             ],
                             
-                            // مبلغ کل قابل پرداخت
                             const SizedBox(height: 16),
                             const Divider(color: Colors.white24, height: 8),
                             const SizedBox(height: 16),
@@ -649,7 +612,7 @@ class _SubscriptionScreenState extends State<SubscriptionScreen> {
                                         _isAppPurchased 
                                           ? '(فقط اشتراک ماهانه)' 
                                           : '(اشتراک ماهانه + خرید اپلیکیشن)',
-                                        style: TextStyle(
+                                        style: const TextStyle(
                                           fontFamily: 'Peyda',
                                           color: Colors.white70,
                                           fontSize: 11,
@@ -670,7 +633,6 @@ class _SubscriptionScreenState extends State<SubscriptionScreen> {
                               ),
                             ),
                             
-                            // اطلاعات کارت
                             const SizedBox(height: 16),
                             const Divider(color: Colors.white24, height: 8),
                             const SizedBox(height: 16),
@@ -748,7 +710,6 @@ class _SubscriptionScreenState extends State<SubscriptionScreen> {
 
                       const SizedBox(height: 32),
                       
-                      // بخش آپلود تصویر رسید
                       const Text(
                         'آپلود تصویر رسید',
                         style: TextStyle(
@@ -760,7 +721,7 @@ class _SubscriptionScreenState extends State<SubscriptionScreen> {
                       const SizedBox(height: 12),
                       
                       GestureDetector(
-                        onTap: _isUploading ? null : _pickImage,
+                        onTap: (_isUploading || _isSubmittedSuccessfully) ? null : _pickImage,
                         child: Container(
                           height: 200,
                           width: double.infinity,
@@ -770,51 +731,90 @@ class _SubscriptionScreenState extends State<SubscriptionScreen> {
                                 : const Color(0xFFF5F7FA),
                             borderRadius: BorderRadius.circular(16),
                             border: Border.all(
-                              color: _receiptImage == null 
-                                  ? (isDark ? Colors.white24 : Colors.grey.shade300) 
-                                  : AppColors.primary, 
+                              color: _isSubmittedSuccessfully
+                                  ? Colors.green
+                                  : (_receiptImage == null 
+                                      ? (isDark ? Colors.white24 : Colors.grey.shade300) 
+                                      : AppColors.primary), 
                               width: 2
                             ),
                           ),
-                          child: _receiptImage != null
-                              ? ClipRRect(
-                                  borderRadius: BorderRadius.circular(14),
-                                  child: Image.file(_receiptImage!, fit: BoxFit.cover),
-                                )
-                              : Column(
+                          // ✅ رفع خطای تایپ Object با بسته‌بندی Column ها در Center
+                          child: _isSubmittedSuccessfully
+                              ? Column(
                                   mainAxisAlignment: MainAxisAlignment.center,
                                   children: [
-                                    Icon(
-                                      Icons.cloud_upload_outlined, 
-                                      size: 50, 
-                                      color: isDark 
-                                          ? Colors.white38 
-                                          : Colors.grey.shade400
+                                    const Icon(
+                                      Icons.check_circle,
+                                      color: Colors.green,
+                                      size: 50,
                                     ),
                                     const SizedBox(height: 12),
-                                    Text(
-                                      'برای انتخاب تصویر لمس کنید',
+                                    const Text(
+                                      'رسید با موفقیت ارسال شد',
                                       style: TextStyle(
-                                        fontFamily: 'Peyda', 
-                                        color: isDark 
-                                            ? Colors.white38 
-                                            : Colors.grey.shade500
+                                        fontFamily: 'Peyda',
+                                        color: Colors.green,
+                                        fontWeight: FontWeight.w600,
+                                        fontSize: 16,
+                                      ),
+                                    ),
+                                    const SizedBox(height: 4),
+                                    Text(
+                                      'در انتظار تایید ادمین',
+                                      style: TextStyle(
+                                        fontFamily: 'Peyda',
+                                        color: isDark ? Colors.white54 : Colors.grey[600],
+                                        fontSize: 13,
                                       ),
                                     ),
                                   ],
-                                ),
+                                )
+                              : (_receiptImage != null
+                                  ? Center(
+                                      child: ClipRRect(
+                                        borderRadius: BorderRadius.circular(14),
+                                        child: Image.file(_receiptImage!, fit: BoxFit.cover),
+                                      ),
+                                    )
+                                  : Center(
+                                      child: Column(
+                                        mainAxisAlignment: MainAxisAlignment.center,
+                                        children: [
+                                          Icon(
+                                            Icons.cloud_upload_outlined, 
+                                            size: 50, 
+                                            color: isDark 
+                                                ? Colors.white38 
+                                                : Colors.grey.shade400
+                                          ),
+                                          const SizedBox(height: 12),
+                                          Text(
+                                            'برای انتخاب تصویر لمس کنید',
+                                            style: TextStyle(
+                                              fontFamily: 'Peyda', 
+                                              color: isDark 
+                                                  ? Colors.white38 
+                                                  : Colors.grey.shade500
+                                            ),
+                                          ),
+                                        ],
+                                      ),
+                                    )
+                              ),
                         ),
                       ),
 
                       const SizedBox(height: 32),
 
-                      // دکمه ارسال
                       SizedBox(
                         height: 54,
                         child: ElevatedButton(
-                          onPressed: _isUploading ? null : _submitReceipt,
+                          onPressed: (_isUploading || _isSubmittedSuccessfully) ? null : _submitReceipt,
                           style: ElevatedButton.styleFrom(
-                            backgroundColor: AppColors.primary,
+                            backgroundColor: _isSubmittedSuccessfully 
+                                ? Colors.grey.shade600  
+                                : AppColors.primary,
                             elevation: 0,
                             shape: RoundedRectangleBorder(
                               borderRadius: BorderRadius.circular(14)
@@ -843,39 +843,62 @@ class _SubscriptionScreenState extends State<SubscriptionScreen> {
                                     ),
                                   ],
                                 )
-                              : Column(
-                                  mainAxisSize: MainAxisSize.min,
-                                  children: [
-                                    Text(
-                                      _isAppPurchased 
-                                        ? 'ارسال رسید و درخواست تمدید'
-                                        : 'ارسال رسید و درخواست تمدید',
-                                      style: const TextStyle(
-                                        fontFamily: 'Peyda', 
-                                        color: Colors.white, 
-                                        fontWeight: FontWeight.w700, 
-                                        fontSize: 16
+                              : _isSubmittedSuccessfully
+                                  ? const Row(
+                                      mainAxisAlignment: MainAxisAlignment.center,
+                                      children: [
+                                        Icon(
+                                          Icons.hourglass_top,
+                                          color: Colors.white70,
+                                          size: 22,
+                                        ),
+                                        SizedBox(width: 10),
+                                        Text(
+                                          'رسید در حال بررسی',
+                                          style: TextStyle(
+                                            fontFamily: 'Peyda', 
+                                            color: Colors.white70, 
+                                            fontWeight: FontWeight.w700, 
+                                            fontSize: 15
+                                          ),
+                                        ),
+                                      ],
+                                    )
+                                  : Padding(
+                                      padding: const EdgeInsets.only(top: 4),
+                                      child: Column(
+                                        mainAxisSize: MainAxisSize.min,
+                                        children: [
+                                          Text(
+                                            _isAppPurchased 
+                                              ? 'ارسال رسید و درخواست تمدید'
+                                              : 'ارسال رسید و درخواست تمدید',
+                                            style: const TextStyle(
+                                              fontFamily: 'Peyda', 
+                                              color: Colors.white, 
+                                              fontWeight: FontWeight.w700, 
+                                              fontSize: 16
+                                            ),
+                                          ),
+                                          const SizedBox(height: 2),
+                                          Text(
+                                            _isAppPurchased 
+                                              ? 'فقط تمدید اشتراک'
+                                              : 'همراه با خرید اپلیکیشن',
+                                            style: const TextStyle(
+                                              fontFamily: 'Peyda', 
+                                              color: Colors.white70, 
+                                              fontSize: 11,
+                                              fontWeight: FontWeight.w400,
+                                            ),
+                                          ),
+                                        ],
                                       ),
                                     ),
-                                    const SizedBox(height: 2),
-                                    Text(
-                                      _isAppPurchased 
-                                        ? 'فقط تمدید اشتراک'
-                                        : 'همراه با خرید اپلیکیشن',
-                                      style: const TextStyle(
-                                        fontFamily: 'Peyda', 
-                                        color: Colors.white70, 
-                                        fontSize: 11,
-                                        fontWeight: FontWeight.w400,
-                                      ),
-                                    ),
-                                  ],
-                                ),
                         ),
                       ),
                       const SizedBox(height: 20),
                       
-                      // توضیحات پایانی
                       Container(
                         padding: const EdgeInsets.all(16),
                         decoration: BoxDecoration(

@@ -3,7 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:url_launcher/url_launcher.dart';
 import '../core/app_theme.dart';
 
-// یک کلاس پایه برای ساخت صفحات اطلاعاتی (جلوگیری از تکرار کد)
+// یک کلاس پایه برای ساخت صفحات اطلاعاتی
 class InfoPage extends StatelessWidget {
   final String title;
   final IconData icon;
@@ -146,8 +146,12 @@ class AboutUsScreen extends StatelessWidget {
 
   void _launchUrl(String url) async {
     final Uri uri = Uri.parse(url);
-    if (await canLaunchUrl(uri)) {
-      await launchUrl(uri, mode: LaunchMode.externalApplication);
+    try {
+      if (await canLaunchUrl(uri)) {
+        await launchUrl(uri, mode: LaunchMode.externalApplication);
+      }
+    } catch (e) {
+      debugPrint('Error launching URL: $e');
     }
   }
 
@@ -182,10 +186,20 @@ class AboutUsScreen extends StatelessWidget {
 class ContactUsScreen extends StatelessWidget {
   const ContactUsScreen({Key? key}) : super(key: key);
 
+  // ✅ استفاده از Uri.parse با tel:
   void _launchPhone(String phone) async {
-    final Uri uri = Uri.parse('tel:$phone');
-    if (await canLaunchUrl(uri)) {
-      await launchUrl(uri);
+    // حذف کاراکترهای غیرعددی از شماره
+    final cleanPhone = phone.replaceAll(RegExp(r'[^0-9]'), '');
+    final Uri uri = Uri.parse('tel:$cleanPhone');
+    
+    try {
+      if (await canLaunchUrl(uri)) {
+        await launchUrl(uri, mode: LaunchMode.externalApplication);
+      } else {
+        debugPrint('Cannot launch phone: $uri');
+      }
+    } catch (e) {
+      debugPrint('Error launching phone: $e');
     }
   }
 
@@ -205,7 +219,7 @@ class ContactUsScreen extends StatelessWidget {
         InfoSection(
           heading: 'پشتیبانی',
           icon: Icons.support_agent,
-          content: 'تنها راه ارتباطی ما از طریق شماره تماس فوق می‌باشد.\n\nساعات پاسخگویی:\nشنبه تا پنجشنبه\nساعت ۹ الی ۱۸',
+          content: 'تنها راه ارتباطی ما از طریق شماره تماس فوق می‌باشد.\n\nساعات پاسخگویی:\nشنبه تا پنجشنبه\nساعت 12 الی 18',
         ),
       ],
     );
@@ -262,7 +276,7 @@ class FAQScreen extends StatelessWidget {
         ),
         InfoSection(
           heading: 'اطلاعات خودروها از کجا می‌آید؟',
-          icon: Icons.storage,  // جایگزین Icons.database
+          icon: Icons.storage,
           content: 'اطلاعات خودروها توسط متخصصین و کارشناسان حوزه خودرو جمع‌آوری و ثبت می‌شود و به مرور زمان تکمیل خواهد شد.',
         ),
         InfoSection(

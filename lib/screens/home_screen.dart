@@ -24,6 +24,7 @@ import 'archive_screen.dart';
 import 'password_screen.dart';
 import '../services/auth_service.dart';
 import 'auth_screen.dart';
+import 'document_screen.dart';
 
 class ArchiveDatabase {
   static final List<Map<String, dynamic>> _reports = [];
@@ -93,12 +94,13 @@ class _HomeScreenState extends State<HomeScreen> {
   List<Map<String, dynamic>> _allCarsForSearch = [];
   List<Map<String, dynamic>> _userCars = [];
 
+  // دکمه‌های بالای فرم‌ها - حذف استعلامات رسمی از این لیست
   final List<Map<String, dynamic>> _mainActions = [
     {'icon': Icons.car_crash, 'title': 'کارشناسی تصادفات', 'route': 'accident', 'color': 0xFFF97316},
     {'icon': Icons.check_circle, 'title': 'تعیین اصالت', 'route': 'authenticity', 'color': 0xFFEF4444},
     {'icon': Icons.attach_money, 'title': 'ارزیابی خسارت', 'route': 'damage', 'color': 0xFF22C55E},
     {'icon': Icons.archive, 'title': 'بایگانی کارشناسی‌ها', 'route': 'archive', 'color': 0xFF3B82F6},
-    {'icon': Icons.description, 'title': 'استعلامات رسمی', 'route': 'inquiry', 'color': 0xFF8B5CF6},
+    // استعلامات رسمی به بالا منتقل شد
   ];
 
   final List<Map<String, dynamic>> _brandIcons = [
@@ -191,7 +193,6 @@ class _HomeScreenState extends State<HomeScreen> {
       return;
     }
     
-    // اگر کاربر لاگین نکرده بود (شماره و رمز نداشت)، بفرست به صفحه ورود
     if (!authService.isLoggedIn && mounted) {
       Navigator.pushReplacement(
         context,
@@ -473,13 +474,34 @@ class _HomeScreenState extends State<HomeScreen> {
     await prefs.setBool('isDarkMode', !isDark);
   }
 
-  void _checkAccessAndNavigate(String title, String route) {
-    // استعلامات رسمی رایگان است
-    if (route == 'inquiry') {
+  void _handleTopButtonTap(String title) {
+    if (title == 'استعلامات رسمی') {
       Navigator.push(context, MaterialPageRoute(builder: (_) => const InquiryScreen()));
       return;
     }
     
+    if (title == 'مستندات تصویری') {
+      // بررسی اشتراک برای دسترسی به مستندات تصویری
+      if (!_isAppPurchased && !_hasSubscription) {
+        _showForceSubscriptionDialog();
+        return;
+      }
+      
+      Navigator.push(
+        context, 
+        MaterialPageRoute(
+          builder: (_) => DocumentScreen(
+            isAppPurchased: _isAppPurchased,
+            hasSubscription: _hasSubscription,
+          )
+        )
+      );
+      return;
+    }
+  }
+
+  void _checkAccessAndNavigate(String title, String route) {
+    // استعلامات رسمی از اینجا حذف شد چون به بالا منتقل شده
     // بررسی خرید برنامه و اشتراک
     if (!_isAppPurchased) {
       _showForceSubscriptionDialog();
@@ -512,7 +534,6 @@ class _HomeScreenState extends State<HomeScreen> {
   }
   
   void _handleBrandTap(String title) {
-    // بررسی خرید برنامه و اشتراک
     if (!_isAppPurchased) {
       _showForceSubscriptionDialog();
       return;
@@ -537,7 +558,6 @@ class _HomeScreenState extends State<HomeScreen> {
   }
 
   void _showSearchCarDialog() {
-    // بررسی خرید برنامه و اشتراک
     if (!_isAppPurchased) {
       _showForceSubscriptionDialog();
       return;
@@ -787,6 +807,82 @@ class _HomeScreenState extends State<HomeScreen> {
     );
   }
 
+  // ویجت دکمه‌های بالایی (مستندات تصویری و استعلامات رسمی)
+  Widget _buildTopButtons(bool isDark) {
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(16, 8, 16, 16),
+      child: Row(
+        children: [
+          Expanded(
+            child: _buildTopButton(
+              title: 'مستندات تصویری',
+              icon: Icons.photo_library,
+              color: const Color(0xFF8B5CF6),
+              isDark: isDark,
+              onTap: () => _handleTopButtonTap('مستندات تصویری'),
+            ),
+          ),
+          const SizedBox(width: 12),
+          Expanded(
+            child: _buildTopButton(
+              title: 'استعلامات رسمی',
+              icon: Icons.description,
+              color: const Color(0xFFF97316),
+              isDark: isDark,
+              onTap: () => _handleTopButtonTap('استعلامات رسمی'),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildTopButton({
+    required String title,
+    required IconData icon,
+    required Color color,
+    required bool isDark,
+    required VoidCallback onTap,
+  }) {
+    return GestureDetector(
+      onTap: onTap,
+      child: Container(
+        padding: const EdgeInsets.symmetric(vertical: 10, horizontal: 12),
+        decoration: BoxDecoration(
+          color: isDark ? const Color(0xFF1E293B) : Colors.white,
+          borderRadius: BorderRadius.circular(10),
+          border: Border.all(
+            color: isDark ? Colors.grey[800]! : Colors.grey[200]!,
+            width: 1.5,
+          ),
+          boxShadow: [
+            BoxShadow(
+              color: Colors.black.withOpacity(0.04),
+              blurRadius: 8,
+              offset: const Offset(0, 2),
+            ),
+          ],
+        ),
+        child: Row(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            Icon(icon, color: color, size: 22),
+            const SizedBox(width: 8),
+            Text(
+              title,
+              style: TextStyle(
+                fontFamily: 'Peyda',
+                fontSize: 13,
+                fontWeight: FontWeight.w700,
+                color: isDark ? Colors.white : Colors.grey[800],
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     if (_checkingLock) {
@@ -998,8 +1094,11 @@ class _HomeScreenState extends State<HomeScreen> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
+          // دکمه‌های بالایی (مستندات تصویری و استعلامات رسمی)
+          _buildTopButtons(isDark),
+          
           Padding(
-            padding: const EdgeInsets.fromLTRB(16, 20, 16, 8),
+            padding: const EdgeInsets.fromLTRB(16, 8, 16, 8),
             child: Text(
               'فرم ها و خدمات تخصصی',
               style: TextStyle(
@@ -1373,6 +1472,9 @@ class _HomeScreenState extends State<HomeScreen> {
                   ),
                 ),
                 const SizedBox(height: 24),
+                // دکمه‌های بالایی در نسخه دسکتاپ
+                _buildTopButtons(isDark),
+                const SizedBox(height: 16),
                 ..._mainActions.map((item) => Padding(
                   padding: const EdgeInsets.only(bottom: 8),
                   child: _buildSidebarActionCard(item, isDark, theme)
@@ -1854,7 +1956,6 @@ class NotificationsScreen extends StatelessWidget {
 class InquiryScreen extends StatelessWidget {
   const InquiryScreen({Key? key}) : super(key: key);
 
-  // تابع را به داخل کلاس منتقل کنید
   void _launchInquiryUrl(BuildContext context, String url) async {
     final uri = Uri.parse(url);
     try {

@@ -1,13 +1,21 @@
 plugins {
     id("com.android.application")
     id("kotlin-android")
-    // The Flutter Gradle Plugin must be applied after the Android and Kotlin Gradle plugins.
     id("dev.flutter.flutter-gradle-plugin")
 }
 
+// ✅------ خواندن فایل key.properties ------✅
+val keystoreProperties = java.util.Properties()
+val keystorePropertiesFile = rootProject.file("key.properties")
+if (keystorePropertiesFile.exists()) {
+    keystoreProperties.load(java.io.FileInputStream(keystorePropertiesFile))
+}
+val keystoreFilePath = keystoreProperties["storeFile"]?.let { rootProject.file(it as String).absolutePath }
+// ✅-----------------------------------------✅
+
 android {
     namespace = "com.esalatcar.app"
-    compileSdk = 36 // تنظیم دستی روی SDK 34 (اندروید 14)
+    compileSdk = 36 
     ndkVersion = flutter.ndkVersion
 
     compileOptions {
@@ -21,18 +29,32 @@ android {
 
     defaultConfig {
         applicationId = "com.esalatcar.app"
-        // تنظیم دستی نسخه‌ها برای جلوگیری از ارور Parsing Package در گوشی
-        minSdk = 24 // حداقل نسخه اندروید 7.0 (مناسب برای پکیج image_picker)
-        targetSdk = 36 // هدف اندروید 14
+        minSdk = 24 
+        targetSdk = 36 
         versionCode = flutter.versionCode
         versionName = flutter.versionName
     }
 
+    // ✅------ تنظیمات امضای برنامه نویس (همون پروژه VOKABIT) ------✅
+    signingConfigs {
+        create("release") {
+            keyAlias = keystoreProperties["keyAlias"] as String?
+            keyPassword = keystoreProperties["keyPassword"] as String?
+            storePassword = keystoreProperties["storePassword"] as String?
+            storeFile = keystoreFilePath?.let { file(it) }
+        }
+    }
+    // ✅--------------------------------------------------------------✅
+
     buildTypes {
         release {
-            // TODO: Add your own signing config for the release build.
-            // Signing with the debug keys for now, so `flutter run --release` works.
-            signingConfig = signingConfigs.getByName("debug")
+            // ✅------ استفاده از شناسه شما به جای debug ------✅
+            signingConfig = signingConfigs.getByName("release")
+            // ✅-----------------------------------------------✅
+            
+            // این دو خط رو هم اضافه کردم تا مثل اون پروژه کدهای اضافه حذف بشن و حجم کمتر بشه
+            isMinifyEnabled = true
+            isShrinkResources = true
         }
     }
 }
