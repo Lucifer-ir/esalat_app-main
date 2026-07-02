@@ -1,17 +1,25 @@
+import java.util.Properties
+import java.io.FileInputStream
+
 plugins {
     id("com.android.application")
     id("kotlin-android")
     id("dev.flutter.flutter-gradle-plugin")
 }
 
-// ✅------ خواندن فایل key.properties (بدون ارورهای kts) ------✅
+// ✅------ خواندن ایمن فایل key.properties ------✅
 val keystoreProperties = Properties()
 val keystorePropertiesFile = rootProject.file("key.properties")
 if (keystorePropertiesFile.exists()) {
-    keystoreProperties.load(keystorePropertiesFile.inputStream())
+    keystoreProperties.load(FileInputStream(keystorePropertiesFile))
 }
-val keystoreFilePath = keystoreProperties["storeFile"]?.let { prop -> rootProject.file(prop.toString()).absolutePath }
-// ✅--------------------------------------------------------------✅
+
+val keystoreFilePath: String? = if (keystoreProperties.containsKey("storeFile")) {
+    rootProject.file(keystoreProperties["storeFile"].toString()).absolutePath
+} else {
+    null
+}
+// ✅---------------------------------------------✅
 
 android {
     namespace = "com.esalatcar.app"
@@ -23,9 +31,13 @@ android {
         targetCompatibility = JavaVersion.VERSION_17
     }
 
-    kotlinOptions {
-        jvmTarget = JavaVersion.VERSION_17.toString()
+    // ✅------ رفع خطای deprecation مربوط به jvmTarget ------✅
+    kotlin {
+        compilerOptions {
+            jvmTarget.set(org.jetbrains.kotlin.gradle.dsl.JvmTarget.JVM_17)
+        }
     }
+    // ✅--------------------------------------------------------✅
 
     defaultConfig {
         applicationId = "com.esalatcar.app"
@@ -41,16 +53,14 @@ android {
             keyAlias = keystoreProperties["keyAlias"].toString()
             keyPassword = keystoreProperties["keyPassword"].toString()
             storePassword = keystoreProperties["storePassword"].toString()
-            storeFile = keystoreFilePath?.let { path -> file(path) }
+            storeFile = if (keystoreFilePath != null) file(keystoreFilePath) else null
         }
     }
     // ✅-----------------------------------------✅
 
     buildTypes {
         release {
-            // ✅------ استفاده از شناسه شما به جای debug ------✅
             signingConfig = signingConfigs.getByName("release")
-            // ✅-----------------------------------------------✅
             
             isMinifyEnabled = true
             isShrinkResources = true
