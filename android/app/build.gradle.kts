@@ -4,14 +4,14 @@ plugins {
     id("dev.flutter.flutter-gradle-plugin")
 }
 
-// ✅------ خواندن فایل key.properties ------✅
-val keystoreProperties = java.util.Properties()
+// ✅------ خواندن فایل key.properties (بدون ارورهای kts) ------✅
+val keystoreProperties = Properties()
 val keystorePropertiesFile = rootProject.file("key.properties")
 if (keystorePropertiesFile.exists()) {
-    keystoreProperties.load(java.io.FileInputStream(keystorePropertiesFile))
+    keystoreProperties.load(keystorePropertiesFile.inputStream())
 }
-val keystoreFilePath = keystoreProperties["storeFile"]?.let { rootProject.file(it as String).absolutePath }
-// ✅-----------------------------------------✅
+val keystoreFilePath = keystoreProperties["storeFile"]?.let { prop -> rootProject.file(prop.toString()).absolutePath }
+// ✅--------------------------------------------------------------✅
 
 android {
     namespace = "com.esalatcar.app"
@@ -35,16 +35,16 @@ android {
         versionName = flutter.versionName
     }
 
-    // ✅------ تنظیمات امضای برنامه نویس (همون پروژه VOKABIT) ------✅
+    // ✅------ تنظیمات امضای برنامه نویس ------✅
     signingConfigs {
         create("release") {
-            keyAlias = keystoreProperties["keyAlias"] as String?
-            keyPassword = keystoreProperties["keyPassword"] as String?
-            storePassword = keystoreProperties["storePassword"] as String?
-            storeFile = keystoreFilePath?.let { file(it) }
+            keyAlias = keystoreProperties["keyAlias"].toString()
+            keyPassword = keystoreProperties["keyPassword"].toString()
+            storePassword = keystoreProperties["storePassword"].toString()
+            storeFile = keystoreFilePath?.let { path -> file(path) }
         }
     }
-    // ✅--------------------------------------------------------------✅
+    // ✅-----------------------------------------✅
 
     buildTypes {
         release {
@@ -52,7 +52,6 @@ android {
             signingConfig = signingConfigs.getByName("release")
             // ✅-----------------------------------------------✅
             
-            // این دو خط رو هم اضافه کردم تا مثل اون پروژه کدهای اضافه حذف بشن و حجم کمتر بشه
             isMinifyEnabled = true
             isShrinkResources = true
         }
