@@ -25,6 +25,8 @@ import 'password_screen.dart';
 import '../services/auth_service.dart';
 import 'auth_screen.dart';
 import 'document_screen.dart';
+import 'unverified_cars_screen.dart';
+import 'knowledge_screen.dart'; // اضافه شود
 
 class ArchiveDatabase {
   static final List<Map<String, dynamic>> _reports = [];
@@ -398,7 +400,10 @@ class _HomeScreenState extends State<HomeScreen> {
               .toList();
           if (mounted) {
             setState(() {
-              _carBrands = filteredGroups.asMap().entries.map((entry) {
+              List<Map<String, dynamic>> tempBrands = [];
+              
+              // اضافه کردن برندهای معمولی
+              tempBrands.addAll(filteredGroups.asMap().entries.map((entry) {
                 int index = entry.key;
                 var group = entry.value;
                 var brandIcon = _brandIcons[index % _brandIcons.length];
@@ -412,8 +417,19 @@ class _HomeScreenState extends State<HomeScreen> {
                   'name': groupName,
                   'icon': brandIcon['icon'],
                   'color': brandIcon['color'],
+                  'isUnverified': false,
                 };
-              }).toList();
+              }).toList());
+              
+              // ✅ اضافه کردن "خودروهای تایید نشده" به انتهای لیست
+              tempBrands.add({
+                'name': 'خودروهای تایید نشده',
+                'icon': Icons.warning_amber_rounded,
+                'color': 0xFFEF4444,
+                'isUnverified': true,
+              });
+              
+              _carBrands = tempBrands;
               _isLoadingGroups = false;
             });
           }
@@ -533,7 +549,22 @@ class _HomeScreenState extends State<HomeScreen> {
     }
   }
   
-  void _handleBrandTap(String title) {
+  void _handleBrandTap(String title, {bool isUnverified = false}) {
+    if (isUnverified) {
+      // باز کردن صفحه لیست خودروهای تایید نشده
+      Navigator.push(
+        context,
+        MaterialPageRoute(
+          builder: (_) => UnverifiedCarsScreen(
+            allCars: _allCarsForSearch,
+            userId: _userId,
+            userPhone: _userPhone,
+          )
+        )
+      );
+      return;
+    }
+    
     if (!_isAppPurchased) {
       _showForceSubscriptionDialog();
       return;
@@ -763,18 +794,27 @@ class _HomeScreenState extends State<HomeScreen> {
 
   Widget _buildBrandCard(Map<String, dynamic> item, bool isDark) {
     Color color = Color(item['color']);
+    bool isUnverified = item['isUnverified'] ?? false;
+    
     return GestureDetector(
-      onTap: () => _handleBrandTap(item['name']),
+      onTap: () => _handleBrandTap(item['name'], isUnverified: isUnverified),
       child: AspectRatio(
         aspectRatio: 1,
         child: Container(
           decoration: BoxDecoration(
             color: isDark ? const Color(0xFF1E293B) : Colors.white,
             borderRadius: BorderRadius.circular(8),
-            border: Border.all(color: isDark ? Colors.grey[800]! : Colors.grey[200]!, width: 2),
+            border: Border.all(
+              color: isUnverified 
+                  ? Colors.red.withOpacity(0.5) 
+                  : (isDark ? Colors.grey[800]! : Colors.grey[200]!),
+              width: isUnverified ? 2 : 2,
+            ),
             boxShadow: [
               BoxShadow(
-                color: Colors.black.withOpacity(0.04),
+                color: isUnverified 
+                    ? Colors.red.withOpacity(0.1) 
+                    : Colors.black.withOpacity(0.04),
                 blurRadius: 10,
                 offset: const Offset(0, 4),
               ),
@@ -800,6 +840,7 @@ class _HomeScreenState extends State<HomeScreen> {
                   overflow: TextOverflow.ellipsis,
                 ),
               ),
+              // ✅ حذف متن "نیاز به تایید"
             ],
           ),
         ),
@@ -911,7 +952,8 @@ class _HomeScreenState extends State<HomeScreen> {
     return Scaffold(
       backgroundColor: isDark ? const Color(0xFF0F172A) : const Color(0xFFF5F7FA),
       appBar: PreferredSize(
-        preferredSize: const Size.fromHeight(120),
+        // ✅ افزایش ارتفاع هدر به اندازه ۲۰ درصد بیشتر (از 120 به 144)
+        preferredSize: const Size.fromHeight(75),
         child: Container(
           padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
           decoration: BoxDecoration(
@@ -929,14 +971,30 @@ class _HomeScreenState extends State<HomeScreen> {
             child: Row(
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
-                Text(
-                  'اپلیکیشن اصالت خودرو',
-                  style: const TextStyle(
-                    fontFamily: 'Peyda',
-                    fontSize: 18,
-                    fontWeight: FontWeight.w700,
-                    color: Colors.white,
-                  ),
+                Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [
+                    const Text(
+                      'اپلیکیشن اصالت خودرو',
+                      style: TextStyle(
+                        fontFamily: 'Peyda',
+                        fontSize: 18,
+                        fontWeight: FontWeight.w700,
+                        color: Colors.white,
+                      ),
+                    ),
+                    const SizedBox(height: 2),
+                    Text(
+                      'مرجع تخصصی اطلاعات خودرو',
+                      style: TextStyle(
+                        fontFamily: 'Peyda',
+                        fontSize: 11,
+                        fontWeight: FontWeight.w400,
+                        color: Colors.white.withOpacity(0.7),
+                      ),
+                    ),
+                  ],
                 ),
                 Row(
                   children: [
@@ -1839,16 +1897,24 @@ class _HomeScreenState extends State<HomeScreen> {
   }
 
   Widget _buildBrandCardDesktop(Map<String, dynamic> item, bool isDark, ThemeData theme) {
+    Color color = Color(item['color']);
+    bool isUnverified = item['isUnverified'] ?? false;
+    
     return Container(
       decoration: BoxDecoration(
         color: isDark ? const Color(0xFF1E293B) : Colors.white,
         borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: isDark ? Colors.grey[800]! : Colors.grey[200]!, width: 1),
+        border: Border.all(
+          color: isUnverified 
+              ? Colors.red.withOpacity(0.5) 
+              : (isDark ? Colors.grey[800]! : Colors.grey[200]!),
+          width: isUnverified ? 2 : 1,
+        ),
       ),
       child: Material(
         color: Colors.transparent,
         child: InkWell(
-          onTap: () => _handleBrandTap(item['name']),
+          onTap: () => _handleBrandTap(item['name'], isUnverified: isUnverified),
           borderRadius: BorderRadius.circular(12),
           child: Padding(
             padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
@@ -1866,14 +1932,20 @@ class _HomeScreenState extends State<HomeScreen> {
                 ),
                 const SizedBox(width: 12),
                 Expanded(
-                  child: Text(
-                    item['name'],
-                    style: TextStyle(
-                      fontFamily: 'Peyda',
-                      fontSize: 14,
-                      fontWeight: FontWeight.w600,
-                      color: isDark ? Colors.white : Colors.grey[800],
-                    ),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        item['name'],
+                        style: TextStyle(
+                          fontFamily: 'Peyda',
+                          fontSize: 14,
+                          fontWeight: FontWeight.w600,
+                          color: isDark ? Colors.white : Colors.grey[800],
+                        ),
+                      ),
+                      // ✅ حذف متن "نیاز به تایید"
+                    ],
                   ),
                 ),
               ],

@@ -32,19 +32,11 @@ class _AccidentFormScreenState extends State<AccidentFormScreen> {
   final TextEditingController _time = TextEditingController();
   final TextEditingController _weather = TextEditingController();
   
-  // ============================================================
-  // اضافه شدن فیلد گزارش کارشناسی با متن پیش‌فرض
-  // ============================================================
   final TextEditingController _reportText = TextEditingController(
     text: 'با احترام در اجرای قرار صادره موضوع پرونده کلاسه فوق در تاریخ مندرج ضمن بازدید و معاینه فنی خودروی مذکور نظریه کارشناسی به شرح ذیل به آگاهی می رساند'
   );
-  // ============================================================
 
-  // ============================================================
-  // اضافه شدن فیلد شرح مختصر حادثه
-  // ============================================================
   final TextEditingController _briefDescription = TextEditingController();
-  // ============================================================
 
   final TextEditingController _guilty1Vehicle = TextEditingController();
   final TextEditingController _guilty1Police = TextEditingController();
@@ -85,6 +77,16 @@ class _AccidentFormScreenState extends State<AccidentFormScreen> {
   final TextEditingController _theory = TextEditingController();
   final TextEditingController _expertSignature = TextEditingController();
 
+  // ============================================================
+  // اضافه شدن متغیر عنوان کارشناس
+  // ============================================================
+  String _expertTitle = 'کارشناس رسمی دادگستری';
+  final List<String> _expertTitles = [
+    'کارشناس رسمی دادگستری',
+    'کارشناس عالی تصادفات و امور فنی',
+  ];
+  // ============================================================
+
   int _year = 1403;
   int _month = 1;
   int _day = 1;
@@ -111,22 +113,17 @@ class _AccidentFormScreenState extends State<AccidentFormScreen> {
         _address.text = widget.editData!['address'] ?? '';
         _time.text = widget.editData!['time'] ?? '';
         _weather.text = widget.editData!['weather'] ?? '';
-        
-        // ============================================================
-        // بارگذاری متن گزارش از دیتابیس (اگر وجود داشته باشد)
-        // ============================================================
         _reportText.text = widget.editData!['report_text'] ?? _reportText.text;
-        // ============================================================
-        
-        // ============================================================
-        // بارگذاری شرح مختصر حادثه از دیتابیس
-        // ============================================================
         _briefDescription.text = widget.editData!['brief_description'] ?? '';
-        // ============================================================
-        
         _analysis.text = widget.editData!['analysis'] ?? '';
         _theory.text = widget.editData!['theory'] ?? '';
         _expertSignature.text = widget.editData!['expert_signature'] ?? '';
+        
+        // ============================================================
+        // بارگذاری عنوان کارشناس از دیتابیس
+        // ============================================================
+        _expertTitle = widget.editData!['expert_title'] ?? 'کارشناس رسمی دادگستری';
+        // ============================================================
 
         var g1 = widget.editData!['guilty1'] ?? {};
         _guilty1Vehicle.text = g1['vehicle'] ?? '';
@@ -188,7 +185,7 @@ class _AccidentFormScreenState extends State<AccidentFormScreen> {
     _time.dispose();
     _weather.dispose();
     _reportText.dispose();
-    _briefDescription.dispose(); // اضافه شد
+    _briefDescription.dispose();
     _guilty1Vehicle.dispose(); _guilty1Police.dispose(); _guilty1Name.dispose(); _guilty1Father.dispose(); _guilty1License.dispose(); _guilty1Route.dispose();
     _guilty2Vehicle.dispose(); _guilty2Police.dispose(); _guilty2Name.dispose(); _guilty2Father.dispose(); _guilty2License.dispose(); _guilty2Route.dispose();
     _victim1Vehicle.dispose(); _victim1Police.dispose(); _victim1Name.dispose(); _victim1Father.dispose(); _victim1License.dispose(); _victim1Route.dispose();
@@ -268,7 +265,20 @@ class _AccidentFormScreenState extends State<AccidentFormScreen> {
                               fontSize: 16,
                               color: PdfColors.black,
                             )
-                          )
+                          ),
+                          // ============================================================
+                          // اضافه شدن عنوان کارشناس در PDF زیر بسمه تعالی
+                          // ============================================================
+                          pw.SizedBox(height: 4),
+                          pw.Text(
+                            _expertTitle,
+                            style: pw.TextStyle(
+                              font: peydaFont,
+                              fontSize: 11,
+                              color: PdfColors.black,
+                            )
+                          ),
+                          // ============================================================
                         ]
                       ),
                       pw.Column(
@@ -319,9 +329,6 @@ class _AccidentFormScreenState extends State<AccidentFormScreen> {
                   ),
                   pw.SizedBox(height: 12),
                   
-                  // ============================================================
-                  // بخش گزارش کارشناسی
-                  // ============================================================
                   pw.Text(
                     'گزارش:',
                     style: pw.TextStyle(
@@ -349,9 +356,7 @@ class _AccidentFormScreenState extends State<AccidentFormScreen> {
                     ),
                   ),
                   pw.SizedBox(height: 16),
-                  // ============================================================
                   
-                  // اطلاعات پایه
                   pw.Container(
                     decoration: pw.BoxDecoration(
                       border: pw.Border.all(
@@ -378,9 +383,6 @@ class _AccidentFormScreenState extends State<AccidentFormScreen> {
                   ),
                   pw.SizedBox(height: 16),
                   
-                  // ============================================================
-                  // شرح مختصر حادثه در PDF
-                  // ============================================================
                   pw.Text(
                     'شرح مختصر حادثه:',
                     style: pw.TextStyle(
@@ -408,9 +410,7 @@ class _AccidentFormScreenState extends State<AccidentFormScreen> {
                     ),
                   ),
                   pw.SizedBox(height: 16),
-                  // ============================================================
                   
-                  // مقصر اول
                   if (_hasData([_guilty1Vehicle, _guilty1Police, _guilty1Name, _guilty1Father, _guilty1License, _guilty1Route])) ...[
                     pw.Text(
                       'مقصر',
@@ -443,7 +443,6 @@ class _AccidentFormScreenState extends State<AccidentFormScreen> {
                     pw.SizedBox(height: 12),
                   ],
                   
-                  // مقصر دوم
                   if (_hasData([_guilty2Vehicle, _guilty2Police, _guilty2Name, _guilty2Father, _guilty2License, _guilty2Route])) ...[
                     pw.Text(
                       'مقصر دوم',
@@ -476,7 +475,6 @@ class _AccidentFormScreenState extends State<AccidentFormScreen> {
                     pw.SizedBox(height: 12),
                   ],
                   
-                  // زیاندیده اول
                   if (_hasData([_victim1Vehicle, _victim1Police, _victim1Name, _victim1Father, _victim1License, _victim1Route])) ...[
                     pw.Text(
                       'زیاندیده',
@@ -509,7 +507,6 @@ class _AccidentFormScreenState extends State<AccidentFormScreen> {
                     pw.SizedBox(height: 12),
                   ],
                   
-                  // زیاندیده دوم
                   if (_hasData([_victim2Vehicle, _victim2Police, _victim2Name, _victim2Father, _victim2License, _victim2Route])) ...[
                     pw.Text(
                       'زیاندیده دوم',
@@ -542,7 +539,6 @@ class _AccidentFormScreenState extends State<AccidentFormScreen> {
                     pw.SizedBox(height: 12),
                   ],
                   
-                  // زیاندیده سوم
                   if (_hasData([_victim3Vehicle, _victim3Police, _victim3Name, _victim3Father, _victim3License, _victim3Route])) ...[
                     pw.Text(
                       'زیاندیده سوم',
@@ -575,7 +571,6 @@ class _AccidentFormScreenState extends State<AccidentFormScreen> {
                     pw.SizedBox(height: 12),
                   ],
                   
-                  // تجزیه و تحلیل
                   pw.Text(
                     'تجزیه و تحلیل:',
                     style: pw.TextStyle(
@@ -604,7 +599,6 @@ class _AccidentFormScreenState extends State<AccidentFormScreen> {
                   ),
                   pw.SizedBox(height: 12),
                   
-                  // نظریه کارشناسی
                   pw.Text(
                     'نظریه کارشناسی:',
                     style: pw.TextStyle(
@@ -725,7 +719,7 @@ class _AccidentFormScreenState extends State<AccidentFormScreen> {
       'time': _time.text,
       'weather': _weather.text,
       'report_text': _reportText.text,
-      'brief_description': _briefDescription.text, // اضافه شد
+      'brief_description': _briefDescription.text,
       'guilty1': {
         'vehicle': _guilty1Vehicle.text,
         'police': _guilty1Police.text,
@@ -769,6 +763,11 @@ class _AccidentFormScreenState extends State<AccidentFormScreen> {
       'analysis': _analysis.text,
       'theory': _theory.text,
       'expert_signature': _expertSignature.text,
+      // ============================================================
+      // اضافه شدن expert_title به داده‌های ارسالی
+      // ============================================================
+      'expert_title': _expertTitle,
+      // ============================================================
       'pdf_base64': pdfBase64,
     };
 
@@ -963,21 +962,63 @@ class _AccidentFormScreenState extends State<AccidentFormScreen> {
                     _buildFormField(controller: _address, label: 'آدرس'),
                     _buildFormField(controller: _time, label: 'زمان حادثه (ساعت)', hint: 'مثال: 14:30'),
                     _buildFormField(controller: _weather, label: 'وضعیت آب و هوا', hint: 'آفتابی / بارانی / برفی / ابری'),
-                    // ============================================================
-                    // اضافه شدن فیلد گزارش کارشناسی در فرم
-                    // ============================================================
                     _buildFormField(controller: _reportText, label: 'گزارش کارشناسی', maxLines: 3),
-                    // ============================================================
-                    // اضافه شدن فیلد شرح مختصر حادثه در فرم
-                    // ============================================================
                     _buildFormField(
                       controller: _briefDescription, 
                       label: 'شرح مختصر حادثه', 
                       maxLines: 3,
                       hint: 'توضیحات مختصر در مورد نحوه وقوع حادثه'
                     ),
-                    // ============================================================
                   ]),
+                  // ============================================================
+                  // کارت جدید برای انتخاب عنوان کارشناس
+                  // ============================================================
+                  _buildCard('اطلاعات کارشناس', [
+                    Container(
+                      padding: const EdgeInsets.symmetric(horizontal: 4),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          const Text(
+                            'عنوان کارشناس',
+                            style: TextStyle(fontFamily: 'Peyda', fontSize: 13, fontWeight: FontWeight.w500),
+                          ),
+                          const SizedBox(height: 8),
+                          Container(
+                            decoration: BoxDecoration(
+                              borderRadius: BorderRadius.circular(12),
+                              border: Border.all(
+                                color: isDark ? Colors.grey[700]! : Colors.grey[300]!,
+                              ),
+                            ),
+                            child: Column(
+                              children: _expertTitles.map((title) {
+                                return RadioListTile<String>(
+                                  title: Text(
+                                    title,
+                                    style: const TextStyle(fontFamily: 'Peyda', fontSize: 13),
+                                  ),
+                                  value: title,
+                                  groupValue: _expertTitle,
+                                  onChanged: widget.viewOnly ? null : (value) {
+                                    setState(() {
+                                      _expertTitle = value!;
+                                    });
+                                  },
+                                  activeColor: AppColors.primary,
+                                  dense: true,
+                                  contentPadding: const EdgeInsets.symmetric(horizontal: 8),
+                                );
+                              }).toList(),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                    const SizedBox(height: 10),
+                    _buildFormField(controller: _expertSignature, label: 'نام کارشناس'),
+                  ]),
+                  // ============================================================
                   _buildToggleCard('مقصر', _showGuilty1, (val) => setState(() => _showGuilty1 = val), [
                     _buildFormField(controller: _guilty1Vehicle, label: 'نوع وسیله نقلیه'),
                     _buildFormField(controller: _guilty1Police, label: 'شماره انتظامی'),
@@ -1023,9 +1064,6 @@ class _AccidentFormScreenState extends State<AccidentFormScreen> {
                   ]),
                   _buildCard('نظریه کارشناسی', [
                     _buildFormField(controller: _theory, label: 'نظریه کارشناسی', maxLines: 4),
-                  ]),
-                  _buildCard('مهر و امضای کارشناس', [
-                    _buildFormField(controller: _expertSignature, label: 'نام و امضای کارشناس', hint: 'نام خود را وارد کنید'),
                   ]),
                   const SizedBox(height: 80),
                 ],

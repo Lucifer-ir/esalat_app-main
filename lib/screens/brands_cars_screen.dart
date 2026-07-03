@@ -72,18 +72,16 @@ class _BrandsCarsScreenState extends State<BrandsCarsScreen> {
   @override
   void initState() {
     super.initState();
-    _loadData(); // بار اولی که صفحه باز می‌شود
+    _loadData();
   }
 
-  // متد جدید برای دریافت دیتای تازه از سرور و نمایش لودینگ
   Future<void> _loadData() async {
     if (mounted) {
       setState(() {
-        _isLoading = true; // شروع لودینگ اسکلتی
+        _isLoading = true;
       });
     }
 
-    // یک تاخیر کوچک برای اینکه کاربر لودینگ را ببیند
     await Future.delayed(const Duration(milliseconds: 600));
 
     try {
@@ -102,17 +100,15 @@ class _BrandsCarsScreenState extends State<BrandsCarsScreen> {
         if (data['success'] == true && mounted) {
           List<Map<String, dynamic>> freshCars = List<Map<String, dynamic>>.from(data['data']);
           
-          // فیلتر کردن ماشین‌های حذف شده (برای اطمینان)
           freshCars = freshCars.where((car) => car['is_deleted'] != 1).toList();
 
-          // فیلتر کردن بر اساس نام برند
           final filtered = freshCars.where((car) =>
               car['manufacturer_group']?.toString().trim() == widget.brandName.trim()
           ).toList();
 
           setState(() {
             _cars = filtered;
-            _isLoading = false; // پایان لودینگ
+            _isLoading = false;
           });
         } else if (mounted) {
           setState(() => _isLoading = false);
@@ -150,7 +146,6 @@ class _BrandsCarsScreenState extends State<BrandsCarsScreen> {
     if (dateString == null || dateString.isEmpty || dateString == '-') return '-';
     
     try {
-      // اگر تاریخ قبلاً شمسی است، همان را برگردان
       if (dateString.contains('/')) {
         final parts = dateString.split(' ');
         final dateParts = parts[0].split('/');
@@ -162,13 +157,9 @@ class _BrandsCarsScreenState extends State<BrandsCarsScreen> {
         }
       }
 
-      // پاکسازی تاریخ از کاراکترهای اضافی
       String cleanDate = dateString.trim();
-      
-      // استخراج تاریخ از رشته (فرمت‌های مختلف)
       DateTime? date;
       
-      // فرمت: "2026-06-19 21:47:00"
       if (cleanDate.contains('-') && cleanDate.contains(':')) {
         final parts = cleanDate.split(' ');
         if (parts.length >= 2) {
@@ -185,7 +176,6 @@ class _BrandsCarsScreenState extends State<BrandsCarsScreen> {
           }
         }
       }
-      // فرمت: "2026-06-19"
       else if (cleanDate.contains('-')) {
         final dateParts = cleanDate.split('-');
         if (dateParts.length == 3) {
@@ -196,7 +186,6 @@ class _BrandsCarsScreenState extends State<BrandsCarsScreen> {
           );
         }
       }
-      // فرمت: "2026/06/19 21:47"
       else if (cleanDate.contains('/') && cleanDate.contains(':')) {
         final parts = cleanDate.split(' ');
         if (parts.length >= 2) {
@@ -213,7 +202,6 @@ class _BrandsCarsScreenState extends State<BrandsCarsScreen> {
           }
         }
       }
-      // فرمت: "2026/06/19"
       else if (cleanDate.contains('/')) {
         final dateParts = cleanDate.split('/');
         if (dateParts.length == 3) {
@@ -227,14 +215,12 @@ class _BrandsCarsScreenState extends State<BrandsCarsScreen> {
       
       if (date == null) return dateString;
       
-      // تبدیل به شمسی با استفاده از کتابخانه shamsi_date
       final jalali = Jalali.fromDateTime(date);
       final hour = date.hour;
       final minute = date.minute;
       final hourStr = hour.toString().padLeft(2, '0');
       final minuteStr = minute.toString().padLeft(2, '0');
       
-      // اگر ساعت و دقیقه صفر بود و تاریخ فقط تاریخ بود، بدون زمان نمایش بده
       if (hour == 0 && minute == 0 && !dateString.contains(':')) {
         return '${jalali.year}/${jalali.month.toString().padLeft(2, '0')}/${jalali.day.toString().padLeft(2, '0')}';
       }
@@ -266,7 +252,7 @@ class _BrandsCarsScreenState extends State<BrandsCarsScreen> {
           ScaffoldMessenger.of(context).showSnackBar(
             const SnackBar(content: Text('خودرو با موفقیت حذف شد'), backgroundColor: Colors.green)
           );
-          _loadData(); // به جای فیلتر کردن لیست قدیمی، دیتای تازه می‌گیرد با لودینگ
+          _loadData();
         } else if (mounted) {
           ScaffoldMessenger.of(context).showSnackBar(
             SnackBar(content: Text(data['message'] ?? 'خطا در حذف'), backgroundColor: AppColors.danger)
@@ -285,7 +271,7 @@ class _BrandsCarsScreenState extends State<BrandsCarsScreen> {
   void _editCar(Map<String, dynamic> car) {
     Navigator.push(context, MaterialPageRoute(builder: (_) => AddCarScreen(carData: car))).then((isUpdated) {
       if (isUpdated == true) {
-        _loadData(); // به جای فیلتر کردن لیست قدیمی، دیتای تازه می‌گیرد با لودینگ
+        _loadData();
       }
     });
   }
@@ -442,7 +428,6 @@ class _BrandsCarsScreenState extends State<BrandsCarsScreen> {
                     final car = _cars[index] as Map<String, dynamic>;
                     
                     bool isOwner = _isOwner(car);
-                    bool isAdminCar = (car['created_by_username'] == 'admin' || car['is_seed'] == 1);
                     String jalaliDate = _convertToJalali(car['created_at']);
 
                     return Container(
@@ -499,47 +484,42 @@ class _BrandsCarsScreenState extends State<BrandsCarsScreen> {
                                   ],
                                 ),
                               ),
-                              // دکمه‌های اکشن - فقط برای مالک خودرو
-                              if (isOwner) ...[
-                                Wrap(
-                                  spacing: 6,
-                                  runSpacing: 6,
-                                  children: [
+                              // ✅ دکمه‌های اکشن
+                              Wrap(
+                                spacing: 6,
+                                runSpacing: 6,
+                                children: [
+                                  // دکمه اشتراک‌گذاری برای همه
+                                  _buildActionChip(
+                                    label: 'اشتراک',
+                                    icon: Icons.share_outlined,
+                                    color: const Color(0xFF2457A8),
+                                    onTap: () => _shareCarInfo(car),
+                                  ),
+                                  // دکمه ویرایش فقط برای مالک
+                                  if (isOwner)
                                     _buildActionChip(
                                       label: 'ویرایش',
                                       icon: Icons.edit_outlined,
                                       color: Colors.orange,
                                       onTap: () => _editCar(car),
                                     ),
+                                  // دکمه حذف فقط برای مالک
+                                  if (isOwner)
                                     _buildActionChip(
                                       label: 'حذف',
                                       icon: Icons.delete_outline,
                                       color: Colors.red,
                                       onTap: () => _showDeleteConfirmation(car['id'], car['car_name'] ?? ''),
                                     ),
-                                    _buildActionChip(
-                                      label: 'اشتراک',
-                                      icon: Icons.share_outlined,
-                                      color: const Color(0xFF2457A8),
-                                      onTap: () => _shareCarInfo(car),
-                                    ),
-                                  ],
-                                ),
-                              ] else ...[
-                                // اگر مالک نیست فقط دکمه اشتراک
-                                _buildActionChip(
-                                  label: 'اشتراک',
-                                  icon: Icons.share_outlined,
-                                  color: const Color(0xFF2457A8),
-                                  onTap: () => _shareCarInfo(car),
-                                ),
-                              ],
+                                ],
+                              ),
                             ],
                           ),
                           
                           const SizedBox(height: 12),
                           
-                          // جدول جزئیات با خط جداکننده
+                          // جدول جزئیات
                           Container(
                             padding: const EdgeInsets.all(8),
                             decoration: BoxDecoration(
@@ -605,6 +585,7 @@ class _BrandsCarsScreenState extends State<BrandsCarsScreen> {
     );
   }
 
+  // ✅ دکمه‌های جدید با زمینه تمام رنگی و متن سفید
   Widget _buildActionChip({
     required String label,
     required IconData icon,
@@ -617,24 +598,34 @@ class _BrandsCarsScreenState extends State<BrandsCarsScreen> {
         onTap: onTap,
         borderRadius: BorderRadius.circular(8),
         child: Container(
-          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
           decoration: BoxDecoration(
-            color: color.withOpacity(0.15),
+            color: color, // ✅ زمینه کامل رنگی (بدون شفافیت)
             borderRadius: BorderRadius.circular(8),
-            border: Border.all(color: color.withOpacity(0.3), width: 0.5),
+            boxShadow: [
+              BoxShadow(
+                color: color.withOpacity(0.3),
+                blurRadius: 6,
+                offset: const Offset(0, 2),
+              ),
+            ],
           ),
           child: Row(
             mainAxisSize: MainAxisSize.min,
             children: [
-              Icon(icon, color: color, size: 14),
-              const SizedBox(width: 4),
+              Icon(
+                icon, 
+                color: Colors.white, // ✅ آیکون سفید
+                size: 16,
+              ),
+              const SizedBox(width: 6),
               Text(
                 label,
-                style: TextStyle(
+                style: const TextStyle(
                   fontFamily: 'Peyda',
-                  fontSize: 11,
+                  fontSize: 12,
                   fontWeight: FontWeight.w600,
-                  color: color,
+                  color: Colors.white, // ✅ متن سفید
                 ),
               ),
             ],

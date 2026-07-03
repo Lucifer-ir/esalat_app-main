@@ -47,6 +47,10 @@ class InfoPage extends StatelessWidget {
   }
 
   Widget _buildSectionCard(InfoSection section, bool isDark, ThemeData theme) {
+    // تشخیص اینکه آیا محتوا شامل لینک است
+    bool isPhoneNumber = section.content.contains('📱') || section.content.contains('۰۹');
+    bool isLink = section.content.contains('www.') || section.content.contains('http');
+
     return Container(
       width: double.infinity,
       padding: const EdgeInsets.all(20),
@@ -92,16 +96,72 @@ class InfoPage extends StatelessWidget {
                   borderRadius: BorderRadius.circular(10),
                   border: Border.all(color: Colors.blue.withOpacity(0.2)),
                 ),
-                child: Text(
-                  section.content,
-                  textAlign: TextAlign.center,
-                  style: TextStyle(
-                    fontFamily: 'Peyda',
-                    fontSize: 14,
-                    height: 1.8,
-                    color: Colors.blue,
-                    fontWeight: FontWeight.w600,
-                  ),
+                child: Row(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [
+                    Expanded(
+                      child: Text(
+                        section.content,
+                        textAlign: TextAlign.center,
+                        style: TextStyle(
+                          fontFamily: 'Peyda',
+                          fontSize: 14,
+                          height: 1.8,
+                          color: Colors.blue,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    Icon(
+                      Icons.open_in_new,
+                      size: 16,
+                      color: Colors.blue.withOpacity(0.6),
+                    ),
+                  ],
+                ),
+              ),
+            )
+          else if (isPhoneNumber)
+            // نمایش شماره تلفن به صورت قابل کلیک
+            GestureDetector(
+              onTap: () {
+                // استخراج شماره از متن
+                final phoneMatch = RegExp(r'(\d{11})').firstMatch(section.content);
+                if (phoneMatch != null) {
+                  _launchPhone(phoneMatch.group(0)!);
+                }
+              },
+              child: Container(
+                padding: const EdgeInsets.all(12),
+                decoration: BoxDecoration(
+                  color: Colors.green.withOpacity(0.08),
+                  borderRadius: BorderRadius.circular(10),
+                  border: Border.all(color: Colors.green.withOpacity(0.2)),
+                ),
+                child: Row(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [
+                    Expanded(
+                      child: Text(
+                        section.content,
+                        textAlign: TextAlign.center,
+                        style: TextStyle(
+                          fontFamily: 'Peyda',
+                          fontSize: 14,
+                          height: 1.8,
+                          color: Colors.green[700],
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    Icon(
+                      Icons.call,
+                      size: 16,
+                      color: Colors.green.withOpacity(0.6),
+                    ),
+                  ],
                 ),
               ),
             )
@@ -119,6 +179,22 @@ class InfoPage extends StatelessWidget {
         ],
       ),
     );
+  }
+
+  void _launchPhone(String phone) async {
+    // حذف کاراکترهای غیرعددی از شماره
+    final cleanPhone = phone.replaceAll(RegExp(r'[^0-9]'), '');
+    final Uri uri = Uri.parse('tel:$cleanPhone');
+    
+    try {
+      if (await canLaunchUrl(uri)) {
+        await launchUrl(uri, mode: LaunchMode.externalApplication);
+      } else {
+        debugPrint('Cannot launch phone: $uri');
+      }
+    } catch (e) {
+      debugPrint('Error launching phone: $e');
+    }
   }
 }
 
@@ -149,9 +225,25 @@ class AboutUsScreen extends StatelessWidget {
     try {
       if (await canLaunchUrl(uri)) {
         await launchUrl(uri, mode: LaunchMode.externalApplication);
+      } else {
+        debugPrint('Cannot launch URL: $url');
       }
     } catch (e) {
       debugPrint('Error launching URL: $e');
+    }
+  }
+
+  void _launchPhone(String phone) async {
+    final cleanPhone = phone.replaceAll(RegExp(r'[^0-9]'), '');
+    final Uri uri = Uri.parse('tel:$cleanPhone');
+    try {
+      if (await canLaunchUrl(uri)) {
+        await launchUrl(uri, mode: LaunchMode.externalApplication);
+      } else {
+        debugPrint('Cannot launch phone: $phone');
+      }
+    } catch (e) {
+      debugPrint('Error launching phone: $e');
     }
   }
 
@@ -162,9 +254,9 @@ class AboutUsScreen extends StatelessWidget {
       icon: Icons.info_outline,
       sections: [
         InfoSection(
-          heading: 'وب اپلیکیشن اصالت خودرو',
+          heading: 'اپلیکیشن اصالت خودرو',
           icon: Icons.web,
-          content: 'وب اپلیکیشن اصالت خودرو ابزاری جامع برای اشتراک گذاری و دانش افزایی اطلاعات و مشخصات فنی خودروهای داخلی و خارجی می باشد. این برنامه با هدف تسهیل دسترسی به مشخصات فنی خودروها و کمک به متخصصین حوزه کارشناسی خودرو طراحی شده است.',
+          content: 'وب اپلیکیشن اصالت خودرو ابزاری جامع برای اشتراک گذاری و دانش افزایی اطلاعات و مشخصات فنی خودروهای داخلی و خارجی می باشد. این برنامه با هدف تسهیل دسترسی به مشخصات فنی خودروها و کمک به متخصصین حوزه کارشناسی خودرو طراحی شده است.\n\nهرگونه بهره‌برداری غیر قانونی و بارگذاری موضوعات برخلاف قوانین جاری کشور ممنوع و مسئولیت آن بر عهده شخص مرتکب است.',
         ),
         InfoSection(
           heading: 'وبسایت',
@@ -176,7 +268,26 @@ class AboutUsScreen extends StatelessWidget {
         InfoSection(
           heading: 'توسعه‌دهنده',
           icon: Icons.code,
-          content: 'توسط محمد بیرامی جم\n📱 ۰۹۰۰۱۹۰۵۰۸۸',
+          content: 'محمد بیرامی جم',
+        ),
+        InfoSection(
+          heading: 'شماره تماس توسعه‌دهنده',
+          icon: Icons.phone,
+          content: '📱 ۰۹۰۰۱۹۰۵۰۸۸',
+          isClickable: true,
+          onTap: () => _launchPhone('09001905088'),
+        ),
+        InfoSection(
+          heading: 'وبسایت توسعه‌دهنده',
+          icon: Icons.web,
+          content: 'websera.ir',
+          isClickable: true,
+          onTap: () => _launchUrl('https://websera.ir'),
+        ),
+        InfoSection(
+          heading: 'نسخه برنامه',
+          icon: Icons.info_outline,
+          content: 'نسخه 2.0.1۰',
         ),
       ],
     );
@@ -186,9 +297,7 @@ class AboutUsScreen extends StatelessWidget {
 class ContactUsScreen extends StatelessWidget {
   const ContactUsScreen({Key? key}) : super(key: key);
 
-  // ✅ استفاده از Uri.parse با tel:
   void _launchPhone(String phone) async {
-    // حذف کاراکترهای غیرعددی از شماره
     final cleanPhone = phone.replaceAll(RegExp(r'[^0-9]'), '');
     final Uri uri = Uri.parse('tel:$cleanPhone');
     
@@ -220,6 +329,11 @@ class ContactUsScreen extends StatelessWidget {
           heading: 'پشتیبانی',
           icon: Icons.support_agent,
           content: 'تنها راه ارتباطی ما از طریق شماره تماس فوق می‌باشد.\n\nساعات پاسخگویی:\nشنبه تا پنجشنبه\nساعت 12 الی 18',
+        ),
+        InfoSection(
+          heading: 'ایمیل',
+          icon: Icons.email_outlined,
+          content: 'پشتیبانی از طریق ایمیل نیز امکان‌پذیر است:\nsupport@esalatcar.ir',
         ),
       ],
     );
@@ -293,6 +407,52 @@ class FAQScreen extends StatelessWidget {
           heading: 'آیا استفاده از برنامه رایگان است؟',
           icon: Icons.money_off,
           content: 'استفاده از بخش استعلامات رسمی رایگان است. برای استفاده از سایر بخش‌ها نیاز به خرید اشتراک دارید.',
+        ),
+        InfoSection(
+          heading: 'چگونه رمز عبور برنامه را تنظیم کنم؟',
+          icon: Icons.security,
+          content: 'از طریق بخش "حساب کاربری" و سپس "تنظیمات امنیتی" می‌توانید رمز عبور برای ورود به برنامه تنظیم کنید.',
+        ),
+      ],
+    );
+  }
+}
+
+class AppInfoScreen extends StatelessWidget {
+  const AppInfoScreen({Key? key}) : super(key: key);
+
+  @override
+  Widget build(BuildContext context) {
+    return InfoPage(
+      title: 'اطلاعات برنامه',
+      icon: Icons.info_outline,
+      sections: [
+        InfoSection(
+          heading: 'نام برنامه',
+          icon: Icons.apps,
+          content: 'اصالت خودرو',
+        ),
+        InfoSection(
+          heading: 'نسخه',
+          icon: Icons.code,
+          content: '۱.۰.۰',
+        ),
+        InfoSection(
+          heading: 'ساخته شده با',
+          icon: Icons.flutter_dash,
+          content: 'Flutter & Dart',
+        ),
+        InfoSection(
+          heading: 'وبسایت',
+          icon: Icons.public,
+          content: 'www.esalatcar.ir',
+          isClickable: true,
+          onTap: () {
+            final Uri url = Uri.parse('https://www.esalatcar.ir');
+            canLaunchUrl(url).then((value) {
+              if (value) launchUrl(url, mode: LaunchMode.externalApplication);
+            });
+          },
         ),
       ],
     );

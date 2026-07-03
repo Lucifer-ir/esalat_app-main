@@ -49,11 +49,17 @@ class _DamageFormScreenState extends State<DamageFormScreen> {
   final TextEditingController _priceDrop = TextEditingController();
   final TextEditingController _expertSignature = TextEditingController();
 
-  int _year = 1403, _month = 1, _day = 1;
+  int? _year, _month, _day;
+  String _expertTitle = 'کارشناس رسمی دادگستری';
   
   bool _isEditing = false;
   int? _editingId;
   bool _isLoading = false;
+
+  final List<String> _expertTitles = [
+    'کارشناس رسمی دادگستری',
+    'کارشناس عالی تصادفات و امور فنی',
+  ];
 
   @override
   void initState() {
@@ -85,13 +91,14 @@ class _DamageFormScreenState extends State<DamageFormScreen> {
         _damageParts.text = widget.editData!['damage_parts'] ?? '';
         _priceDrop.text = widget.editData!['price_drop'] ?? '';
         _expertSignature.text = widget.editData!['expert_signature'] ?? '';
+        _expertTitle = widget.editData!['expert_title'] ?? 'کارشناس رسمی دادگستری';
 
         if (widget.editData!['report_date'] != null) {
           List<String> dateParts = widget.editData!['report_date'].toString().split('/');
           if (dateParts.length == 3) {
-            _year = int.tryParse(dateParts[0]) ?? 1403;
-            _month = int.tryParse(dateParts[1]) ?? 1;
-            _day = int.tryParse(dateParts[2]) ?? 1;
+            _year = int.tryParse(dateParts[0]);
+            _month = int.tryParse(dateParts[1]);
+            _day = int.tryParse(dateParts[2]);
           }
         }
       });
@@ -134,9 +141,6 @@ class _DamageFormScreenState extends State<DamageFormScreen> {
         pageFormat: PdfPageFormat.a4,
         margin: const pw.EdgeInsets.all(16),
         build: (pw.Context context) => [
-          // ============================================================
-          // بوردر سراسری برای هر صفحه
-          // ============================================================
           pw.Container(
             decoration: pw.BoxDecoration(
               border: pw.Border.all(
@@ -166,7 +170,16 @@ class _DamageFormScreenState extends State<DamageFormScreen> {
                               fontSize: 16,
                               color: PdfColors.black,
                             )
-                          )
+                          ),
+                          pw.SizedBox(height: 4),
+                          pw.Text(
+                            _expertTitle,
+                            style: pw.TextStyle(
+                              font: peydaFont,
+                              fontSize: 11,
+                              color: PdfColors.black,
+                            )
+                          ),
                         ]
                       ),
                       pw.Column(
@@ -182,7 +195,7 @@ class _DamageFormScreenState extends State<DamageFormScreen> {
                           ),
                           pw.SizedBox(height: 2),
                           pw.Text(
-                            'تاریخ: $_year/$_month/$_day',
+                            'تاریخ: ${_year != null && _month != null && _day != null ? '$_year/$_month/$_day' : ''}',
                             style: pw.TextStyle(
                               font: peydaFont,
                               fontSize: 10,
@@ -396,13 +409,11 @@ class _DamageFormScreenState extends State<DamageFormScreen> {
                       ),
                       pw.SizedBox(
                         width: 120,
-                        height: 50, // فضای خالی برای مهر و امضا
+                        height: 50,
                       ),
                     ]
                   ),
                   pw.SizedBox(height: 4),
-                  // نام کارشناس در زیرین بخش امضا، بدون بولد بودن
-                  // نام کارشناس در زیرین بخش امضا، بدون بولد بودن و راست چین
                   pw.Align(
                     alignment: pw.Alignment.centerRight,
                     child: pw.Text(
@@ -449,7 +460,6 @@ class _DamageFormScreenState extends State<DamageFormScreen> {
               ),
             ),
           ),
-          // ============================================================
         ],
       ),
     );
@@ -466,11 +476,12 @@ class _DamageFormScreenState extends State<DamageFormScreen> {
 
     final Map<String, dynamic> data = {
       'case_number': _caseNumber.text,
-      'report_date': '$_year/$_month/$_day',
+      'report_date': _year != null && _month != null && _day != null ? '$_year/$_month/$_day' : '',
       'attachment': _attachment.text,
       'report_text': _reportText.text,
       'opinion_text': _opinion.text,
       'expert_signature': _expertSignature.text,
+      'expert_title': _expertTitle,
       'vehicle_type': _vehicleType.text,
       'vehicle_system': _system.text,
       'vehicle_tip': _tip.text,
@@ -661,10 +672,15 @@ class _DamageFormScreenState extends State<DamageFormScreen> {
                           child: TextField(
                             textAlign: TextAlign.center,
                             keyboardType: TextInputType.number,
-                            controller: TextEditingController(text: _year.toString()),
+                            controller: TextEditingController(text: _year?.toString() ?? ''),
                             style: const TextStyle(fontFamily: 'Peyda', fontSize: 13),
-                            decoration: const InputDecoration(hintText: 'سال', hintStyle: TextStyle(fontFamily: 'Peyda', fontSize: 12), border: OutlineInputBorder(borderRadius: BorderRadius.all(Radius.circular(8))), contentPadding: EdgeInsets.symmetric(vertical: 8)),
-                            onChanged: (v) => _year = int.tryParse(v) ?? 1403,
+                            decoration: const InputDecoration(
+                              hintText: 'سال', 
+                              hintStyle: TextStyle(fontFamily: 'Peyda', fontSize: 12), 
+                              border: OutlineInputBorder(borderRadius: BorderRadius.all(Radius.circular(8))), 
+                              contentPadding: EdgeInsets.symmetric(vertical: 8)
+                            ),
+                            onChanged: (v) => _year = int.tryParse(v),
                           ),
                         ),
                         const Text(' / '),
@@ -673,10 +689,15 @@ class _DamageFormScreenState extends State<DamageFormScreen> {
                           child: TextField(
                             textAlign: TextAlign.center,
                             keyboardType: TextInputType.number,
-                            controller: TextEditingController(text: _month.toString()),
+                            controller: TextEditingController(text: _month?.toString() ?? ''),
                             style: const TextStyle(fontFamily: 'Peyda', fontSize: 13),
-                            decoration: const InputDecoration(hintText: 'ماه', hintStyle: TextStyle(fontFamily: 'Peyda', fontSize: 12), border: OutlineInputBorder(borderRadius: BorderRadius.all(Radius.circular(8))), contentPadding: EdgeInsets.symmetric(vertical: 8)),
-                            onChanged: (v) => _month = int.tryParse(v) ?? 1,
+                            decoration: const InputDecoration(
+                              hintText: 'ماه', 
+                              hintStyle: TextStyle(fontFamily: 'Peyda', fontSize: 12), 
+                              border: OutlineInputBorder(borderRadius: BorderRadius.all(Radius.circular(8))), 
+                              contentPadding: EdgeInsets.symmetric(vertical: 8)
+                            ),
+                            onChanged: (v) => _month = int.tryParse(v),
                           ),
                         ),
                         const Text(' / '),
@@ -685,10 +706,15 @@ class _DamageFormScreenState extends State<DamageFormScreen> {
                           child: TextField(
                             textAlign: TextAlign.center,
                             keyboardType: TextInputType.number,
-                            controller: TextEditingController(text: _day.toString()),
+                            controller: TextEditingController(text: _day?.toString() ?? ''),
                             style: const TextStyle(fontFamily: 'Peyda', fontSize: 13),
-                            decoration: const InputDecoration(hintText: 'روز', hintStyle: TextStyle(fontFamily: 'Peyda', fontSize: 12), border: OutlineInputBorder(borderRadius: BorderRadius.all(Radius.circular(8))), contentPadding: EdgeInsets.symmetric(vertical: 8)),
-                            onChanged: (v) => _day = int.tryParse(v) ?? 1,
+                            decoration: const InputDecoration(
+                              hintText: 'روز', 
+                              hintStyle: TextStyle(fontFamily: 'Peyda', fontSize: 12), 
+                              border: OutlineInputBorder(borderRadius: BorderRadius.all(Radius.circular(8))), 
+                              contentPadding: EdgeInsets.symmetric(vertical: 8)
+                            ),
+                            onChanged: (v) => _day = int.tryParse(v),
                           ),
                         ),
                       ],
@@ -732,7 +758,49 @@ class _DamageFormScreenState extends State<DamageFormScreen> {
                     const SizedBox(height: 10),
                     _buildFormField(controller: _opinion, label: 'نظریه کارشناسی', maxLines: 3),
                   ]),
-                  _buildCard('نام و امضای کارشناس', [
+                  _buildCard('اطلاعات کارشناس', [
+                    Container(
+                      padding: const EdgeInsets.symmetric(horizontal: 4),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          const Text(
+                            'عنوان کارشناس',
+                            style: TextStyle(fontFamily: 'Peyda', fontSize: 13, fontWeight: FontWeight.w500),
+                          ),
+                          const SizedBox(height: 8),
+                          Container(
+                            decoration: BoxDecoration(
+                              borderRadius: BorderRadius.circular(12),
+                              border: Border.all(
+                                color: isDark ? Colors.grey[700]! : Colors.grey[300]!,
+                              ),
+                            ),
+                            child: Column(
+                              children: _expertTitles.map((title) {
+                                return RadioListTile<String>(
+                                  title: Text(
+                                    title,
+                                    style: const TextStyle(fontFamily: 'Peyda', fontSize: 13),
+                                  ),
+                                  value: title,
+                                  groupValue: _expertTitle,
+                                  onChanged: widget.viewOnly ? null : (value) {
+                                    setState(() {
+                                      _expertTitle = value!;
+                                    });
+                                  },
+                                  activeColor: AppColors.primary,
+                                  dense: true,
+                                  contentPadding: const EdgeInsets.symmetric(horizontal: 8),
+                                );
+                              }).toList(),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                    const SizedBox(height: 10),
                     _buildFormField(controller: _expertSignature, label: 'نام کارشناس'),
                   ]),
                   const SizedBox(height: 80),

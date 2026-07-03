@@ -47,6 +47,16 @@ class _ExpertiseFormScreenState extends State<ExpertiseFormScreen> {
   final TextEditingController _model = TextEditingController();
   final TextEditingController _expertSignature = TextEditingController();
 
+  // ============================================================
+  // اضافه شدن متغیر عنوان کارشناس
+  // ============================================================
+  String _expertTitle = 'کارشناس رسمی دادگستری';
+  final List<String> _expertTitles = [
+    'کارشناس رسمی دادگستری',
+    'کارشناس عالی تصادفات و امور فنی',
+  ];
+  // ============================================================
+
   int _year = 1403, _month = 1, _day = 1;
   bool _showVehicleFields = true;
   bool _isLoading = false;
@@ -67,6 +77,13 @@ class _ExpertiseFormScreenState extends State<ExpertiseFormScreen> {
         _reportText.text = widget.editData!['report_text'] ?? _reportText.text;
         _opinion.text = widget.editData!['opinion_text'] ?? _opinion.text;
         _expertSignature.text = widget.editData!['expert_signature'] ?? '';
+        
+        // ============================================================
+        // بارگذاری عنوان کارشناس از دیتابیس
+        // ============================================================
+        _expertTitle = widget.editData!['expert_title'] ?? 'کارشناس رسمی دادگستری';
+        // ============================================================
+        
         _vehicleType.text = widget.editData!['vehicle_type'] ?? '';
         _system.text = widget.editData!['vehicle_system'] ?? '';
         _tip.text = widget.editData!['vehicle_tip'] ?? '';
@@ -125,9 +142,6 @@ class _ExpertiseFormScreenState extends State<ExpertiseFormScreen> {
         pageFormat: PdfPageFormat.a4,
         margin: const pw.EdgeInsets.all(16),
         build: (pw.Context context) => [
-          // ============================================================
-          // بوردر سراسری برای هر صفحه
-          // ============================================================
           pw.Container(
             decoration: pw.BoxDecoration(
               border: pw.Border.all(
@@ -142,7 +156,6 @@ class _ExpertiseFormScreenState extends State<ExpertiseFormScreen> {
               child: pw.Column(
                 crossAxisAlignment: pw.CrossAxisAlignment.start,
                 children: [
-                  // هدر - بسمه تعالی و اطلاعات پرونده
                   pw.Row(
                     mainAxisAlignment: pw.MainAxisAlignment.spaceBetween,
                     crossAxisAlignment: pw.CrossAxisAlignment.start,
@@ -157,7 +170,20 @@ class _ExpertiseFormScreenState extends State<ExpertiseFormScreen> {
                               fontSize: 16,
                               color: PdfColors.black,
                             )
-                          )
+                          ),
+                          // ============================================================
+                          // اضافه شدن عنوان کارشناس در PDF زیر بسمه تعالی
+                          // ============================================================
+                          pw.SizedBox(height: 4),
+                          pw.Text(
+                            _expertTitle,
+                            style: pw.TextStyle(
+                              font: peydaFont,
+                              fontSize: 11,
+                              color: PdfColors.black,
+                            )
+                          ),
+                          // ============================================================
                         ]
                       ),
                       pw.Column(
@@ -195,7 +221,6 @@ class _ExpertiseFormScreenState extends State<ExpertiseFormScreen> {
                   ),
                   pw.SizedBox(height: 16),
                   
-                  // عنوان
                   pw.Center(
                     child: pw.Text(
                       'گزارش تعیین اصالت',
@@ -209,7 +234,6 @@ class _ExpertiseFormScreenState extends State<ExpertiseFormScreen> {
                   ),
                   pw.SizedBox(height: 12),
                   
-                  // بخش گزارش کارشناس
                   pw.Text(
                     'گزارش کارشناس:',
                     style: pw.TextStyle(
@@ -238,7 +262,6 @@ class _ExpertiseFormScreenState extends State<ExpertiseFormScreen> {
                   ),
                   pw.SizedBox(height: 16),
                   
-                  // مشخصات وسیله نقلیه
                   pw.Text(
                     'مشخصات وسیله نقلیه:',
                     style: pw.TextStyle(
@@ -280,7 +303,6 @@ class _ExpertiseFormScreenState extends State<ExpertiseFormScreen> {
                   ),
                   pw.SizedBox(height: 16),
                   
-                  // نظریه کارشناسی
                   pw.Text(
                     'نظریه کارشناسی:',
                     style: pw.TextStyle(
@@ -309,7 +331,6 @@ class _ExpertiseFormScreenState extends State<ExpertiseFormScreen> {
                   ),
                   pw.SizedBox(height: 16),
                   
-                  // خط جداکننده
                   pw.Divider(
                     color: PdfColors.black,
                     thickness: 1,
@@ -317,7 +338,6 @@ class _ExpertiseFormScreenState extends State<ExpertiseFormScreen> {
                   ),
                   pw.SizedBox(height: 8),
                   
-                  // مهر و امضای کارشناس
                   pw.Row(
                     mainAxisAlignment: pw.MainAxisAlignment.spaceBetween,
                     crossAxisAlignment: pw.CrossAxisAlignment.end,
@@ -332,13 +352,11 @@ class _ExpertiseFormScreenState extends State<ExpertiseFormScreen> {
                       ),
                       pw.SizedBox(
                         width: 120,
-                        height: 50, // فضای خالی برای مهر و امضا
+                        height: 50,
                       ),
                     ]
                   ),
                   pw.SizedBox(height: 4),
-                  // نام کارشناس در زیرین بخش امضا، بدون بولد بودن
-                  // نام کارشناس در زیرین بخش امضا، بدون بولد بودن و راست چین
                   pw.Align(
                     alignment: pw.Alignment.centerRight,
                     child: pw.Text(
@@ -352,14 +370,12 @@ class _ExpertiseFormScreenState extends State<ExpertiseFormScreen> {
                   ),
                   pw.SizedBox(height: 8),
                   
-                  // خط جداکننده پایین
                   pw.Divider(
                     color: PdfColors.grey400,
                     thickness: 0.5,
                   ),
                   pw.SizedBox(height: 4),
                   
-                  // فوتر
                   pw.Row(
                     mainAxisAlignment: pw.MainAxisAlignment.spaceBetween,
                     children: [
@@ -385,7 +401,6 @@ class _ExpertiseFormScreenState extends State<ExpertiseFormScreen> {
               ),
             ),
           ),
-          // ============================================================
         ],
       ),
     );
@@ -408,6 +423,11 @@ class _ExpertiseFormScreenState extends State<ExpertiseFormScreen> {
       'report_text': _reportText.text,
       'opinion_text': _opinion.text,
       'expert_signature': _expertSignature.text,
+      // ============================================================
+      // اضافه شدن expert_title به داده‌های ارسالی
+      // ============================================================
+      'expert_title': _expertTitle,
+      // ============================================================
       'vehicle_type': _vehicleType.text,
       'vehicle_system': _system.text,
       'vehicle_tip': _tip.text,
@@ -654,6 +674,55 @@ class _ExpertiseFormScreenState extends State<ExpertiseFormScreen> {
                     const SizedBox(height: 10),
                     _buildFormField(controller: _reportText, label: 'متن گزارش پایه', maxLines: 3),
                   ]),
+                  // ============================================================
+                  // کارت جدید برای انتخاب عنوان کارشناس
+                  // ============================================================
+                  _buildCard('اطلاعات کارشناس', [
+                    Container(
+                      padding: const EdgeInsets.symmetric(horizontal: 4),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          const Text(
+                            'عنوان کارشناس',
+                            style: TextStyle(fontFamily: 'Peyda', fontSize: 13, fontWeight: FontWeight.w500),
+                          ),
+                          const SizedBox(height: 8),
+                          Container(
+                            decoration: BoxDecoration(
+                              borderRadius: BorderRadius.circular(12),
+                              border: Border.all(
+                                color: isDark ? Colors.grey[700]! : Colors.grey[300]!,
+                              ),
+                            ),
+                            child: Column(
+                              children: _expertTitles.map((title) {
+                                return RadioListTile<String>(
+                                  title: Text(
+                                    title,
+                                    style: const TextStyle(fontFamily: 'Peyda', fontSize: 13),
+                                  ),
+                                  value: title,
+                                  groupValue: _expertTitle,
+                                  onChanged: widget.viewOnly ? null : (value) {
+                                    setState(() {
+                                      _expertTitle = value!;
+                                    });
+                                  },
+                                  activeColor: AppColors.primary,
+                                  dense: true,
+                                  contentPadding: const EdgeInsets.symmetric(horizontal: 8),
+                                );
+                              }).toList(),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                    const SizedBox(height: 10),
+                    _buildFormField(controller: _expertSignature, label: 'نام کارشناس'),
+                  ]),
+                  // ============================================================
                   _buildToggleCard('مشخصات وسیله نقلیه', _showVehicleFields, (val) => setState(() => _showVehicleFields = val), [
                     Row(children: [
                       Expanded(child: _buildFormField(controller: _vehicleType, label: 'نوع وسیله')),
@@ -683,9 +752,6 @@ class _ExpertiseFormScreenState extends State<ExpertiseFormScreen> {
                   ]),
                   const SizedBox(height: 10),
                   _buildFormField(controller: _opinion, label: 'نظریه کارشناسی', maxLines: 3),
-                  _buildCard('نام و امضای کارشناس', [
-                    _buildFormField(controller: _expertSignature, label: 'نام کارشناس'),
-                  ]),
                   const SizedBox(height: 80),
                 ],
               ),

@@ -579,6 +579,7 @@ class _SubscriptionScreenState extends State<SubscriptionScreen> {
                             const Divider(color: Colors.white24, height: 8),
                             const SizedBox(height: 16),
                             
+                            // ✅ بخش اصلاح شده - رفع خطای سرریز
                             Container(
                               padding: const EdgeInsets.symmetric(
                                 vertical: 12, 
@@ -595,38 +596,43 @@ class _SubscriptionScreenState extends State<SubscriptionScreen> {
                               child: Row(
                                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
                                 children: [
-                                  Column(
-                                    crossAxisAlignment: CrossAxisAlignment.start,
-                                    children: [
-                                      const Text(
-                                        '💰 مبلغ قابل پرداخت',
-                                        style: TextStyle(
-                                          fontFamily: 'Peyda',
-                                          color: Colors.white,
-                                          fontWeight: FontWeight.w700,
-                                          fontSize: 15,
+                                  Expanded(  // ✅ اضافه کردن Expanded برای جلوگیری از سرریز
+                                    child: Column(
+                                      crossAxisAlignment: CrossAxisAlignment.start,
+                                      children: [
+                                        const Text(
+                                          '💰 مبلغ قابل پرداخت',
+                                          style: TextStyle(
+                                            fontFamily: 'Peyda',
+                                            color: Colors.white,
+                                            fontWeight: FontWeight.w700,
+                                            fontSize: 15,
+                                          ),
                                         ),
-                                      ),
-                                      const SizedBox(height: 4),
-                                      Text(
-                                        _isAppPurchased 
-                                          ? '(فقط اشتراک ماهانه)' 
-                                          : '(اشتراک ماهانه + خرید اپلیکیشن)',
-                                        style: const TextStyle(
-                                          fontFamily: 'Peyda',
-                                          color: Colors.white70,
-                                          fontSize: 11,
+                                        const SizedBox(height: 4),
+                                        Text(
+                                          _isAppPurchased 
+                                            ? '(فقط اشتراک ماهانه)' 
+                                            : '(اشتراک ماهانه + خرید اپلیکیشن)',
+                                          style: const TextStyle(
+                                            fontFamily: 'Peyda',
+                                            color: Colors.white70,
+                                            fontSize: 11,
+                                          ),
                                         ),
-                                      ),
-                                    ],
+                                      ],
+                                    ),
                                   ),
-                                  Text(
-                                    _getTotalPrice(),
-                                    style: const TextStyle(
-                                      fontFamily: 'Peyda',
-                                      color: Colors.white,
-                                      fontWeight: FontWeight.w900,
-                                      fontSize: 22,
+                                  Flexible(  // ✅ اضافه کردن Flexible برای قسمت قیمت
+                                    child: Text(
+                                      _getTotalPrice(),
+                                      style: const TextStyle(
+                                        fontFamily: 'Peyda',
+                                        color: Colors.white,
+                                        fontWeight: FontWeight.w900,
+                                        fontSize: 22,
+                                      ),
+                                      textAlign: TextAlign.end,
                                     ),
                                   ),
                                 ],
@@ -739,7 +745,6 @@ class _SubscriptionScreenState extends State<SubscriptionScreen> {
                               width: 2
                             ),
                           ),
-                          // ✅ رفع خطای تایپ Object با بسته‌بندی Column ها در Center
                           child: _isSubmittedSuccessfully
                               ? Column(
                                   mainAxisAlignment: MainAxisAlignment.center,
