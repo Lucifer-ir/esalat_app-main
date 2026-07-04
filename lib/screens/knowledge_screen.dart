@@ -4,11 +4,12 @@ import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:http/http.dart' as http;
 import 'package:shared_preferences/shared_preferences.dart';
-import 'package:intl/intl.dart';
 import '../core/app_theme.dart';
 
 class KnowledgeScreen extends StatefulWidget {
-  const KnowledgeScreen({Key? key}) : super(key: key);
+  final String? initialFilter;
+
+  const KnowledgeScreen({Key? key, this.initialFilter}) : super(key: key);
 
   @override
   State<KnowledgeScreen> createState() => _KnowledgeScreenState();
@@ -21,6 +22,7 @@ class _KnowledgeScreenState extends State<KnowledgeScreen> {
   List<String> _categories = ['همه'];
   String _selectedCategory = 'همه';
   String _searchQuery = '';
+  String _currentFilter = 'all';
   
   bool _isLoading = true;
   bool _hasError = false;
@@ -34,9 +36,23 @@ class _KnowledgeScreenState extends State<KnowledgeScreen> {
   String? _currentUserId;
   bool _isAdmin = false;
 
+  final List<String> _defaultCategories = [
+    'عمومی',
+    'آموزشی',
+    'فنی',
+    'قوانین',
+    'اخبار',
+    'بیمه',
+    'خرید و فروش',
+    'تعمیرات',
+    'ایمنی',
+    'تکنولوژی',
+  ];
+
   @override
   void initState() {
     super.initState();
+    _currentFilter = widget.initialFilter ?? 'all';
     _loadUserInfo();
     _fetchCategories();
     _fetchKnowledge();
@@ -45,8 +61,8 @@ class _KnowledgeScreenState extends State<KnowledgeScreen> {
   Future<void> _loadUserInfo() async {
     SharedPreferences prefs = await SharedPreferences.getInstance();
     _currentUserId = prefs.getString('userId');
-    // برای چک کردن ادمین بودن، می‌توانید از role استفاده کنید
-    // _isAdmin = prefs.getString('role') == 'admin';
+    String? role = prefs.getString('role');
+    _isAdmin = role == 'admin';
   }
 
   Future<void> _fetchCategories() async {
@@ -64,15 +80,27 @@ class _KnowledgeScreenState extends State<KnowledgeScreen> {
 
       if (response.statusCode == 200) {
         final data = jsonDecode(response.body);
-        if (data['success'] == true) {
-          List<String> cats = List<String>.from(data['data'] ?? []);
-          setState(() {
-            _categories = ['همه', ...cats];
-          });
+        if (data['success'] == true && data['data'] != null) {
+          List<String> cats = List<String>.from(data['data']);
+          if (cats.isNotEmpty) {
+            Set<String> allCategories = {..._defaultCategories, ...cats};
+            setState(() {
+              _categories = ['همه', ...allCategories.toList()..sort()];
+            });
+            return;
+          }
         }
       }
+      
+      setState(() {
+        _categories = ['همه', ..._defaultCategories];
+      });
+      
     } catch (e) {
       print('Error fetching categories: $e');
+      setState(() {
+        _categories = ['همه', ..._defaultCategories];
+      });
     }
   }
 
@@ -88,6 +116,10 @@ class _KnowledgeScreenState extends State<KnowledgeScreen> {
       String? sessionId = prefs.getString('PHPSESSID');
 
       String url = '$_apiUrl?action=get_knowledge_list&page=$_currentPage&limit=$_limit';
+      
+      if (_currentFilter == 'my') {
+        url += '&filter=my';
+      }
       
       if (_selectedCategory != 'همه') {
         url += '&category=${Uri.encodeComponent(_selectedCategory)}';
@@ -153,7 +185,6 @@ class _KnowledgeScreenState extends State<KnowledgeScreen> {
       if (response.statusCode == 200) {
         final data = jsonDecode(response.body);
         if (data['success'] == true) {
-          // به‌روزرسانی لیست
           setState(() {
             int index = _knowledgeList.indexWhere((item) => item['id'] == id);
             if (index != -1) {
@@ -255,6 +286,7 @@ class _KnowledgeScreenState extends State<KnowledgeScreen> {
       MaterialPageRoute(
         builder: (context) => _AddKnowledgePage(
           onSave: () => _fetchKnowledge(),
+          categories: _categories.where((c) => c != 'همه').toList(),
         ),
         fullscreenDialog: true,
       ),
@@ -269,9 +301,263 @@ class _KnowledgeScreenState extends State<KnowledgeScreen> {
           knowledge: knowledge,
           onDelete: () => _fetchKnowledge(),
           onLike: () => _likeKnowledge(knowledge['id']),
+          isAdmin: _isAdmin,
+          currentUserId: _currentUserId,
         ),
       ),
     );
+  }
+
+  void _toggleFilter() {
+    setState(() {
+      _currentFilter = _currentFilter == 'all' ? 'my' : 'all';
+      _currentPage = 1;
+    });
+    _fetchKnowledge();
+  }
+
+  void _showRulesDialog() {
+    final bool isDark = Theme.of(context).brightness == Brightness.dark;
+    
+    showDialog(
+      context: context,
+      builder: (context) => Dialog(
+        backgroundColor: Colors.transparent,
+        child: Container(
+          width: double.infinity,
+          constraints: BoxConstraints(
+            maxHeight: MediaQuery.of(context).size.height * 0.8,
+          ),
+          decoration: BoxDecoration(
+            color: isDark ? const Color(0xFF1E293B) : Colors.white,
+            borderRadius: BorderRadius.circular(24),
+          ),
+          child: Column(
+            children: [
+              Container(
+                padding: const EdgeInsets.all(20),
+                decoration: BoxDecoration(
+                  color: AppColors.primary,
+                  borderRadius: const BorderRadius.only(
+                    topLeft: Radius.circular(24),
+                    topRight: Radius.circular(24),
+                  ),
+                ),
+                child: Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  children: [
+                    const Text(
+                      '📋 قوانین و مقررات',
+                      style: TextStyle(
+                        fontFamily: 'B Titr',
+                        fontSize: 18,
+                        color: Colors.white,
+                      ),
+                    ),
+                    IconButton(
+                      onPressed: () => Navigator.pop(context),
+                      icon: const Icon(Icons.close, color: Colors.white),
+                    ),
+                  ],
+                ),
+              ),
+              Expanded(
+                child: SingleChildScrollView(
+                  padding: const EdgeInsets.all(20),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      _buildRuleItem(
+                        '1',
+                        'محتوای مناسب',
+                        'همه کاربران موظف به رعایت اخلاق در ثبت مطالب هستند. مطالب نامناسب، توهین‌آمیز یا غیرقانونی حذف خواهند شد.',
+                        isDark,
+                      ),
+                      _buildRuleItem(
+                        '2',
+                        'دقت در اطلاعات',
+                        'اطلاعات ثبت شده باید دقیق و صحیح باشند. کاربران مسئول صحت اطلاعات ثبت شده خود هستند.',
+                        isDark,
+                      ),
+                      _buildRuleItem(
+                        '3',
+                        'احترام به دیگران',
+                        'رعایت احترام به سایر کاربران و پرهیز از هرگونه توهین و بی‌احترامی الزامی است.',
+                        isDark,
+                      ),
+                      _buildRuleItem(
+                        '4',
+                        'عدم تکثیر مطالب',
+                        'کپی‌برداری از مطالب دیگران بدون ذکر منبع ممنوع است و مطالب تکراری حذف خواهند شد.',
+                        isDark,
+                      ),
+                      _buildRuleItem(
+                        '5',
+                        'حذف توسط ادمین',
+                        'ادمین حق حذف هر مطلب نامناسب را بدون اطلاع‌رسانی قبلی دارد.',
+                        isDark,
+                      ),
+                      _buildRuleItem(
+                        '6',
+                        'لایک و نظرات',
+                        'لایک‌ها و نظرات باید با احترام و بدون توهین به دیگران باشند.',
+                        isDark,
+                      ),
+                      _buildRuleItem(
+                        '7',
+                        'مسئولیت محتوا',
+                        'نظرات و مطالب ثبت شده توسط کاربران، بیانگر دیدگاه شخصی آنهاست و مسئولیت آن بر عهده خود کاربر است.',
+                        isDark,
+                      ),
+                      _buildRuleItem(
+                        '8',
+                        'تغییر قوانین',
+                        'اپلیکیشن اصالت خودرو حق تغییر قوانین را بدون اطلاع‌رسانی قبلی دارد.',
+                        isDark,
+                      ),
+                      const SizedBox(height: 20),
+                      Container(
+                        padding: const EdgeInsets.all(16),
+                        decoration: BoxDecoration(
+                          color: Colors.orange.withOpacity(0.1),
+                          borderRadius: BorderRadius.circular(12),
+                          border: Border.all(
+                            color: Colors.orange.withOpacity(0.3),
+                          ),
+                        ),
+                        child: Row(
+                          children: [
+                            const Icon(
+                              Icons.info_outline,
+                              color: Colors.orange,
+                              size: 20,
+                            ),
+                            const SizedBox(width: 8),
+                            Expanded(
+                              child: Text(
+                                'با استفاده از این بخش، شما قوانین و مقررات را پذیرفته‌اید.',
+                                style: TextStyle(
+                                  fontFamily: 'Peyda',
+                                  fontSize: 13,
+                                  color: Colors.orange,
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                      const SizedBox(height: 20),
+                      SizedBox(
+                        width: double.infinity,
+                        child: ElevatedButton(
+                          onPressed: () => Navigator.pop(context),
+                          style: ElevatedButton.styleFrom(
+                            backgroundColor: AppColors.primary,
+                            shape: RoundedRectangleBorder(
+                              borderRadius: BorderRadius.circular(12),
+                            ),
+                            padding: const EdgeInsets.symmetric(vertical: 14),
+                          ),
+                          child: const Text(
+                            'متوجه شدم',
+                            style: TextStyle(
+                              fontFamily: 'Peyda',
+                              fontSize: 16,
+                              fontWeight: FontWeight.w700,
+                              color: Colors.white,
+                            ),
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _buildRuleItem(String number, String title, String description, bool isDark) {
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 16),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Container(
+            width: 28,
+            height: 28,
+            decoration: BoxDecoration(
+              color: AppColors.primary.withOpacity(0.1),
+              borderRadius: BorderRadius.circular(14),
+            ),
+            child: Center(
+              child: Text(
+                number,
+                style: TextStyle(
+                  fontFamily: 'Peyda',
+                  fontSize: 12,
+                  fontWeight: FontWeight.w700,
+                  color: AppColors.primary,
+                ),
+              ),
+            ),
+          ),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  title,
+                  style: TextStyle(
+                    fontFamily: 'Peyda',
+                    fontSize: 15,
+                    fontWeight: FontWeight.w700,
+                    color: isDark ? Colors.white : Colors.grey[800],
+                  ),
+                ),
+                const SizedBox(height: 4),
+                Text(
+                  description,
+                  style: TextStyle(
+                    fontFamily: 'Peyda',
+                    fontSize: 13,
+                    color: isDark ? Colors.white70 : Colors.grey[600],
+                    height: 1.5,
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  String _formatDate(String dateStr) {
+    try {
+      final date = DateTime.parse(dateStr);
+      final now = DateTime.now();
+      final diff = now.difference(date);
+      
+      if (diff.inDays > 0) {
+        if (diff.inDays == 1) return 'دیروز';
+        return '${diff.inDays} روز پیش';
+      } else if (diff.inHours > 0) {
+        if (diff.inHours == 1) return 'یک ساعت پیش';
+        return '${diff.inHours} ساعت پیش';
+      } else if (diff.inMinutes > 0) {
+        if (diff.inMinutes == 1) return 'یک دقیقه پیش';
+        return '${diff.inMinutes} دقیقه پیش';
+      } else {
+        return 'همین الان';
+      }
+    } catch (e) {
+      return dateStr;
+    }
   }
 
   @override
@@ -292,6 +578,22 @@ class _KnowledgeScreenState extends State<KnowledgeScreen> {
         ),
         centerTitle: true,
         actions: [
+          IconButton(
+            icon: Icon(
+              _currentFilter == 'my' ? Icons.person : Icons.person_outline,
+              color: _currentFilter == 'my' ? AppColors.primary : (isDark ? Colors.white : Colors.grey[700]),
+            ),
+            onPressed: _toggleFilter,
+            tooltip: _currentFilter == 'my' ? 'نمایش همه' : 'مقالات من',
+          ),
+          IconButton(
+            icon: Icon(
+              Icons.gavel_outlined,
+              color: isDark ? Colors.white : Colors.grey[700],
+            ),
+            onPressed: _showRulesDialog,
+            tooltip: 'قوانین و مقررات',
+          ),
           IconButton(
             icon: Icon(
               Icons.refresh,
@@ -456,7 +758,6 @@ class _KnowledgeScreenState extends State<KnowledgeScreen> {
 
     return Column(
       children: [
-        // نمایش تعداد نتایج
         Padding(
           padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
           child: Row(
@@ -470,23 +771,48 @@ class _KnowledgeScreenState extends State<KnowledgeScreen> {
                   color: isDark ? Colors.white54 : Colors.grey[600],
                 ),
               ),
-              if (_searchQuery.isNotEmpty)
-                Text(
-                  'جستجو: "$_searchQuery"',
-                  style: TextStyle(
-                    fontFamily: 'Peyda',
-                    fontSize: 12,
-                    color: isDark ? Colors.white54 : Colors.grey[600],
-                  ),
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                ),
+              Row(
+                children: [
+                  if (_currentFilter == 'my')
+                    Container(
+                      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+                      decoration: BoxDecoration(
+                        color: AppColors.primary.withOpacity(0.1),
+                        borderRadius: BorderRadius.circular(12),
+                      ),
+                      child: const Text(
+                        'مقالات من',
+                        style: TextStyle(
+                          fontFamily: 'Peyda',
+                          fontSize: 10,
+                          color: AppColors.primary,
+                        ),
+                      ),
+                    ),
+                  if (_searchQuery.isNotEmpty)
+                    Text(
+                      'جستجو: "$_searchQuery"',
+                      style: TextStyle(
+                        fontFamily: 'Peyda',
+                        fontSize: 12,
+                        color: isDark ? Colors.white54 : Colors.grey[600],
+                      ),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                ],
+              ),
             ],
           ),
         ),
         Expanded(
           child: ListView.builder(
-            padding: const EdgeInsets.all(16),
+            padding: const EdgeInsets.only(
+              left: 16,
+              right: 16,
+              top: 16,
+              bottom: 16, // این Padding را هم افزایش دهید
+            ),
             itemCount: _knowledgeList.length,
             itemBuilder: (context, index) {
               final item = _knowledgeList[index];
@@ -494,7 +820,6 @@ class _KnowledgeScreenState extends State<KnowledgeScreen> {
             },
           ),
         ),
-        // صفحه‌بندی
         if (_totalPages > 1)
           Padding(
             padding: const EdgeInsets.all(16),
@@ -539,16 +864,21 @@ class _KnowledgeScreenState extends State<KnowledgeScreen> {
               ],
             ),
           ),
+        // ============================================================
+        // ✅ فاصله 80 پیکسل از پایین برای جلوگیری از تداخل با FAB
+        // ============================================================
+        const SizedBox(height: 80),
       ],
     );
   }
-
+  // ============================================================
+  // کارت دانستنی - بدون نام کاربر، بدون تعداد بازدید
+  // ============================================================
   Widget _buildKnowledgeCard(Map<String, dynamic> item, bool isDark, int index) {
     final bool isOwner = _currentUserId != null && 
         _currentUserId == item['user_id']?.toString();
     final bool canDelete = isOwner || _isAdmin;
     final int likeCount = item['like_count'] ?? 0;
-    final int viewCount = item['view_count'] ?? 0;
     final bool isLiked = (item['user_liked'] ?? 0) == 1;
     final String createdAt = item['created_at'] ?? '';
 
@@ -564,37 +894,24 @@ class _KnowledgeScreenState extends State<KnowledgeScreen> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
+              // ردیف اول: دسته‌بندی و دکمه حذف
               Row(
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
-                  Expanded(
-                    child: Row(
-                      children: [
-                        Container(
-                          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-                          decoration: BoxDecoration(
-                            color: AppColors.primary.withOpacity(0.1),
-                            borderRadius: BorderRadius.circular(12),
-                          ),
-                          child: Text(
-                            item['category'] ?? 'عمومی',
-                            style: TextStyle(
-                              fontFamily: 'Peyda',
-                              fontSize: 10,
-                              color: AppColors.primary,
-                            ),
-                          ),
-                        ),
-                        const SizedBox(width: 8),
-                        Text(
-                          item['user_name'] ?? 'کاربر',
-                          style: TextStyle(
-                            fontFamily: 'Peyda',
-                            fontSize: 11,
-                            color: isDark ? Colors.white54 : Colors.grey[600],
-                          ),
-                        ),
-                      ],
+                  // فقط دسته‌بندی (نام کاربر حذف شد)
+                  Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                    decoration: BoxDecoration(
+                      color: AppColors.primary.withOpacity(0.1),
+                      borderRadius: BorderRadius.circular(12),
+                    ),
+                    child: Text(
+                      item['category'] ?? 'عمومی',
+                      style: TextStyle(
+                        fontFamily: 'Peyda',
+                        fontSize: 10,
+                        color: AppColors.primary,
+                      ),
                     ),
                   ),
                   if (canDelete)
@@ -611,6 +928,8 @@ class _KnowledgeScreenState extends State<KnowledgeScreen> {
                 ],
               ),
               const SizedBox(height: 8),
+              
+              // عنوان
               Text(
                 item['title'] ?? 'بدون عنوان',
                 style: TextStyle(
@@ -623,6 +942,8 @@ class _KnowledgeScreenState extends State<KnowledgeScreen> {
                 overflow: TextOverflow.ellipsis,
               ),
               const SizedBox(height: 6),
+              
+              // متن (خلاصه)
               Text(
                 item['content'] ?? '',
                 style: TextStyle(
@@ -634,9 +955,10 @@ class _KnowledgeScreenState extends State<KnowledgeScreen> {
                 overflow: TextOverflow.ellipsis,
               ),
               const SizedBox(height: 12),
+              
+              // ردیف پایین: لایک و تاریخ (بدون بازدید)
               Row(
                 children: [
-                  // لایک
                   InkWell(
                     onTap: () => _likeKnowledge(item['id']),
                     child: Row(
@@ -658,26 +980,6 @@ class _KnowledgeScreenState extends State<KnowledgeScreen> {
                       ],
                     ),
                   ),
-                  const SizedBox(width: 16),
-                  // بازدید
-                  Row(
-                    children: [
-                      Icon(
-                        Icons.visibility_outlined,
-                        size: 18,
-                        color: isDark ? Colors.white54 : Colors.grey[500],
-                      ),
-                      const SizedBox(width: 4),
-                      Text(
-                        viewCount.toString(),
-                        style: TextStyle(
-                          fontFamily: 'Peyda',
-                          fontSize: 12,
-                          color: isDark ? Colors.white54 : Colors.grey[500],
-                        ),
-                      ),
-                    ],
-                  ),
                   const Spacer(),
                   Text(
                     _formatDate(createdAt),
@@ -694,26 +996,6 @@ class _KnowledgeScreenState extends State<KnowledgeScreen> {
         ),
       ),
     );
-  }
-
-  String _formatDate(String dateStr) {
-    try {
-      final date = DateTime.parse(dateStr);
-      final now = DateTime.now();
-      final diff = now.difference(date);
-      
-      if (diff.inDays > 0) {
-        return '${diff.inDays} روز پیش';
-      } else if (diff.inHours > 0) {
-        return '${diff.inHours} ساعت پیش';
-      } else if (diff.inMinutes > 0) {
-        return '${diff.inMinutes} دقیقه پیش';
-      } else {
-        return 'همین الان';
-      }
-    } catch (e) {
-      return dateStr;
-    }
   }
 
   Widget _buildLoadingState(bool isDark) {
@@ -798,13 +1080,13 @@ class _KnowledgeScreenState extends State<KnowledgeScreen> {
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
             Icon(
-              Icons.lightbulb_outline,
+              _currentFilter == 'my' ? Icons.person_off : Icons.lightbulb_outline,
               size: 72,
               color: isDark ? Colors.white24 : Colors.grey[400],
             ),
             const SizedBox(height: 16),
             Text(
-              'هیچ دانستنی وجود ندارد',
+              _currentFilter == 'my' ? 'هیچ مقاله‌ای ثبت نکرده‌اید' : 'هیچ دانستنی وجود ندارد',
               style: TextStyle(
                 fontFamily: 'Peyda',
                 fontSize: 18,
@@ -814,7 +1096,9 @@ class _KnowledgeScreenState extends State<KnowledgeScreen> {
             ),
             const SizedBox(height: 8),
             Text(
-              'اولین دانستنی را خودتان ثبت کنید!',
+              _currentFilter == 'my' 
+                  ? 'اولین مقاله خود را ثبت کنید!' 
+                  : 'اولین دانستنی را خودتان ثبت کنید!',
               style: TextStyle(
                 fontFamily: 'Peyda',
                 fontSize: 14,
@@ -822,21 +1106,37 @@ class _KnowledgeScreenState extends State<KnowledgeScreen> {
               ),
             ),
             const SizedBox(height: 24),
-            ElevatedButton.icon(
-              onPressed: _navigateToAddKnowledge,
-              icon: const Icon(Icons.add),
-              label: const Text(
-                'ثبت دانستنی جدید',
-                style: TextStyle(fontFamily: 'Peyda'),
-              ),
-              style: ElevatedButton.styleFrom(
-                backgroundColor: AppColors.primary,
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(12),
+            if (_currentFilter == 'my')
+              OutlinedButton.icon(
+                onPressed: _toggleFilter,
+                icon: const Icon(Icons.arrow_back),
+                label: const Text(
+                  'نمایش همه دانستنی‌ها',
+                  style: TextStyle(fontFamily: 'Peyda'),
                 ),
-                padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 12),
+                style: OutlinedButton.styleFrom(
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(12),
+                  ),
+                  padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 12),
+                ),
+              )
+            else
+              ElevatedButton.icon(
+                onPressed: _navigateToAddKnowledge,
+                icon: const Icon(Icons.add),
+                label: const Text(
+                  'ثبت دانستنی جدید',
+                  style: TextStyle(fontFamily: 'Peyda'),
+                ),
+                style: ElevatedButton.styleFrom(
+                  backgroundColor: AppColors.primary,
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(12),
+                  ),
+                  padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 12),
+                ),
               ),
-            ),
           ],
         ),
       ),
@@ -849,8 +1149,13 @@ class _KnowledgeScreenState extends State<KnowledgeScreen> {
 // ============================================================
 class _AddKnowledgePage extends StatefulWidget {
   final VoidCallback onSave;
+  final List<String> categories;
 
-  const _AddKnowledgePage({Key? key, required this.onSave}) : super(key: key);
+  const _AddKnowledgePage({
+    Key? key, 
+    required this.onSave,
+    required this.categories,
+  }) : super(key: key);
 
   @override
   State<_AddKnowledgePage> createState() => _AddKnowledgePageState();
@@ -864,32 +1169,16 @@ class _AddKnowledgePageState extends State<_AddKnowledgePage> {
   final TextEditingController _categoryController = TextEditingController();
   final TextEditingController _tagsController = TextEditingController();
   final TextEditingController _imageUrlController = TextEditingController();
+  final TextEditingController _displayNameController = TextEditingController();
   
   bool _isLoading = false;
+  bool _hideName = false;
   List<String> _categories = [];
 
   @override
   void initState() {
     super.initState();
-    _fetchCategories();
-  }
-
-  Future<void> _fetchCategories() async {
-    try {
-      final response = await http.get(
-        Uri.parse('$_apiUrl?action=get_knowledge_categories'),
-      );
-      if (response.statusCode == 200) {
-        final data = jsonDecode(response.body);
-        if (data['success'] == true) {
-          setState(() {
-            _categories = List<String>.from(data['data'] ?? []);
-          });
-        }
-      }
-    } catch (e) {
-      print('Error: $e');
-    }
+    _categories = widget.categories;
   }
 
   Future<void> _saveKnowledge() async {
@@ -916,6 +1205,8 @@ class _AddKnowledgePageState extends State<_AddKnowledgePage> {
             : 'عمومی',
         'tags': _tagsController.text.trim(),
         'image_url': _imageUrlController.text.trim(),
+        'user_display_name': _displayNameController.text.trim(),
+        'hide_name': _hideName ? 1 : 0,
       };
 
       final response = await http.post(
@@ -1004,7 +1295,6 @@ class _AddKnowledgePageState extends State<_AddKnowledgePage> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  // عنوان
                   const Text(
                     'عنوان',
                     style: TextStyle(
@@ -1037,7 +1327,6 @@ class _AddKnowledgePageState extends State<_AddKnowledgePage> {
                   ),
                   const SizedBox(height: 16),
 
-                  // متن
                   const Text(
                     'متن دانستنی',
                     style: TextStyle(
@@ -1071,7 +1360,63 @@ class _AddKnowledgePageState extends State<_AddKnowledgePage> {
                   ),
                   const SizedBox(height: 16),
 
-                  // دسته‌بندی
+                  const Text(
+                    'نام نمایشی (اختیاری)',
+                    style: TextStyle(
+                      fontFamily: 'Peyda',
+                      fontWeight: FontWeight.w700,
+                      fontSize: 14,
+                    ),
+                  ),
+                  const SizedBox(height: 8),
+                  TextField(
+                    controller: _displayNameController,
+                    textDirection: TextDirection.rtl,
+                    decoration: InputDecoration(
+                      hintText: 'نامی که در کنار مقاله نمایش داده شود',
+                      hintStyle: TextStyle(
+                        fontFamily: 'Peyda',
+                        color: isDark ? Colors.white38 : Colors.grey.shade400,
+                      ),
+                      filled: true,
+                      fillColor: isDark ? const Color(0xFF1E293B) : Colors.white,
+                      border: OutlineInputBorder(
+                        borderRadius: BorderRadius.circular(12),
+                        borderSide: BorderSide.none,
+                      ),
+                      focusedBorder: OutlineInputBorder(
+                        borderRadius: BorderRadius.circular(12),
+                        borderSide: const BorderSide(color: AppColors.primary),
+                      ),
+                    ),
+                  ),
+                  const SizedBox(height: 16),
+
+                  Row(
+                    children: [
+                      Checkbox(
+                        value: _hideName,
+                        onChanged: (value) {
+                          setState(() {
+                            _hideName = value ?? false;
+                            if (_hideName) {
+                              _displayNameController.clear();
+                            }
+                          });
+                        },
+                        activeColor: AppColors.primary,
+                      ),
+                      const Text(
+                        'نام من نمایش داده نشود (ناشناس)',
+                        style: TextStyle(
+                          fontFamily: 'Peyda',
+                          fontSize: 14,
+                        ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 16),
+
                   const Text(
                     'دسته‌بندی',
                     style: TextStyle(
@@ -1087,25 +1432,22 @@ class _AddKnowledgePageState extends State<_AddKnowledgePage> {
                       borderRadius: BorderRadius.circular(12),
                     ),
                     child: DropdownButtonFormField<String>(
-                      value: _categoryController.text.isNotEmpty 
-                          ? _categoryController.text 
+                      value: _categoryController.text.isNotEmpty && _categories.contains(_categoryController.text)
+                          ? _categoryController.text
                           : null,
                       hint: const Text(
                         'انتخاب دسته‌بندی',
                         style: TextStyle(fontFamily: 'Peyda'),
                       ),
-                      items: [
-                        const DropdownMenuItem(
-                          value: 'عمومی',
-                          child: Text('عمومی', style: TextStyle(fontFamily: 'Peyda')),
-                        ),
-                        ..._categories.map((category) {
-                          return DropdownMenuItem(
-                            value: category,
-                            child: Text(category, style: const TextStyle(fontFamily: 'Peyda')),
-                          );
-                        }).toList(),
-                      ],
+                      items: _categories.map((category) {
+                        return DropdownMenuItem(
+                          value: category,
+                          child: Text(
+                            category,
+                            style: const TextStyle(fontFamily: 'Peyda'),
+                          ),
+                        );
+                      }).toList(),
                       onChanged: (value) {
                         setState(() {
                           _categoryController.text = value ?? '';
@@ -1122,7 +1464,6 @@ class _AddKnowledgePageState extends State<_AddKnowledgePage> {
                   ),
                   const SizedBox(height: 16),
 
-                  // برچسب‌ها (Tags)
                   const Text(
                     'برچسب‌ها (اختیاری)',
                     style: TextStyle(
@@ -1155,7 +1496,6 @@ class _AddKnowledgePageState extends State<_AddKnowledgePage> {
                   ),
                   const SizedBox(height: 16),
 
-                  // لینک تصویر
                   const Text(
                     'لینک تصویر (اختیاری)',
                     style: TextStyle(
@@ -1188,7 +1528,6 @@ class _AddKnowledgePageState extends State<_AddKnowledgePage> {
                   ),
                   const SizedBox(height: 32),
 
-                  // دکمه ذخیره
                   SizedBox(
                     width: double.infinity,
                     height: 54,
@@ -1224,23 +1563,28 @@ class _AddKnowledgePageState extends State<_AddKnowledgePage> {
     _categoryController.dispose();
     _tagsController.dispose();
     _imageUrlController.dispose();
+    _displayNameController.dispose();
     super.dispose();
   }
 }
 
 // ============================================================
-// صفحه جزئیات دانستنی
+// صفحه جزئیات دانستنی - بدون تصویر و بدون تعداد بازدید
 // ============================================================
 class _KnowledgeDetailPage extends StatefulWidget {
   final Map<String, dynamic> knowledge;
   final VoidCallback onDelete;
   final VoidCallback onLike;
+  final bool isAdmin;
+  final String? currentUserId;
 
   const _KnowledgeDetailPage({
     Key? key,
     required this.knowledge,
     required this.onDelete,
     required this.onLike,
+    required this.isAdmin,
+    required this.currentUserId,
   }) : super(key: key);
 
   @override
@@ -1248,14 +1592,134 @@ class _KnowledgeDetailPage extends StatefulWidget {
 }
 
 class _KnowledgeDetailPageState extends State<_KnowledgeDetailPage> {
+  final String _apiUrl = 'https://esalatcar.ir/api.php';
+
+  String _formatDate(String dateStr) {
+    try {
+      final date = DateTime.parse(dateStr);
+      final now = DateTime.now();
+      final diff = now.difference(date);
+      
+      if (diff.inDays > 0) {
+        if (diff.inDays == 1) return 'دیروز';
+        return '${diff.inDays} روز پیش';
+      } else if (diff.inHours > 0) {
+        if (diff.inHours == 1) return 'یک ساعت پیش';
+        return '${diff.inHours} ساعت پیش';
+      } else if (diff.inMinutes > 0) {
+        if (diff.inMinutes == 1) return 'یک دقیقه پیش';
+        return '${diff.inMinutes} دقیقه پیش';
+      } else {
+        return 'همین الان';
+      }
+    } catch (e) {
+      return dateStr;
+    }
+  }
+
+  bool _isOwner() {
+    String? ownerId = widget.knowledge['user_id']?.toString();
+    return widget.currentUserId != null && ownerId == widget.currentUserId;
+  }
+
+  Future<void> _deleteKnowledge() async {
+    bool confirm = await showDialog(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text(
+          'حذف دانستنی',
+          style: TextStyle(fontFamily: 'Peyda'),
+        ),
+        content: const Text(
+          'آیا از حذف این دانستنی اطمینان دارید؟',
+          style: TextStyle(fontFamily: 'Peyda'),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx, false),
+            child: const Text(
+              'انصراف',
+              style: TextStyle(fontFamily: 'Peyda'),
+            ),
+          ),
+          ElevatedButton(
+            style: ElevatedButton.styleFrom(
+              backgroundColor: Colors.red,
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(8),
+              ),
+            ),
+            onPressed: () => Navigator.pop(ctx, true),
+            child: const Text(
+              'حذف',
+              style: TextStyle(fontFamily: 'Peyda', color: Colors.white),
+            ),
+          ),
+        ],
+      ),
+    ) ?? false;
+
+    if (!confirm) return;
+
+    try {
+      SharedPreferences prefs = await SharedPreferences.getInstance();
+      String? sessionId = prefs.getString('PHPSESSID');
+
+      final response = await http.post(
+        Uri.parse('$_apiUrl?action=delete_knowledge'),
+        headers: {
+          'Content-Type': 'application/json',
+          if (sessionId != null) 'Cookie': 'PHPSESSID=$sessionId',
+        },
+        body: jsonEncode({'id': widget.knowledge['id']}),
+      );
+
+      if (response.statusCode == 200) {
+        final data = jsonDecode(response.body);
+        if (data['success'] == true) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(
+              content: Text('✅ دانستنی با موفقیت حذف شد'),
+              backgroundColor: Colors.green,
+            ),
+          );
+          widget.onDelete();
+          Navigator.pop(context);
+        } else {
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(
+              content: Text(data['message'] ?? 'خطا در حذف'),
+              backgroundColor: Colors.red,
+            ),
+          );
+        }
+      }
+    } catch (e) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('خطا در ارتباط با سرور'),
+          backgroundColor: Colors.red,
+        ),
+      );
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final bool isDark = Theme.of(context).brightness == Brightness.dark;
     final knowledge = widget.knowledge;
     final createdAt = knowledge['created_at'] ?? '';
     final likeCount = knowledge['like_count'] ?? 0;
-    final viewCount = knowledge['view_count'] ?? 0;
     final isLiked = (knowledge['user_liked'] ?? 0) == 1;
+    final bool canDelete = _isOwner() || widget.isAdmin;
+
+    // تعیین نام نمایشی
+    String displayName = 'کاربر ناشناس';
+    if (knowledge['hide_name'] == 0) {
+      displayName = knowledge['user_display_name']?.isNotEmpty == true 
+          ? knowledge['user_display_name'] 
+          : (knowledge['user_name'] ?? 'کاربر');
+    }
 
     return Scaffold(
       backgroundColor: isDark ? const Color(0xFF0F172A) : const Color(0xFFF5F7FA),
@@ -1270,13 +1734,24 @@ class _KnowledgeDetailPageState extends State<_KnowledgeDetailPage> {
           ),
         ),
         centerTitle: true,
+        actions: [
+          if (canDelete)
+            IconButton(
+              icon: Icon(
+                Icons.delete_outline,
+                color: Colors.red.withOpacity(0.7),
+              ),
+              onPressed: _deleteKnowledge,
+              tooltip: 'حذف',
+            ),
+        ],
       ),
       body: SingleChildScrollView(
         padding: const EdgeInsets.all(16),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            // دسته‌بندی و اطلاعات
+            // دسته‌بندی و نویسنده و تاریخ
             Row(
               children: [
                 Container(
@@ -1296,7 +1771,7 @@ class _KnowledgeDetailPageState extends State<_KnowledgeDetailPage> {
                 ),
                 const SizedBox(width: 8),
                 Text(
-                  'نویسنده: ${knowledge['user_name'] ?? 'کاربر'}',
+                  'نویسنده: $displayName',
                   style: TextStyle(
                     fontFamily: 'Peyda',
                     fontSize: 12,
@@ -1355,23 +1830,9 @@ class _KnowledgeDetailPageState extends State<_KnowledgeDetailPage> {
               ),
             const SizedBox(height: 16),
 
-            // تصویر
-            if (knowledge['image_url'] != null && knowledge['image_url'].toString().isNotEmpty)
-              Container(
-                width: double.infinity,
-                height: 200,
-                decoration: BoxDecoration(
-                  borderRadius: BorderRadius.circular(12),
-                  image: DecorationImage(
-                    image: NetworkImage(knowledge['image_url']),
-                    fit: BoxFit.cover,
-                  ),
-                ),
-              ),
-            if (knowledge['image_url'] != null && knowledge['image_url'].toString().isNotEmpty)
-              const SizedBox(height: 16),
+            // ✅ تصویر حذف شد
 
-            // متن
+            // متن اصلی
             Container(
               padding: const EdgeInsets.all(16),
               decoration: BoxDecoration(
@@ -1391,7 +1852,7 @@ class _KnowledgeDetailPageState extends State<_KnowledgeDetailPage> {
             ),
             const SizedBox(height: 16),
 
-            // آمار
+            // ✅ فقط لایک - بازدید حذف شد
             Container(
               padding: const EdgeInsets.all(16),
               decoration: BoxDecoration(
@@ -1399,15 +1860,12 @@ class _KnowledgeDetailPageState extends State<_KnowledgeDetailPage> {
                 borderRadius: BorderRadius.circular(12),
               ),
               child: Row(
-                mainAxisAlignment: MainAxisAlignment.spaceAround,
+                mainAxisAlignment: MainAxisAlignment.center,
                 children: [
-                  // لایک
                   InkWell(
                     onTap: () {
                       widget.onLike();
-                      setState(() {
-                        // به‌روزرسانی محلی
-                      });
+                      setState(() {});
                     },
                     child: Row(
                       children: [
@@ -1438,35 +1896,6 @@ class _KnowledgeDetailPageState extends State<_KnowledgeDetailPage> {
                       ],
                     ),
                   ),
-                  // بازدید
-                  Row(
-                    children: [
-                      Icon(
-                        Icons.visibility_outlined,
-                        color: isDark ? Colors.white54 : Colors.grey[500],
-                        size: 24,
-                      ),
-                      const SizedBox(width: 8),
-                      Text(
-                        '$viewCount',
-                        style: TextStyle(
-                          fontFamily: 'Peyda',
-                          fontSize: 16,
-                          fontWeight: FontWeight.w700,
-                          color: isDark ? Colors.white : Colors.grey[800],
-                        ),
-                      ),
-                      const SizedBox(width: 4),
-                      Text(
-                        'بازدید',
-                        style: TextStyle(
-                          fontFamily: 'Peyda',
-                          fontSize: 12,
-                          color: isDark ? Colors.white54 : Colors.grey[500],
-                        ),
-                      ),
-                    ],
-                  ),
                 ],
               ),
             ),
@@ -1474,25 +1903,5 @@ class _KnowledgeDetailPageState extends State<_KnowledgeDetailPage> {
         ),
       ),
     );
-  }
-
-  String _formatDate(String dateStr) {
-    try {
-      final date = DateTime.parse(dateStr);
-      final now = DateTime.now();
-      final diff = now.difference(date);
-      
-      if (diff.inDays > 0) {
-        return '${diff.inDays} روز پیش';
-      } else if (diff.inHours > 0) {
-        return '${diff.inHours} ساعت پیش';
-      } else if (diff.inMinutes > 0) {
-        return '${diff.inMinutes} دقیقه پیش';
-      } else {
-        return 'همین الان';
-      }
-    } catch (e) {
-      return dateStr;
-    }
   }
 }

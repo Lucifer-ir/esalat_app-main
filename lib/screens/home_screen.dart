@@ -1,3 +1,5 @@
+// lib/screens/home_screen.dart
+
 import 'dart:convert';
 import 'dart:typed_data';
 import 'package:flutter/material.dart';
@@ -26,7 +28,8 @@ import '../services/auth_service.dart';
 import 'auth_screen.dart';
 import 'document_screen.dart';
 import 'unverified_cars_screen.dart';
-import 'knowledge_screen.dart'; // اضافه شود
+import 'knowledge_screen.dart';
+import 'notification_screen.dart';
 
 class ArchiveDatabase {
   static final List<Map<String, dynamic>> _reports = [];
@@ -96,29 +99,27 @@ class _HomeScreenState extends State<HomeScreen> {
   List<Map<String, dynamic>> _allCarsForSearch = [];
   List<Map<String, dynamic>> _userCars = [];
 
-  // دکمه‌های بالای فرم‌ها - حذف استعلامات رسمی از این لیست
   final List<Map<String, dynamic>> _mainActions = [
     {'icon': Icons.car_crash, 'title': 'کارشناسی تصادفات', 'route': 'accident', 'color': 0xFFF97316},
     {'icon': Icons.check_circle, 'title': 'تعیین اصالت', 'route': 'authenticity', 'color': 0xFFEF4444},
     {'icon': Icons.attach_money, 'title': 'ارزیابی خسارت', 'route': 'damage', 'color': 0xFF22C55E},
     {'icon': Icons.archive, 'title': 'بایگانی کارشناسی‌ها', 'route': 'archive', 'color': 0xFF3B82F6},
-    // استعلامات رسمی به بالا منتقل شد
   ];
 
   final List<Map<String, dynamic>> _brandIcons = [
-    {'icon': Icons.directions_car, 'color': 0xFFEAB308},     // ایران خودرو
-    {'icon': Icons.directions_car, 'color': 0xFF22C55E},     // سایپا
-    {'icon': Icons.directions_car, 'color': 0xFF3B82F6},     // کرمان موتور
-    {'icon': Icons.directions_car, 'color': 0xFF8B5CF6},    // مدیران خودرو
-    {'icon': Icons.directions_car, 'color': 0xFFEF4444},     // بهمن موتور
-    {'icon': Icons.directions_car, 'color': 0xFFF97316},     // پارس خودرو
-    {'icon': Icons.two_wheeler, 'color': 0xFFEC4899},        // موتور سیکلت
-    {'icon': Icons.public, 'color': 0xFF14B8A6},             // وارداتی جدید
-    {'icon': Icons.local_shipping, 'color': 0xFFF59E0B},     // وانت و پیکاپ
-    {'icon': Icons.local_shipping, 'color': 0xFF6366F1},     // سنگین و نیمه‌سنگین (اصلاح شد)
-    {'icon': Icons.agriculture, 'color': 0xFF84CC16},        // راه‌سازی و کشاورزی (اصلاح شد)
-    {'icon': Icons.directions_bus, 'color': 0xFF06B6D4},     // اتوبوس و مینی‌بوس (اصلاح شد)
-    {'icon': Icons.more_horiz, 'color': 0xFFF472B6},         // سایر گروه‌ها
+    {'icon': Icons.directions_car, 'color': 0xFFEAB308},
+    {'icon': Icons.directions_car, 'color': 0xFF22C55E},
+    {'icon': Icons.directions_car, 'color': 0xFF3B82F6},
+    {'icon': Icons.directions_car, 'color': 0xFF8B5CF6},
+    {'icon': Icons.directions_car, 'color': 0xFFEF4444},
+    {'icon': Icons.directions_car, 'color': 0xFFF97316},
+    {'icon': Icons.two_wheeler, 'color': 0xFFEC4899},
+    {'icon': Icons.public, 'color': 0xFF14B8A6},
+    {'icon': Icons.local_shipping, 'color': 0xFFF59E0B},
+    {'icon': Icons.local_shipping, 'color': 0xFF6366F1},
+    {'icon': Icons.agriculture, 'color': 0xFF84CC16},
+    {'icon': Icons.directions_bus, 'color': 0xFF06B6D4},
+    {'icon': Icons.more_horiz, 'color': 0xFFF472B6},
   ];
 
   final String _apiUrl = 'https://esalatcar.ir/api.php';
@@ -180,6 +181,15 @@ class _HomeScreenState extends State<HomeScreen> {
     _fetchAllCarsForSearch();
     _fetchHomeData();
     _fetchUserCars();
+    
+    // ============================================================
+    // بررسی اعلان اشتراک (۳ روز یا کمتر)
+    // ============================================================
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted && _daysLeft > 0 && _daysLeft <= 3) {
+        _showSubscriptionWarningDialog();
+      }
+    });
   }
 
   Future<void> _checkSession() async {
@@ -192,14 +202,6 @@ class _HomeScreenState extends State<HomeScreen> {
           MaterialPageRoute(builder: (_) => AuthScreen()),
         );
       }
-      return;
-    }
-    
-    if (!authService.isLoggedIn && mounted) {
-      Navigator.pushReplacement(
-        context,
-        MaterialPageRoute(builder: (_) => AuthScreen()),
-      );
       return;
     }
     
@@ -271,6 +273,7 @@ class _HomeScreenState extends State<HomeScreen> {
             });
             
             await prefs.setInt('remainingDays', days);
+            await prefs.setBool('hasActiveSubscription', days > 0);
           } else {
             int days = prefs.getInt('remainingDays') ?? 0;
             if (mounted) setState(() { 
@@ -402,7 +405,6 @@ class _HomeScreenState extends State<HomeScreen> {
             setState(() {
               List<Map<String, dynamic>> tempBrands = [];
               
-              // اضافه کردن برندهای معمولی
               tempBrands.addAll(filteredGroups.asMap().entries.map((entry) {
                 int index = entry.key;
                 var group = entry.value;
@@ -421,7 +423,6 @@ class _HomeScreenState extends State<HomeScreen> {
                 };
               }).toList());
               
-              // ✅ اضافه کردن "خودروهای تایید نشده" به انتهای لیست
               tempBrands.add({
                 'name': 'خودروهای تایید نشده',
                 'icon': Icons.warning_amber_rounded,
@@ -497,7 +498,6 @@ class _HomeScreenState extends State<HomeScreen> {
     }
     
     if (title == 'مستندات تصویری') {
-      // بررسی اشتراک برای دسترسی به مستندات تصویری
       if (!_isAppPurchased && !_hasSubscription) {
         _showForceSubscriptionDialog();
         return;
@@ -517,8 +517,6 @@ class _HomeScreenState extends State<HomeScreen> {
   }
 
   void _checkAccessAndNavigate(String title, String route) {
-    // استعلامات رسمی از اینجا حذف شد چون به بالا منتقل شده
-    // بررسی خرید برنامه و اشتراک
     if (!_isAppPurchased) {
       _showForceSubscriptionDialog();
       return;
@@ -551,7 +549,6 @@ class _HomeScreenState extends State<HomeScreen> {
   
   void _handleBrandTap(String title, {bool isUnverified = false}) {
     if (isUnverified) {
-      // باز کردن صفحه لیست خودروهای تایید نشده
       Navigator.push(
         context,
         MaterialPageRoute(
@@ -585,6 +582,15 @@ class _HomeScreenState extends State<HomeScreen> {
           userPhone: _userPhone,
         )
       )
+    );
+  }
+
+  void _navigateToKnowledge() {
+    Navigator.push(
+      context,
+      MaterialPageRoute(
+        builder: (context) => const KnowledgeScreen(),
+      ),
     );
   }
 
@@ -746,6 +752,118 @@ class _HomeScreenState extends State<HomeScreen> {
     );
   }
 
+  // ============================================================
+  // دیالوگ هشدار اتمام اشتراک
+  // ============================================================
+  void _showSubscriptionWarningDialog() {
+    showDialog(
+      context: context,
+      barrierDismissible: true,
+      builder: (ctx) => Dialog(
+        backgroundColor: Colors.transparent,
+        child: Container(
+          padding: const EdgeInsets.all(24),
+          decoration: BoxDecoration(
+            color: Theme.of(context).brightness == Brightness.dark
+                ? const Color(0xFF1E293B)
+                : Colors.white,
+            borderRadius: BorderRadius.circular(24),
+          ),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Container(
+                width: 60,
+                height: 60,
+                decoration: BoxDecoration(
+                  color: Colors.orange.withOpacity(0.15),
+                  shape: BoxShape.circle,
+                ),
+                child: const Icon(
+                  Icons.warning_amber_rounded,
+                  color: Colors.orange,
+                  size: 32,
+                ),
+              ),
+              const SizedBox(height: 16),
+              Text(
+                '⚠️ هشدار اتمام اشتراک',
+                style: TextStyle(
+                  fontFamily: 'Peyda',
+                  fontSize: 18,
+                  fontWeight: FontWeight.w800,
+                  color: Theme.of(context).brightness == Brightness.dark
+                      ? Colors.white
+                      : const Color(0xFF1E293B),
+                ),
+              ),
+              const SizedBox(height: 8),
+              Text(
+                'تنها $_daysLeft روز تا پایان اشتراک شما باقی مانده است.\nلطفاً هرچه سریعتر نسبت به تمدید اشتراک خود اقدام کنید.',
+                textAlign: TextAlign.center,
+                style: TextStyle(
+                  fontFamily: 'Peyda',
+                  fontSize: 14,
+                  color: Theme.of(context).brightness == Brightness.dark
+                      ? Colors.white70
+                      : const Color(0xFF64748B),
+                  height: 1.6,
+                ),
+              ),
+              const SizedBox(height: 24),
+              Row(
+                children: [
+                  Expanded(
+                    child: OutlinedButton(
+                      onPressed: () => Navigator.pop(ctx),
+                      style: OutlinedButton.styleFrom(
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(12),
+                        ),
+                        padding: const EdgeInsets.symmetric(vertical: 12),
+                      ),
+                      child: const Text(
+                        'بعداً',
+                        style: TextStyle(fontFamily: 'Peyda'),
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: ElevatedButton(
+                      onPressed: () {
+                        Navigator.pop(ctx);
+                        Navigator.push(
+                          context,
+                          MaterialPageRoute(builder: (_) => const SubscriptionScreen()),
+                        );
+                      },
+                      style: ElevatedButton.styleFrom(
+                        backgroundColor: AppColors.primary,
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(12),
+                        ),
+                        padding: const EdgeInsets.symmetric(vertical: 12),
+                      ),
+                      child: const Text(
+                        'تمدید اشتراک',
+                        style: TextStyle(
+                          fontFamily: 'Peyda',
+                          color: Colors.white,
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
   Widget _buildServiceCard(Map<String, dynamic> item, bool isDark) {
     Color color = Color(item['color']);
     return GestureDetector(
@@ -840,7 +958,6 @@ class _HomeScreenState extends State<HomeScreen> {
                   overflow: TextOverflow.ellipsis,
                 ),
               ),
-              // ✅ حذف متن "نیاز به تایید"
             ],
           ),
         ),
@@ -848,7 +965,6 @@ class _HomeScreenState extends State<HomeScreen> {
     );
   }
 
-  // ویجت دکمه‌های بالایی (مستندات تصویری و استعلامات رسمی)
   Widget _buildTopButtons(bool isDark) {
     return Padding(
       padding: const EdgeInsets.fromLTRB(16, 8, 16, 16),
@@ -924,6 +1040,148 @@ class _HomeScreenState extends State<HomeScreen> {
     );
   }
 
+  // ============================================================
+  // ویجت بخش دانستنی‌ها
+  // ============================================================
+  Widget _buildKnowledgeSection(bool isDark) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Padding(
+          padding: const EdgeInsets.fromLTRB(16, 24, 16, 8),
+          child: Row(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            children: [
+              Text(
+                'دانستنی‌ها',
+                style: TextStyle(
+                  fontFamily: 'Peyda',
+                  fontSize: 16,
+                  fontWeight: FontWeight.w700,
+                  color: isDark ? Colors.white : Colors.grey[800],
+                ),
+              ),
+              GestureDetector(
+                onTap: _navigateToKnowledge,
+                child: Text(
+                  'مشاهده همه',
+                  style: TextStyle(
+                    fontFamily: 'Peyda',
+                    fontSize: 13,
+                    fontWeight: FontWeight.w600,
+                    color: AppColors.primary,
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
+        Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 16),
+          child: GestureDetector(
+            onTap: _navigateToKnowledge,
+            child: Container(
+              padding: const EdgeInsets.all(16),
+              decoration: BoxDecoration(
+                gradient: LinearGradient(
+                  colors: isDark
+                      ? [const Color(0xFF1E293B), const Color(0xFF2D3748)]
+                      : [Colors.white, const Color(0xFFF8FAFC)],
+                  begin: Alignment.topLeft,
+                  end: Alignment.bottomRight,
+                ),
+                borderRadius: BorderRadius.circular(16),
+                border: Border.all(
+                  color: isDark ? Colors.grey[700]! : Colors.grey[200]!,
+                  width: 1,
+                ),
+                boxShadow: [
+                  BoxShadow(
+                    color: Colors.black.withOpacity(0.04),
+                    blurRadius: 10,
+                    offset: const Offset(0, 4),
+                  ),
+                ],
+              ),
+              child: Row(
+                children: [
+                  Container(
+                    width: 50,
+                    height: 50,
+                    decoration: BoxDecoration(
+                      color: AppColors.primary.withOpacity(0.1),
+                      borderRadius: BorderRadius.circular(12),
+                    ),
+                    child: const Icon(
+                      Icons.lightbulb_outline,
+                      color: AppColors.primary,
+                      size: 28,
+                    ),
+                  ),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          'دانستنی‌های خودرویی',
+                          style: TextStyle(
+                            fontFamily: 'Peyda',
+                            fontSize: 15,
+                            fontWeight: FontWeight.w700,
+                            color: isDark ? Colors.white : Colors.grey[800],
+                          ),
+                        ),
+                        Text(
+                          'دانستنی‌های مفید و کاربردی در مورد خودرو',
+                          style: TextStyle(
+                            fontFamily: 'Peyda',
+                            fontSize: 12,
+                            color: isDark ? Colors.white54 : Colors.grey[600],
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                  Icon(
+                    Icons.arrow_forward_ios,
+                    size: 16,
+                    color: isDark ? Colors.white38 : Colors.grey[400],
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+        const SizedBox(height: 8),
+      ],
+    );
+  }
+
+  // ============================================================
+  // ویجت آیکون هدر با نشانگر اعلان
+  // ============================================================
+  Widget _buildHeaderIcon({required IconData icon, required VoidCallback onTap}) {
+    return GestureDetector(
+      onTap: onTap,
+      child: Container(
+        width: 40,
+        height: 40,
+        decoration: BoxDecoration(
+          color: Colors.white.withOpacity(0.15),
+          shape: BoxShape.circle,
+        ),
+        child: Center(
+          child: Icon(
+            icon,
+            color: Colors.white,
+            size: 20,
+          ),
+        ),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     if (_checkingLock) {
@@ -952,7 +1210,6 @@ class _HomeScreenState extends State<HomeScreen> {
     return Scaffold(
       backgroundColor: isDark ? const Color(0xFF0F172A) : const Color(0xFFF5F7FA),
       appBar: PreferredSize(
-        // ✅ افزایش ارتفاع هدر به اندازه ۲۰ درصد بیشتر (از 120 به 144)
         preferredSize: const Size.fromHeight(75),
         child: Container(
           padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
@@ -1003,9 +1260,67 @@ class _HomeScreenState extends State<HomeScreen> {
                       onTap: _toggleTheme,
                     ),
                     const SizedBox(width: 4),
-                    _buildHeaderIcon(
-                      icon: Icons.notifications,
-                      onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const NotificationsScreen())),
+                    // ============================================================
+                    // آیکون اعلان با نشانگر هشدار
+                    // ============================================================
+                    Stack(
+                      children: [
+                        _buildHeaderIcon(
+                          icon: Icons.notifications,
+                          onTap: () => Navigator.push(
+                            context, 
+                            MaterialPageRoute(builder: (_) => const NotificationScreen())
+                          ),
+                        ),
+                        // اگر اشتراک در حال اتمام است (۳ روز یا کمتر) نشانگر قرمز نمایش داده شود
+                        if (_daysLeft > 0 && _daysLeft <= 3)
+                          Positioned(
+                            right: 4,
+                            top: 4,
+                            child: Container(
+                              width: 12,
+                              height: 12,
+                              decoration: const BoxDecoration(
+                                color: Colors.red,
+                                shape: BoxShape.circle,
+                              ),
+                              child: Center(
+                                child: Text(
+                                  '${_daysLeft == 3 ? '3' : _daysLeft == 2 ? '2' : '1'}',
+                                  style: const TextStyle(
+                                    fontSize: 7,
+                                    color: Colors.white,
+                                    fontWeight: FontWeight.w700,
+                                  ),
+                                ),
+                              ),
+                            ),
+                          ),
+                        // اگر اشتراک منقضی شده نشانگر قرمز با علامت !
+                        if (_daysLeft == 0 && !_hasSubscription)
+                          Positioned(
+                            right: 4,
+                            top: 4,
+                            child: Container(
+                              width: 12,
+                              height: 12,
+                              decoration: const BoxDecoration(
+                                color: Colors.red,
+                                shape: BoxShape.circle,
+                              ),
+                              child: const Center(
+                                child: Text(
+                                  '!',
+                                  style: TextStyle(
+                                    fontSize: 9,
+                                    color: Colors.white,
+                                    fontWeight: FontWeight.w700,
+                                  ),
+                                ),
+                              ),
+                            ),
+                          ),
+                      ],
                     ),
                     const SizedBox(width: 4),
                     _buildHeaderIcon(
@@ -1125,34 +1440,12 @@ class _HomeScreenState extends State<HomeScreen> {
     );
   }
 
-  Widget _buildHeaderIcon({required IconData icon, required VoidCallback onTap}) {
-    return GestureDetector(
-      onTap: onTap,
-      child: Container(
-        width: 40,
-        height: 40,
-        decoration: BoxDecoration(
-          color: Colors.white.withOpacity(0.15),
-          shape: BoxShape.circle,
-        ),
-        child: Center(
-          child: Icon(
-            icon,
-            color: Colors.white,
-            size: 20,
-          ),
-        ),
-      ),
-    );
-  }
-
   Widget _buildMobileLayout(bool isDark, ThemeData theme) {
     return SingleChildScrollView(
       padding: const EdgeInsets.only(bottom: 30),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          // دکمه‌های بالایی (مستندات تصویری و استعلامات رسمی)
           _buildTopButtons(isDark),
           
           Padding(
@@ -1183,8 +1476,14 @@ class _HomeScreenState extends State<HomeScreen> {
               },
             ),
           ),
+          
+          // ============================================================
+          // بخش دانستنی‌ها
+          // ============================================================
+          _buildKnowledgeSection(isDark),
+          
           Padding(
-            padding: const EdgeInsets.fromLTRB(16, 24, 16, 8),
+            padding: const EdgeInsets.fromLTRB(16, 8, 16, 8),
             child: Text(
               'برندهای خودرو',
               style: TextStyle(
@@ -1530,7 +1829,6 @@ class _HomeScreenState extends State<HomeScreen> {
                   ),
                 ),
                 const SizedBox(height: 24),
-                // دکمه‌های بالایی در نسخه دسکتاپ
                 _buildTopButtons(isDark),
                 const SizedBox(height: 16),
                 ..._mainActions.map((item) => Padding(
@@ -1603,6 +1901,110 @@ class _HomeScreenState extends State<HomeScreen> {
                       ),
                     ),
                   ),
+
+                  // ============================================================
+                  // بخش دانستنی‌ها در نسخه دسکتاپ
+                  // ============================================================
+                  Row(
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    children: [
+                      Text(
+                        '📚 دانستنی‌ها',
+                        style: theme.textTheme.titleMedium?.copyWith(
+                          fontFamily: 'Peyda',
+                          fontWeight: FontWeight.w800,
+                        ),
+                      ),
+                      TextButton(
+                        onPressed: _navigateToKnowledge,
+                        child: const Text(
+                          'مشاهده همه',
+                          style: TextStyle(
+                            fontFamily: 'Peyda',
+                            color: AppColors.primary,
+                            fontWeight: FontWeight.w600,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 16),
+                  GestureDetector(
+                    onTap: _navigateToKnowledge,
+                    child: Container(
+                      padding: const EdgeInsets.all(20),
+                      decoration: BoxDecoration(
+                        gradient: LinearGradient(
+                          colors: isDark
+                              ? [const Color(0xFF1E293B), const Color(0xFF2D3748)]
+                              : [Colors.white, const Color(0xFFF8FAFC)],
+                          begin: Alignment.topLeft,
+                          end: Alignment.bottomRight,
+                        ),
+                        borderRadius: BorderRadius.circular(16),
+                        border: Border.all(
+                          color: isDark ? Colors.grey[700]! : Colors.grey[200]!,
+                          width: 1,
+                        ),
+                        boxShadow: [
+                          BoxShadow(
+                            color: Colors.black.withOpacity(0.04),
+                            blurRadius: 10,
+                            offset: const Offset(0, 4),
+                          ),
+                        ],
+                      ),
+                      child: Row(
+                        children: [
+                          Container(
+                            width: 60,
+                            height: 60,
+                            decoration: BoxDecoration(
+                              color: AppColors.primary.withOpacity(0.1),
+                              borderRadius: BorderRadius.circular(14),
+                            ),
+                            child: const Icon(
+                              Icons.lightbulb_outline,
+                              color: AppColors.primary,
+                              size: 32,
+                            ),
+                          ),
+                          const SizedBox(width: 16),
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(
+                                  'دانستنی‌های خودرویی',
+                                  style: TextStyle(
+                                    fontFamily: 'Peyda',
+                                    fontSize: 18,
+                                    fontWeight: FontWeight.w700,
+                                    color: isDark ? Colors.white : Colors.grey[800],
+                                  ),
+                                ),
+                                Text(
+                                  'دانستنی‌های مفید و کاربردی در مورد خودرو',
+                                  style: TextStyle(
+                                    fontFamily: 'Peyda',
+                                    fontSize: 14,
+                                    color: isDark ? Colors.white54 : Colors.grey[600],
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                          Icon(
+                            Icons.arrow_forward_ios,
+                            size: 20,
+                            color: isDark ? Colors.white38 : Colors.grey[400],
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                  const SizedBox(height: 32),
+                  // ============================================================
 
                   Text(
                     'برندهای خودرو',
@@ -1944,7 +2346,6 @@ class _HomeScreenState extends State<HomeScreen> {
                           color: isDark ? Colors.white : Colors.grey[800],
                         ),
                       ),
-                      // ✅ حذف متن "نیاز به تایید"
                     ],
                   ),
                 ),
@@ -2010,7 +2411,6 @@ class _HomeScreenState extends State<HomeScreen> {
     );
   }
 }
-
 
 class NotificationsScreen extends StatelessWidget {
   const NotificationsScreen({Key? key}) : super(key: key);
