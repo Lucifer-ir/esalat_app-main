@@ -26,9 +26,11 @@ class UnverifiedCarsScreen extends StatefulWidget {
 
 class _UnverifiedCarsScreenState extends State<UnverifiedCarsScreen> {
   List<Map<String, dynamic>> _unverifiedCars = [];
+  List<Map<String, dynamic>> _filteredCars = [];
   bool _isLoading = true;
   final Set<int> _expandedCards = {};
   String? _currentUserId;
+  final TextEditingController _searchController = TextEditingController();
 
   final Map<String, String> _fieldTitles = {
     'inspection_date': 'تاریخ بازدید',
@@ -57,6 +59,7 @@ class _UnverifiedCarsScreenState extends State<UnverifiedCarsScreen> {
   void initState() {
     super.initState();
     _getCurrentUserId();
+    _searchController.addListener(_filterCars);
   }
 
   Future<void> _getCurrentUserId() async {
@@ -84,32 +87,32 @@ class _UnverifiedCarsScreenState extends State<UnverifiedCarsScreen> {
         final data = jsonDecode(response.body);
         if (data['success'] == true && mounted) {
           setState(() {
-            // ✅ مرتب‌سازی بر اساس جدیدترین ثبت (id یا created_at)
             List<Map<String, dynamic>> cars = List<Map<String, dynamic>>.from(data['data'] ?? []);
             cars.sort((a, b) {
-              // اولویت با created_at اگر وجود داشته باشد
               String? dateA = a['created_at']?.toString();
               String? dateB = b['created_at']?.toString();
               if (dateA != null && dateB != null) {
-                return dateB.compareTo(dateA); // جدیدترین اول
+                return dateB.compareTo(dateA);
               }
-              // در غیر این صورت بر اساس id
               int idA = int.tryParse(a['id']?.toString() ?? '0') ?? 0;
               int idB = int.tryParse(b['id']?.toString() ?? '0') ?? 0;
-              return idB.compareTo(idA); // بزرگترین id (جدیدترین) اول
+              return idB.compareTo(idA);
             });
             _unverifiedCars = cars;
+            _filteredCars = List<Map<String, dynamic>>.from(cars);
             _isLoading = false;
           });
         } else {
           setState(() {
             _unverifiedCars = [];
+            _filteredCars = [];
             _isLoading = false;
           });
         }
       } else {
         setState(() {
           _unverifiedCars = [];
+          _filteredCars = [];
           _isLoading = false;
         });
       }
@@ -117,9 +120,44 @@ class _UnverifiedCarsScreenState extends State<UnverifiedCarsScreen> {
       debugPrint("Error fetching unverified cars: $e");
       setState(() {
         _unverifiedCars = [];
+        _filteredCars = [];
         _isLoading = false;
       });
     }
+  }
+
+  void _filterCars() {
+    final query = _searchController.text.trim().toLowerCase();
+    
+    setState(() {
+      if (query.isEmpty) {
+        _filteredCars = List<Map<String, dynamic>>.from(_unverifiedCars);
+      } else {
+        _filteredCars = _unverifiedCars.where((car) {
+          final carName = (car['car_name'] ?? '').toLowerCase();
+          final carModel = (car['car_model'] ?? '').toLowerCase();
+          final carColor = (car['car_color'] ?? '').toLowerCase();
+          final policeNumber = (car['police_number'] ?? '').toLowerCase();
+          final engineNumber = (car['engine_number'] ?? '').toLowerCase();
+          final chassisNumber = (car['chassis_number'] ?? '').toLowerCase();
+          final expertName = (car['expert_name'] ?? '').toLowerCase();
+          final location = (car['location'] ?? '').toLowerCase();
+          final inspectionDate = (car['inspection_date'] ?? '').toLowerCase();
+          final description = (car['description'] ?? '').toLowerCase();
+          
+          return carName.contains(query) ||
+                 carModel.contains(query) ||
+                 carColor.contains(query) ||
+                 policeNumber.contains(query) ||
+                 engineNumber.contains(query) ||
+                 chassisNumber.contains(query) ||
+                 expertName.contains(query) ||
+                 location.contains(query) ||
+                 inspectionDate.contains(query) ||
+                 description.contains(query);
+        }).toList();
+      }
+    });
   }
 
   bool _isOwner(Map<String, dynamic> car) {
@@ -230,6 +268,12 @@ class _UnverifiedCarsScreenState extends State<UnverifiedCarsScreen> {
   }
 
   @override
+  void dispose() {
+    _searchController.dispose();
+    super.dispose();
+  }
+
+  @override
   Widget build(BuildContext context) {
     final bool isDark = Theme.of(context).brightness == Brightness.dark;
 
@@ -257,11 +301,69 @@ class _UnverifiedCarsScreenState extends State<UnverifiedCarsScreen> {
           ),
         ],
       ),
-      body: _isLoading
-          ? const Center(child: CircularProgressIndicator())
-          : _unverifiedCars.isEmpty
-              ? _buildEmptyState(isDark)
-              : _buildCarsList(isDark),
+      body: Column(
+        children: [
+          // ============================================================
+          // فیلد جستجو - زیر هدر اصلی
+          // ============================================================
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 16, 16, 8),
+            child: TextField(
+              controller: _searchController,
+              textDirection: TextDirection.rtl,
+              decoration: InputDecoration(
+                hintText: 'جستجو در خودروهای تایید نشده...',
+                hintStyle: TextStyle(
+                  fontFamily: 'Peyda',
+                  color: isDark ? Colors.white38 : Colors.grey[400],
+                ),
+                prefixIcon: Icon(
+                  Icons.search,
+                  color: isDark ? Colors.white54 : Colors.grey[600],
+                ),
+                suffixIcon: _searchController.text.isNotEmpty
+                    ? IconButton(
+                        icon: Icon(
+                          Icons.clear,
+                          color: isDark ? Colors.white54 : Colors.grey[600],
+                        ),
+                        onPressed: () {
+                          _searchController.clear();
+                        },
+                      )
+                    : null,
+                filled: true,
+                fillColor: isDark ? const Color(0xFF1E293B) : Colors.white,
+                border: OutlineInputBorder(
+                  borderRadius: BorderRadius.circular(12),
+                  borderSide: BorderSide.none,
+                ),
+                focusedBorder: OutlineInputBorder(
+                  borderRadius: BorderRadius.circular(12),
+                  borderSide: const BorderSide(color: AppColors.primary, width: 2),
+                ),
+              ),
+              style: TextStyle(
+                fontFamily: 'Peyda',
+                color: isDark ? Colors.white : Colors.grey[800],
+              ),
+            ),
+          ),
+          
+          const SizedBox(height: 4),
+          
+          // ============================================================
+          // لیست خودروها
+          // ============================================================
+          Expanded(
+            child: _isLoading
+                ? const Center(child: CircularProgressIndicator())
+                : _filteredCars.isEmpty
+                    ? _buildEmptyState(isDark)
+                    : _buildCarsList(isDark),
+          ),
+        ],
+      ),
       floatingActionButton: FloatingActionButton(
         onPressed: () {
           Navigator.push(
@@ -286,6 +388,8 @@ class _UnverifiedCarsScreenState extends State<UnverifiedCarsScreen> {
   }
 
   Widget _buildEmptyState(bool isDark) {
+    bool hasSearch = _searchController.text.trim().isNotEmpty;
+    
     return Center(
       child: Padding(
         padding: const EdgeInsets.all(24),
@@ -293,13 +397,15 @@ class _UnverifiedCarsScreenState extends State<UnverifiedCarsScreen> {
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
             Icon(
-              Icons.check_circle_outline,
+              hasSearch ? Icons.search_off : Icons.check_circle_outline,
               size: 72,
               color: isDark ? Colors.white24 : Colors.grey[400],
             ),
             const SizedBox(height: 16),
             Text(
-              'هیچ خودروی تایید نشده‌ای وجود ندارد',
+              hasSearch 
+                  ? 'نتیجه‌ای برای جستجوی شما یافت نشد'
+                  : 'هیچ خودروی تایید نشده‌ای وجود ندارد',
               style: TextStyle(
                 fontFamily: 'Peyda',
                 fontSize: 18,
@@ -309,13 +415,28 @@ class _UnverifiedCarsScreenState extends State<UnverifiedCarsScreen> {
             ),
             const SizedBox(height: 8),
             Text(
-              'برای ثبت خودروی جدید، روی دکمه + کلیک کنید',
+              hasSearch
+                  ? 'لطفاً عبارت دیگری را جستجو کنید'
+                  : 'برای ثبت خودروی جدید، روی دکمه + کلیک کنید',
               style: TextStyle(
                 fontFamily: 'Peyda',
                 fontSize: 14,
                 color: isDark ? Colors.white54 : Colors.grey[600],
               ),
             ),
+            if (hasSearch)
+              TextButton(
+                onPressed: () {
+                  _searchController.clear();
+                },
+                child: const Text(
+                  'پاک کردن جستجو',
+                  style: TextStyle(
+                    fontFamily: 'Peyda',
+                    color: AppColors.primary,
+                  ),
+                ),
+              ),
           ],
         ),
       ),
@@ -324,15 +445,13 @@ class _UnverifiedCarsScreenState extends State<UnverifiedCarsScreen> {
 
   Widget _buildCarsList(bool isDark) {
     return ListView.builder(
-      padding: const EdgeInsets.only(top: 16, bottom: 80),
-      itemCount: _unverifiedCars.length,
+      padding: const EdgeInsets.only(top: 8, bottom: 80),
+      itemCount: _filteredCars.length,
       itemBuilder: (context, index) {
-        final car = _unverifiedCars[index];
+        final car = _filteredCars[index];
         bool isExpanded = _expandedCards.contains(index);
         bool isOwner = _isOwner(car);
         bool isAdmin = _isAdmin();
-        
-        // ✅ نمایش دکمه حذف فقط برای صاحب خودرو یا ادمین
         bool canDelete = isOwner || isAdmin;
         
         return Container(
@@ -505,7 +624,6 @@ class _UnverifiedCarsScreenState extends State<UnverifiedCarsScreen> {
                         spacing: 8,
                         runSpacing: 8,
                         children: [
-                          // ✅ دکمه ویرایش فقط برای صاحب خودرو
                           if (isOwner)
                             _buildActionChip(
                               label: 'ویرایش',
@@ -524,14 +642,12 @@ class _UnverifiedCarsScreenState extends State<UnverifiedCarsScreen> {
                                 });
                               },
                             ),
-                          // ✅ دکمه اشتراک‌گذاری برای همه کاربران
                           _buildActionChip(
                             label: 'اشتراک',
                             icon: Icons.share_outlined,
                             color: const Color(0xFF2457A8),
                             onTap: () => Share.share(_buildShareText(car)),
                           ),
-                          // ✅ دکمه حذف فقط برای صاحب خودرو یا ادمین
                           if (canDelete)
                             _buildActionChip(
                               label: 'حذف',

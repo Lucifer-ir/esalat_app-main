@@ -47,8 +47,9 @@ class InfoPage extends StatelessWidget {
   }
 
   Widget _buildSectionCard(InfoSection section, bool isDark, ThemeData theme) {
-    // تشخیص اینکه آیا محتوا شامل لینک است
-    bool isPhoneNumber = section.content.contains('📱') || section.content.contains('۰۹');
+    // استخراج شماره تلفن از محتوا
+    String? extractedPhone = _extractPhoneNumber(section.content);
+    bool isPhoneNumber = extractedPhone != null;
     bool isLink = section.content.contains('www.') || section.content.contains('http');
 
     return Container(
@@ -86,7 +87,7 @@ class InfoPage extends StatelessWidget {
             ],
           ),
           const SizedBox(height: 12),
-          if (section.isClickable)
+          if (section.isClickable && section.onTap != null)
             GestureDetector(
               onTap: section.onTap,
               child: Container(
@@ -126,11 +127,7 @@ class InfoPage extends StatelessWidget {
             // نمایش شماره تلفن به صورت قابل کلیک
             GestureDetector(
               onTap: () {
-                // استخراج شماره از متن
-                final phoneMatch = RegExp(r'(\d{11})').firstMatch(section.content);
-                if (phoneMatch != null) {
-                  _launchPhone(phoneMatch.group(0)!);
-                }
+                _launchPhone(extractedPhone!);
               },
               child: Container(
                 padding: const EdgeInsets.all(12),
@@ -181,16 +178,54 @@ class InfoPage extends StatelessWidget {
     );
   }
 
+  // تابع استخراج شماره تلفن از متن
+  String? _extractPhoneNumber(String text) {
+    // پشتیبانی از فرمت‌های مختلف شماره تلفن
+    final patterns = [
+      r'(0|\+98|0098)?9[0-9]{9}', // شماره موبایل با فرمت های مختلف
+      r'(0|\+98|0098)[1-8][0-9]{9}', // شماره ثابت
+      r'0[1-8][0-9]{9}', // شماره ثابت با صفر
+    ];
+    
+    for (var pattern in patterns) {
+      final regex = RegExp(pattern);
+      final match = regex.firstMatch(text);
+      if (match != null) {
+        String phone = match.group(0)!;
+        // اگر شماره با 0 شروع نشده و با +98 یا 0098 شروع شده، آن را به فرمت مناسب تبدیل کنید
+        if (phone.startsWith('+98')) {
+          phone = '0' + phone.substring(3);
+        } else if (phone.startsWith('0098')) {
+          phone = '0' + phone.substring(4);
+        }
+        return phone;
+      }
+    }
+    return null;
+  }
+
   void _launchPhone(String phone) async {
-    // حذف کاراکترهای غیرعددی از شماره
-    final cleanPhone = phone.replaceAll(RegExp(r'[^0-9]'), '');
-    final Uri uri = Uri.parse('tel:$cleanPhone');
+    // حذف کاراکترهای غیرعددی از شماره (فقط اعداد و +)
+    final cleanPhone = phone.replaceAll(RegExp(r'[^0-9+]'), '');
+    
+    // اگر شماره با 0 شروع می‌شود و + ندارد، +98 را اضافه کنید
+    String finalPhone = cleanPhone;
+    if (cleanPhone.startsWith('0') && !cleanPhone.startsWith('+')) {
+      finalPhone = '+98' + cleanPhone.substring(1);
+    }
+    
+    final Uri uri = Uri.parse('tel:$finalPhone');
     
     try {
       if (await canLaunchUrl(uri)) {
         await launchUrl(uri, mode: LaunchMode.externalApplication);
       } else {
         debugPrint('Cannot launch phone: $uri');
+        // تلاش با فرمت ساده تر
+        final simpleUri = Uri.parse('tel:$cleanPhone');
+        if (await canLaunchUrl(simpleUri)) {
+          await launchUrl(simpleUri, mode: LaunchMode.externalApplication);
+        }
       }
     } catch (e) {
       debugPrint('Error launching phone: $e');
@@ -234,8 +269,16 @@ class AboutUsScreen extends StatelessWidget {
   }
 
   void _launchPhone(String phone) async {
-    final cleanPhone = phone.replaceAll(RegExp(r'[^0-9]'), '');
-    final Uri uri = Uri.parse('tel:$cleanPhone');
+    // حذف کاراکترهای غیرعددی از شماره (فقط اعداد و +)
+    final cleanPhone = phone.replaceAll(RegExp(r'[^0-9+]'), '');
+    
+    // اگر شماره با 0 شروع می‌شود و + ندارد، +98 را اضافه کنید
+    String finalPhone = cleanPhone;
+    if (cleanPhone.startsWith('0') && !cleanPhone.startsWith('+')) {
+      finalPhone = '+98' + cleanPhone.substring(1);
+    }
+    
+    final Uri uri = Uri.parse('tel:$finalPhone');
     try {
       if (await canLaunchUrl(uri)) {
         await launchUrl(uri, mode: LaunchMode.externalApplication);
@@ -298,8 +341,16 @@ class ContactUsScreen extends StatelessWidget {
   const ContactUsScreen({Key? key}) : super(key: key);
 
   void _launchPhone(String phone) async {
-    final cleanPhone = phone.replaceAll(RegExp(r'[^0-9]'), '');
-    final Uri uri = Uri.parse('tel:$cleanPhone');
+    // حذف کاراکترهای غیرعددی از شماره (فقط اعداد و +)
+    final cleanPhone = phone.replaceAll(RegExp(r'[^0-9+]'), '');
+    
+    // اگر شماره با 0 شروع می‌شود و + ندارد، +98 را اضافه کنید
+    String finalPhone = cleanPhone;
+    if (cleanPhone.startsWith('0') && !cleanPhone.startsWith('+')) {
+      finalPhone = '+98' + cleanPhone.substring(1);
+    }
+    
+    final Uri uri = Uri.parse('tel:$finalPhone');
     
     try {
       if (await canLaunchUrl(uri)) {

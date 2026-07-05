@@ -587,7 +587,23 @@ class _HomeScreenState extends State<HomeScreen> {
     );
   }
 
+  // ============================================================
+  // تابع ناوبری به دانستنی‌ها - با بررسی اشتراک
+  // ============================================================
   void _navigateToKnowledge() {
+    // بررسی خرید اپلیکیشن
+    if (!_isAppPurchased) {
+      _showForceSubscriptionDialog();
+      return;
+    }
+    
+    // بررسی اشتراک فعال
+    if (!_hasSubscription) {
+      _showForceSubscriptionDialog();
+      return;
+    }
+    
+    // باز کردن صفحه دانستنی‌ها
     Navigator.push(
       context,
       MaterialPageRoute(
@@ -1105,7 +1121,7 @@ class _HomeScreenState extends State<HomeScreen> {
   }
 
   // ============================================================
-  // ویجت بخش دانستنی‌ها - با پس‌زمینه بنفش
+  // ویجت بخش دانستنی‌ها - با پس‌زمینه بنفش (اصلاح شده با بررسی اشتراک)
   // ============================================================
   Widget _buildKnowledgeSection(bool isDark) {
     return Column(
@@ -1950,7 +1966,7 @@ class _HomeScreenState extends State<HomeScreen> {
                   ),
 
                   // ============================================================
-                  // بخش دانستنی‌ها در نسخه دسکتاپ
+                  // بخش دانستنی‌ها در نسخه دسکتاپ (اصلاح شده با بررسی اشتراک)
                   // ============================================================
                   Row(
                     mainAxisAlignment: MainAxisAlignment.spaceBetween,
