@@ -182,9 +182,6 @@ class _HomeScreenState extends State<HomeScreen> {
     _fetchHomeData();
     _fetchUserCars();
     
-    // ============================================================
-    // بررسی اعلان اشتراک (۳ روز یا کمتر)
-    // ============================================================
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (mounted && _daysLeft > 0 && _daysLeft <= 3) {
         _showSubscriptionWarningDialog();
@@ -425,9 +422,10 @@ class _HomeScreenState extends State<HomeScreen> {
               
               tempBrands.add({
                 'name': 'خودروهای تایید نشده',
-                'icon': Icons.warning_amber_rounded,
+                'icon': Icons.lock_outline,
                 'color': 0xFFEF4444,
                 'isUnverified': true,
+                'requiresSubscription': true,
               });
               
               _carBrands = tempBrands;
@@ -549,6 +547,10 @@ class _HomeScreenState extends State<HomeScreen> {
   
   void _handleBrandTap(String title, {bool isUnverified = false}) {
     if (isUnverified) {
+      if (!_hasSubscription) {
+        _showForceSubscriptionDialog();
+        return;
+      }
       Navigator.push(
         context,
         MaterialPageRoute(
@@ -752,9 +754,6 @@ class _HomeScreenState extends State<HomeScreen> {
     );
   }
 
-  // ============================================================
-  // دیالوگ هشدار اتمام اشتراک
-  // ============================================================
   void _showSubscriptionWarningDialog() {
     showDialog(
       context: context,
@@ -910,6 +909,9 @@ class _HomeScreenState extends State<HomeScreen> {
     );
   }
 
+  // ============================================================
+  // کارت برند - فقط یک آیکون (بدون دایره اضافی)
+  // ============================================================
   Widget _buildBrandCard(Map<String, dynamic> item, bool isDark) {
     Color color = Color(item['color']);
     bool isUnverified = item['isUnverified'] ?? false;
@@ -959,6 +961,68 @@ class _HomeScreenState extends State<HomeScreen> {
                 ),
               ),
             ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  // ============================================================
+  // کارت برند دسکتاپ - فقط یک آیکون (بدون دایره اضافی)
+  // ============================================================
+  Widget _buildBrandCardDesktop(Map<String, dynamic> item, bool isDark, ThemeData theme) {
+    Color color = Color(item['color']);
+    bool isUnverified = item['isUnverified'] ?? false;
+    
+    return Container(
+      decoration: BoxDecoration(
+        color: isDark ? const Color(0xFF1E293B) : Colors.white,
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(
+          color: isUnverified 
+              ? Colors.red.withOpacity(0.5) 
+              : (isDark ? Colors.grey[800]! : Colors.grey[200]!),
+          width: isUnverified ? 2 : 1,
+        ),
+      ),
+      child: Material(
+        color: Colors.transparent,
+        child: InkWell(
+          onTap: () => _handleBrandTap(item['name'], isUnverified: isUnverified),
+          borderRadius: BorderRadius.circular(12),
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+            child: Row(
+              textDirection: TextDirection.rtl,
+              children: [
+                Container(
+                  width: 40,
+                  height: 40,
+                  decoration: BoxDecoration(
+                    color: Color(item['color']).withOpacity(0.1),
+                    borderRadius: BorderRadius.circular(8),
+                  ),
+                  child: Icon(item['icon'], color: Color(item['color']), size: 22),
+                ),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        item['name'],
+                        style: TextStyle(
+                          fontFamily: 'Peyda',
+                          fontSize: 14,
+                          fontWeight: FontWeight.w600,
+                          color: isDark ? Colors.white : Colors.grey[800],
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ],
+            ),
           ),
         ),
       ),
@@ -1041,7 +1105,7 @@ class _HomeScreenState extends State<HomeScreen> {
   }
 
   // ============================================================
-  // ویجت بخش دانستنی‌ها
+  // ویجت بخش دانستنی‌ها - با پس‌زمینه بنفش
   // ============================================================
   Widget _buildKnowledgeSection(bool isDark) {
     return Column(
@@ -1083,23 +1147,17 @@ class _HomeScreenState extends State<HomeScreen> {
             child: Container(
               padding: const EdgeInsets.all(16),
               decoration: BoxDecoration(
-                gradient: LinearGradient(
-                  colors: isDark
-                      ? [const Color(0xFF1E293B), const Color(0xFF2D3748)]
-                      : [Colors.white, const Color(0xFFF8FAFC)],
+                gradient: const LinearGradient(
+                  colors: [Color(0xFF6D28D9), Color(0xFF7C3AED)],
                   begin: Alignment.topLeft,
                   end: Alignment.bottomRight,
                 ),
                 borderRadius: BorderRadius.circular(16),
-                border: Border.all(
-                  color: isDark ? Colors.grey[700]! : Colors.grey[200]!,
-                  width: 1,
-                ),
                 boxShadow: [
                   BoxShadow(
-                    color: Colors.black.withOpacity(0.04),
-                    blurRadius: 10,
-                    offset: const Offset(0, 4),
+                    color: const Color(0xFF6D28D9).withOpacity(0.3),
+                    blurRadius: 15,
+                    offset: const Offset(0, 6),
                   ),
                 ],
               ),
@@ -1109,12 +1167,12 @@ class _HomeScreenState extends State<HomeScreen> {
                     width: 50,
                     height: 50,
                     decoration: BoxDecoration(
-                      color: AppColors.primary.withOpacity(0.1),
+                      color: Colors.white.withOpacity(0.15),
                       borderRadius: BorderRadius.circular(12),
                     ),
                     child: const Icon(
                       Icons.lightbulb_outline,
-                      color: AppColors.primary,
+                      color: Colors.white,
                       size: 28,
                     ),
                   ),
@@ -1129,7 +1187,7 @@ class _HomeScreenState extends State<HomeScreen> {
                             fontFamily: 'Peyda',
                             fontSize: 15,
                             fontWeight: FontWeight.w700,
-                            color: isDark ? Colors.white : Colors.grey[800],
+                            color: Colors.white,
                           ),
                         ),
                         Text(
@@ -1137,7 +1195,7 @@ class _HomeScreenState extends State<HomeScreen> {
                           style: TextStyle(
                             fontFamily: 'Peyda',
                             fontSize: 12,
-                            color: isDark ? Colors.white54 : Colors.grey[600],
+                            color: Colors.white.withOpacity(0.8),
                           ),
                         ),
                       ],
@@ -1146,7 +1204,7 @@ class _HomeScreenState extends State<HomeScreen> {
                   Icon(
                     Icons.arrow_forward_ios,
                     size: 16,
-                    color: isDark ? Colors.white38 : Colors.grey[400],
+                    color: Colors.white.withOpacity(0.6),
                   ),
                 ],
               ),
@@ -1158,9 +1216,6 @@ class _HomeScreenState extends State<HomeScreen> {
     );
   }
 
-  // ============================================================
-  // ویجت آیکون هدر با نشانگر اعلان
-  // ============================================================
   Widget _buildHeaderIcon({required IconData icon, required VoidCallback onTap}) {
     return GestureDetector(
       onTap: onTap,
@@ -1260,9 +1315,6 @@ class _HomeScreenState extends State<HomeScreen> {
                       onTap: _toggleTheme,
                     ),
                     const SizedBox(width: 4),
-                    // ============================================================
-                    // آیکون اعلان با نشانگر هشدار
-                    // ============================================================
                     Stack(
                       children: [
                         _buildHeaderIcon(
@@ -1272,7 +1324,6 @@ class _HomeScreenState extends State<HomeScreen> {
                             MaterialPageRoute(builder: (_) => const NotificationScreen())
                           ),
                         ),
-                        // اگر اشتراک در حال اتمام است (۳ روز یا کمتر) نشانگر قرمز نمایش داده شود
                         if (_daysLeft > 0 && _daysLeft <= 3)
                           Positioned(
                             right: 4,
@@ -1296,7 +1347,6 @@ class _HomeScreenState extends State<HomeScreen> {
                               ),
                             ),
                           ),
-                        // اگر اشتراک منقضی شده نشانگر قرمز با علامت !
                         if (_daysLeft == 0 && !_hasSubscription)
                           Positioned(
                             right: 4,
@@ -1477,9 +1527,6 @@ class _HomeScreenState extends State<HomeScreen> {
             ),
           ),
           
-          // ============================================================
-          // بخش دانستنی‌ها
-          // ============================================================
           _buildKnowledgeSection(isDark),
           
           Padding(
@@ -1910,9 +1957,11 @@ class _HomeScreenState extends State<HomeScreen> {
                     children: [
                       Text(
                         '📚 دانستنی‌ها',
-                        style: theme.textTheme.titleMedium?.copyWith(
+                        style: TextStyle(
                           fontFamily: 'Peyda',
                           fontWeight: FontWeight.w800,
+                          fontSize: 18,
+                          color: isDark ? Colors.white : Colors.grey[800],
                         ),
                       ),
                       TextButton(
@@ -1934,23 +1983,17 @@ class _HomeScreenState extends State<HomeScreen> {
                     child: Container(
                       padding: const EdgeInsets.all(20),
                       decoration: BoxDecoration(
-                        gradient: LinearGradient(
-                          colors: isDark
-                              ? [const Color(0xFF1E293B), const Color(0xFF2D3748)]
-                              : [Colors.white, const Color(0xFFF8FAFC)],
+                        gradient: const LinearGradient(
+                          colors: [Color(0xFF6D28D9), Color(0xFF7C3AED)],
                           begin: Alignment.topLeft,
                           end: Alignment.bottomRight,
                         ),
                         borderRadius: BorderRadius.circular(16),
-                        border: Border.all(
-                          color: isDark ? Colors.grey[700]! : Colors.grey[200]!,
-                          width: 1,
-                        ),
                         boxShadow: [
                           BoxShadow(
-                            color: Colors.black.withOpacity(0.04),
-                            blurRadius: 10,
-                            offset: const Offset(0, 4),
+                            color: const Color(0xFF6D28D9).withOpacity(0.3),
+                            blurRadius: 20,
+                            offset: const Offset(0, 8),
                           ),
                         ],
                       ),
@@ -1960,12 +2003,12 @@ class _HomeScreenState extends State<HomeScreen> {
                             width: 60,
                             height: 60,
                             decoration: BoxDecoration(
-                              color: AppColors.primary.withOpacity(0.1),
+                              color: Colors.white.withOpacity(0.15),
                               borderRadius: BorderRadius.circular(14),
                             ),
                             child: const Icon(
                               Icons.lightbulb_outline,
-                              color: AppColors.primary,
+                              color: Colors.white,
                               size: 32,
                             ),
                           ),
@@ -1976,11 +2019,11 @@ class _HomeScreenState extends State<HomeScreen> {
                               children: [
                                 Text(
                                   'دانستنی‌های خودرویی',
-                                  style: TextStyle(
+                                  style: const TextStyle(
                                     fontFamily: 'Peyda',
                                     fontSize: 18,
                                     fontWeight: FontWeight.w700,
-                                    color: isDark ? Colors.white : Colors.grey[800],
+                                    color: Colors.white,
                                   ),
                                 ),
                                 Text(
@@ -1988,7 +2031,7 @@ class _HomeScreenState extends State<HomeScreen> {
                                   style: TextStyle(
                                     fontFamily: 'Peyda',
                                     fontSize: 14,
-                                    color: isDark ? Colors.white54 : Colors.grey[600],
+                                    color: Colors.white.withOpacity(0.8),
                                   ),
                                 ),
                               ],
@@ -1997,14 +2040,13 @@ class _HomeScreenState extends State<HomeScreen> {
                           Icon(
                             Icons.arrow_forward_ios,
                             size: 20,
-                            color: isDark ? Colors.white38 : Colors.grey[400],
+                            color: Colors.white.withOpacity(0.6),
                           ),
                         ],
                       ),
                     ),
                   ),
                   const SizedBox(height: 32),
-                  // ============================================================
 
                   Text(
                     'برندهای خودرو',
@@ -2292,65 +2334,6 @@ class _HomeScreenState extends State<HomeScreen> {
                 ),
               ),
             ],
-          ),
-        ),
-      ),
-    );
-  }
-
-  Widget _buildBrandCardDesktop(Map<String, dynamic> item, bool isDark, ThemeData theme) {
-    Color color = Color(item['color']);
-    bool isUnverified = item['isUnverified'] ?? false;
-    
-    return Container(
-      decoration: BoxDecoration(
-        color: isDark ? const Color(0xFF1E293B) : Colors.white,
-        borderRadius: BorderRadius.circular(12),
-        border: Border.all(
-          color: isUnverified 
-              ? Colors.red.withOpacity(0.5) 
-              : (isDark ? Colors.grey[800]! : Colors.grey[200]!),
-          width: isUnverified ? 2 : 1,
-        ),
-      ),
-      child: Material(
-        color: Colors.transparent,
-        child: InkWell(
-          onTap: () => _handleBrandTap(item['name'], isUnverified: isUnverified),
-          borderRadius: BorderRadius.circular(12),
-          child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
-            child: Row(
-              textDirection: TextDirection.rtl,
-              children: [
-                Container(
-                  width: 40,
-                  height: 40,
-                  decoration: BoxDecoration(
-                    color: Color(item['color']).withOpacity(0.1),
-                    borderRadius: BorderRadius.circular(8),
-                  ),
-                  child: Icon(item['icon'], color: Color(item['color']), size: 22),
-                ),
-                const SizedBox(width: 12),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        item['name'],
-                        style: TextStyle(
-                          fontFamily: 'Peyda',
-                          fontSize: 14,
-                          fontWeight: FontWeight.w600,
-                          color: isDark ? Colors.white : Colors.grey[800],
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-              ],
-            ),
           ),
         ),
       ),

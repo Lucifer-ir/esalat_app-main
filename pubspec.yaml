@@ -38,6 +38,7 @@ dependencies:
   path_provider: ^2.1.2      # برای مسیر ذخیره دیتابیس
   path: ^1.9.0  
   intl: ^0.18.0
+  dio: ^5.0.0
 
 dev_dependencies:
   flutter_test:

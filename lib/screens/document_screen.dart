@@ -10,6 +10,8 @@ import 'package:shimmer/shimmer.dart';
 import 'package:url_launcher/url_launcher.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:share_plus/share_plus.dart';
+import 'package:path_provider/path_provider.dart';
+import 'package:dio/dio.dart';
 import '../core/app_theme.dart';
 
 class DocumentScreen extends StatefulWidget {
@@ -127,9 +129,6 @@ class _DocumentScreenState extends State<DocumentScreen> {
     }
   }
 
-  // ============================================================
-  // متد جستجو - فیلتر کردن بر اساس نام خودرو و توضیحات
-  // ============================================================
   void _filterDocuments(String query) {
     setState(() {
       _searchQuery = query;
@@ -205,6 +204,92 @@ class _DocumentScreenState extends State<DocumentScreen> {
     );
   }
 
+  // ============================================================
+  // متد اشتراک‌گذاری تصویر به صورت فایل
+  // ============================================================
+  Future<void> _shareDocument(Map<String, dynamic> doc) async {
+    String? imagePath = doc['file_path']?.toString();
+    
+    if (imagePath == null || imagePath.isEmpty) {
+      _showSnackBar('تصویر موجود نیست', isError: true);
+      return;
+    }
+
+    // ساخت URL کامل
+    String fullImageUrl = imagePath.startsWith('http') 
+        ? imagePath 
+        : 'https://esalatcar.ir$imagePath';
+
+    try {
+      // نمایش دیالوگ در حال دانلود
+      showDialog(
+        context: context,
+        barrierDismissible: false,
+        builder: (context) => const Center(
+          child: CircularProgressIndicator(),
+        ),
+      );
+
+      // دانلود تصویر
+      final dio = Dio();
+      final response = await dio.get(
+        fullImageUrl,
+        options: Options(responseType: ResponseType.bytes),
+      );
+
+      if (!mounted) {
+        Navigator.pop(context);
+        return;
+      }
+
+      Navigator.pop(context); // بستن دیالوگ
+
+      if (response.statusCode == 200) {
+        // ذخیره در دایرکتوری موقت
+        final tempDir = await getTemporaryDirectory();
+        final fileName = 'document_${DateTime.now().millisecondsSinceEpoch}.jpg';
+        final filePath = '${tempDir.path}/$fileName';
+        
+        final file = File(filePath);
+        await file.writeAsBytes(response.data as List<int>);
+
+        // اشتراک‌گذاری تصویر به همراه متن
+        String vehicleName = doc['vehicle_name'] ?? 'بدون نام';
+        String description = doc['description'] ?? '';
+        
+        String shareText = '📸 مستند تصویری\n━━━━━━━━━━━━━━━━━━\n';
+        shareText += '🚗 خودرو: $vehicleName\n';
+        if (description.isNotEmpty) {
+          shareText += '📝 توضیحات: $description\n';
+        }
+        shareText += '━━━━━━━━━━━━━━━━━━\n📎 ارسال شده از اپلیکیشن اصالت خودرو';
+
+        // اشتراک‌گذاری فایل تصویر به همراه متن
+        await Share.shareXFiles(
+          [
+            XFile(filePath, mimeType: 'image/jpeg'),
+          ],
+          text: shareText,
+        );
+        
+        // پاک کردن فایل موقت بعد از اشتراک‌گذاری
+        try {
+          await file.delete();
+        } catch (e) {
+          // خطا در حذف فایل موقت را نادیده بگیر
+        }
+      } else {
+        _showSnackBar('خطا در دانلود تصویر', isError: true);
+      }
+    } catch (e) {
+      if (mounted) {
+        Navigator.pop(context); // بستن دیالوگ در صورت خطا
+        _showSnackBar('خطا در اشتراک‌گذاری: $e', isError: true);
+      }
+      debugPrint('❌ Error sharing image: $e');
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final bool isDark = Theme.of(context).brightness == Brightness.dark;
@@ -246,9 +331,6 @@ class _DocumentScreenState extends State<DocumentScreen> {
     );
   }
 
-  // ============================================================
-  // ویجت نوار جستجو
-  // ============================================================
   Widget _buildSearchBar(bool isDark) {
     return Container(
       decoration: BoxDecoration(
@@ -557,9 +639,6 @@ class _DocumentScreenState extends State<DocumentScreen> {
     );
   }
 
-  // ============================================================
-  // حالت نمایش "نتیجه‌ای یافت نشد"
-  // ============================================================
   Widget _buildNoResultState(bool isDark) {
     return Center(
       child: Padding(
@@ -616,7 +695,6 @@ class _DocumentScreenState extends State<DocumentScreen> {
   }
 
   Widget _buildDocumentList(bool isDark) {
-    // نمایش تعداد نتایج
     return Column(
       children: [
         if (_searchQuery.isNotEmpty)
@@ -835,24 +913,6 @@ class _DocumentScreenState extends State<DocumentScreen> {
         ],
       ),
     );
-  }
-
-  void _shareDocument(Map<String, dynamic> doc) {
-    String vehicleName = doc['vehicle_name'] ?? 'بدون نام';
-    String description = doc['description'] ?? '';
-    String? imageUrl = doc['file_path']?.toString();
-    
-    String shareText = '📸 مستند تصویری\n━━━━━━━━━━━━━━━━━━\n';
-    shareText += '🚗 خودرو: $vehicleName\n';
-    if (description.isNotEmpty) {
-      shareText += '📝 توضیحات: $description\n';
-    }
-    if (imageUrl != null && imageUrl.isNotEmpty) {
-      shareText += '🖼️ لینک تصویر: https://esalatcar.ir$imageUrl\n';
-    }
-    shareText += '━━━━━━━━━━━━━━━━━━\n📎 ارسال شده از اپلیکیشن اصالت خودرو';
-    
-    Share.share(shareText);
   }
 
   Widget _buildActionButton({
@@ -1095,7 +1155,7 @@ class _DocumentScreenState extends State<DocumentScreen> {
 }
 
 // ============================================================
-// صفحه آپلود
+// صفحه آپلود (بدون تغییر)
 // ============================================================
 class _UploadPage extends StatefulWidget {
   final VoidCallback onUploadComplete;

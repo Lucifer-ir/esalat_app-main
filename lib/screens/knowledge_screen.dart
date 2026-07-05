@@ -49,6 +49,15 @@ class _KnowledgeScreenState extends State<KnowledgeScreen> {
     'تکنولوژی',
   ];
 
+  // ============================================================
+  // متد کمکی برای setState ایمن
+  // ============================================================
+  void _safeSetState(VoidCallback fn) {
+    if (mounted) {
+      setState(fn);
+    }
+  }
+
   @override
   void initState() {
     super.initState();
@@ -84,7 +93,7 @@ class _KnowledgeScreenState extends State<KnowledgeScreen> {
           List<String> cats = List<String>.from(data['data']);
           if (cats.isNotEmpty) {
             Set<String> allCategories = {..._defaultCategories, ...cats};
-            setState(() {
+            _safeSetState(() {
               _categories = ['همه', ...allCategories.toList()..sort()];
             });
             return;
@@ -92,20 +101,20 @@ class _KnowledgeScreenState extends State<KnowledgeScreen> {
         }
       }
       
-      setState(() {
+      _safeSetState(() {
         _categories = ['همه', ..._defaultCategories];
       });
       
     } catch (e) {
       print('Error fetching categories: $e');
-      setState(() {
+      _safeSetState(() {
         _categories = ['همه', ..._defaultCategories];
       });
     }
   }
 
   Future<void> _fetchKnowledge() async {
-    setState(() {
+    _safeSetState(() {
       _isLoading = true;
       _hasError = false;
       _errorMessage = '';
@@ -136,31 +145,35 @@ class _KnowledgeScreenState extends State<KnowledgeScreen> {
         },
       );
 
+      // بررسی اینکه صفحه هنوز mount است
+      if (!mounted) return;
+
       if (response.statusCode == 200) {
         final data = jsonDecode(response.body);
         if (data['success'] == true) {
-          setState(() {
+          _safeSetState(() {
             _knowledgeList = List<Map<String, dynamic>>.from(data['data'] ?? []);
             _totalItems = data['total'] ?? 0;
             _totalPages = data['total_pages'] ?? 1;
             _isLoading = false;
           });
         } else {
-          setState(() {
+          _safeSetState(() {
             _isLoading = false;
             _hasError = true;
             _errorMessage = data['message'] ?? 'خطا در دریافت اطلاعات';
           });
         }
       } else {
-        setState(() {
+        _safeSetState(() {
           _isLoading = false;
           _hasError = true;
           _errorMessage = 'خطا در ارتباط با سرور';
         });
       }
     } catch (e) {
-      setState(() {
+      if (!mounted) return;
+      _safeSetState(() {
         _isLoading = false;
         _hasError = true;
         _errorMessage = 'خطا در ارتباط با سرور';
@@ -182,10 +195,12 @@ class _KnowledgeScreenState extends State<KnowledgeScreen> {
         body: jsonEncode({'id': id}),
       );
 
+      if (!mounted) return;
+
       if (response.statusCode == 200) {
         final data = jsonDecode(response.body);
         if (data['success'] == true) {
-          setState(() {
+          _safeSetState(() {
             int index = _knowledgeList.indexWhere((item) => item['id'] == id);
             if (index != -1) {
               _knowledgeList[index]['like_count'] = data['like_count'];
@@ -251,6 +266,8 @@ class _KnowledgeScreenState extends State<KnowledgeScreen> {
         body: jsonEncode({'id': id}),
       );
 
+      if (!mounted) return;
+
       if (response.statusCode == 200) {
         final data = jsonDecode(response.body);
         if (data['success'] == true) {
@@ -261,11 +278,13 @@ class _KnowledgeScreenState extends State<KnowledgeScreen> {
         }
       }
     } catch (e) {
+      if (!mounted) return;
       _showSnackBar('خطا در ارتباط با سرور', isError: true);
     }
   }
 
   void _showSnackBar(String message, {bool isError = false}) {
+    if (!mounted) return;
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
         content: Text(
@@ -309,7 +328,7 @@ class _KnowledgeScreenState extends State<KnowledgeScreen> {
   }
 
   void _toggleFilter() {
-    setState(() {
+    _safeSetState(() {
       _currentFilter = _currentFilter == 'all' ? 'my' : 'all';
       _currentPage = 1;
     });
@@ -638,7 +657,7 @@ class _KnowledgeScreenState extends State<KnowledgeScreen> {
         ),
         child: TextField(
           onChanged: (value) {
-            setState(() {
+            _safeSetState(() {
               _searchQuery = value;
             });
             _currentPage = 1;
@@ -670,7 +689,7 @@ class _KnowledgeScreenState extends State<KnowledgeScreen> {
                       size: 20,
                     ),
                     onPressed: () {
-                      setState(() {
+                      _safeSetState(() {
                         _searchQuery = '';
                       });
                       _currentPage = 1;
@@ -710,7 +729,7 @@ class _KnowledgeScreenState extends State<KnowledgeScreen> {
               ),
               selected: isSelected,
               onSelected: (selected) {
-                setState(() {
+                _safeSetState(() {
                   _selectedCategory = category;
                 });
                 _currentPage = 1;
@@ -811,7 +830,7 @@ class _KnowledgeScreenState extends State<KnowledgeScreen> {
               left: 16,
               right: 16,
               top: 16,
-              bottom: 16, // این Padding را هم افزایش دهید
+              bottom: 16,
             ),
             itemCount: _knowledgeList.length,
             itemBuilder: (context, index) {
@@ -829,7 +848,7 @@ class _KnowledgeScreenState extends State<KnowledgeScreen> {
                 if (_currentPage > 1)
                   TextButton(
                     onPressed: () {
-                      setState(() {
+                      _safeSetState(() {
                         _currentPage--;
                       });
                       _fetchKnowledge();
@@ -851,7 +870,7 @@ class _KnowledgeScreenState extends State<KnowledgeScreen> {
                 if (_currentPage < _totalPages)
                   TextButton(
                     onPressed: () {
-                      setState(() {
+                      _safeSetState(() {
                         _currentPage++;
                       });
                       _fetchKnowledge();
@@ -864,16 +883,11 @@ class _KnowledgeScreenState extends State<KnowledgeScreen> {
               ],
             ),
           ),
-        // ============================================================
-        // ✅ فاصله 80 پیکسل از پایین برای جلوگیری از تداخل با FAB
-        // ============================================================
         const SizedBox(height: 80),
       ],
     );
   }
-  // ============================================================
-  // کارت دانستنی - بدون نام کاربر، بدون تعداد بازدید
-  // ============================================================
+
   Widget _buildKnowledgeCard(Map<String, dynamic> item, bool isDark, int index) {
     final bool isOwner = _currentUserId != null && 
         _currentUserId == item['user_id']?.toString();
@@ -894,11 +908,9 @@ class _KnowledgeScreenState extends State<KnowledgeScreen> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              // ردیف اول: دسته‌بندی و دکمه حذف
               Row(
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
-                  // فقط دسته‌بندی (نام کاربر حذف شد)
                   Container(
                     padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
                     decoration: BoxDecoration(
@@ -929,7 +941,6 @@ class _KnowledgeScreenState extends State<KnowledgeScreen> {
               ),
               const SizedBox(height: 8),
               
-              // عنوان
               Text(
                 item['title'] ?? 'بدون عنوان',
                 style: TextStyle(
@@ -943,7 +954,6 @@ class _KnowledgeScreenState extends State<KnowledgeScreen> {
               ),
               const SizedBox(height: 6),
               
-              // متن (خلاصه)
               Text(
                 item['content'] ?? '',
                 style: TextStyle(
@@ -956,7 +966,6 @@ class _KnowledgeScreenState extends State<KnowledgeScreen> {
               ),
               const SizedBox(height: 12),
               
-              // ردیف پایین: لایک و تاریخ (بدون بازدید)
               Row(
                 children: [
                   InkWell(
@@ -1230,11 +1239,12 @@ class _AddKnowledgePageState extends State<_AddKnowledgePage> {
     } catch (e) {
       _showSnackBar('خطا در ارتباط با سرور', isError: true);
     } finally {
-      setState(() => _isLoading = false);
+      if (mounted) setState(() => _isLoading = false);
     }
   }
 
   void _showSnackBar(String message, {bool isError = false}) {
+    if (!mounted) return;
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
         content: Text(
@@ -1674,6 +1684,8 @@ class _KnowledgeDetailPageState extends State<_KnowledgeDetailPage> {
         body: jsonEncode({'id': widget.knowledge['id']}),
       );
 
+      if (!mounted) return;
+
       if (response.statusCode == 200) {
         final data = jsonDecode(response.body);
         if (data['success'] == true) {
@@ -1695,6 +1707,7 @@ class _KnowledgeDetailPageState extends State<_KnowledgeDetailPage> {
         }
       }
     } catch (e) {
+      if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
           content: Text('خطا در ارتباط با سرور'),
@@ -1713,7 +1726,6 @@ class _KnowledgeDetailPageState extends State<_KnowledgeDetailPage> {
     final isLiked = (knowledge['user_liked'] ?? 0) == 1;
     final bool canDelete = _isOwner() || widget.isAdmin;
 
-    // تعیین نام نمایشی
     String displayName = 'کاربر ناشناس';
     if (knowledge['hide_name'] == 0) {
       displayName = knowledge['user_display_name']?.isNotEmpty == true 
@@ -1751,7 +1763,6 @@ class _KnowledgeDetailPageState extends State<_KnowledgeDetailPage> {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            // دسته‌بندی و نویسنده و تاریخ
             Row(
               children: [
                 Container(
@@ -1791,7 +1802,6 @@ class _KnowledgeDetailPageState extends State<_KnowledgeDetailPage> {
             ),
             const SizedBox(height: 16),
 
-            // عنوان
             Text(
               knowledge['title'] ?? 'بدون عنوان',
               style: TextStyle(
@@ -1803,7 +1813,6 @@ class _KnowledgeDetailPageState extends State<_KnowledgeDetailPage> {
             ),
             const SizedBox(height: 16),
 
-            // برچسب‌ها
             if (knowledge['tags'] != null && knowledge['tags'].toString().isNotEmpty)
               Wrap(
                 spacing: 8,
@@ -1830,9 +1839,6 @@ class _KnowledgeDetailPageState extends State<_KnowledgeDetailPage> {
               ),
             const SizedBox(height: 16),
 
-            // ✅ تصویر حذف شد
-
-            // متن اصلی
             Container(
               padding: const EdgeInsets.all(16),
               decoration: BoxDecoration(
@@ -1852,7 +1858,6 @@ class _KnowledgeDetailPageState extends State<_KnowledgeDetailPage> {
             ),
             const SizedBox(height: 16),
 
-            // ✅ فقط لایک - بازدید حذف شد
             Container(
               padding: const EdgeInsets.all(16),
               decoration: BoxDecoration(

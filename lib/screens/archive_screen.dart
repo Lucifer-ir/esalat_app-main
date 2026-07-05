@@ -1,3 +1,5 @@
+// lib/screens/archive_screen.dart
+
 import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:http/http.dart' as http;
@@ -104,7 +106,6 @@ class _ArchiveScreenState extends State<ArchiveScreen> {
     }
   }
 
-  // هدایت به صفحه فرم (برای ویرایش یا مشاهده PDF)
   void _openReportForm(Map<String, dynamic> report, bool isViewOnly) async {
     Widget targetScreen;
     
@@ -124,7 +125,6 @@ class _ArchiveScreenState extends State<ArchiveScreen> {
 
     final result = await Navigator.push(context, MaterialPageRoute(builder: (context) => targetScreen));
     
-    // اگر ویرایش بوده و کاربر ذخیره کرده، لیست رفرش شود
     if (result == true && !isViewOnly) {
       _fetchAllReports(); 
     }
@@ -168,13 +168,13 @@ class _ArchiveScreenState extends State<ArchiveScreen> {
                     children: [
                       Icon(Icons.folder_open, size: 80, color: isDark ? Colors.grey[700] : Colors.grey[300]),
                       const SizedBox(height: 16),
-                      Text('هیچ گزارشی ثبت نشده است', style: TextStyle(fontFamily: 'Peyda', fontSize: 16, color: isDark ? Colors.grey[400] : Colors.grey[600])),
-                      const SizedBox(height: 24),
-                      ElevatedButton.icon(
-                        onPressed: () => Navigator.pop(context),
-                        icon: const Icon(Icons.add),
-                        label: const Text('ثبت گزارش جدید', style: TextStyle(fontFamily: 'Peyda')),
-                        style: ElevatedButton.styleFrom(backgroundColor: AppColors.primary, shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12))),
+                      Text(
+                        'هیچ گزارشی ثبت نشده است',
+                        style: TextStyle(
+                          fontFamily: 'Peyda',
+                          fontSize: 16,
+                          color: isDark ? Colors.grey[400] : Colors.grey[600]
+                        ),
                       ),
                     ],
                   ),
@@ -203,12 +203,34 @@ class _ArchiveScreenState extends State<ArchiveScreen> {
                             backgroundColor: _getTypeColor(type).withOpacity(0.1),
                             child: Icon(_getTypeIcon(type), color: _getTypeColor(type), size: 22),
                           ),
-                          title: Text(type, style: TextStyle(fontFamily: 'Peyda', fontWeight: FontWeight.bold, fontSize: 15, color: _getTypeColor(type))),
+                          title: Text(
+                            type,
+                            style: TextStyle(
+                              fontFamily: 'Peyda',
+                              fontWeight: FontWeight.bold,
+                              fontSize: 15,
+                              color: _getTypeColor(type)
+                            ),
+                          ),
                           subtitle: Column(
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
-                              Text('شماره پیوست: $attachment', style: TextStyle(fontFamily: 'Peyda', fontSize: 12, color: isDark ? Colors.white60 : Colors.grey[600])),
-                              Text('تاریخ: $date', style: TextStyle(fontFamily: 'Peyda', fontSize: 12, color: isDark ? Colors.white60 : Colors.grey[600])),
+                              Text(
+                                'شماره پیوست: $attachment',
+                                style: TextStyle(
+                                  fontFamily: 'Peyda',
+                                  fontSize: 12,
+                                  color: isDark ? Colors.white60 : Colors.grey[600]
+                                ),
+                              ),
+                              Text(
+                                'تاریخ: $date',
+                                style: TextStyle(
+                                  fontFamily: 'Peyda',
+                                  fontSize: 12,
+                                  color: isDark ? Colors.white60 : Colors.grey[600]
+                                ),
+                              ),
                             ],
                           ),
                           children: [
@@ -220,12 +242,16 @@ class _ArchiveScreenState extends State<ArchiveScreen> {
                                   if (expert.isNotEmpty) _buildInfoRow('کارشناس:', expert, isDark),
                                   
                                   if (type == 'خسارت') ...[
-                                    if (report['vehicle_type'] != null && report['vehicle_type'].toString().isNotEmpty) _buildInfoRow('نوع خودرو:', report['vehicle_type'], isDark),
-                                    if (report['damage_parts'] != null && report['damage_parts'].toString().isNotEmpty) _buildInfoRow('قطعات آسیب‌دیده:', report['damage_parts'], isDark),
+                                    if (report['vehicle_type'] != null && report['vehicle_type'].toString().isNotEmpty) 
+                                      _buildInfoRow('نوع خودرو:', report['vehicle_type'], isDark),
+                                    if (report['damage_parts'] != null && report['damage_parts'].toString().isNotEmpty) 
+                                      _buildInfoRow('قطعات آسیب‌دیده:', report['damage_parts'], isDark),
                                   ],
                                   
-                                  if (type == 'اصالت' && report['report_title'] != null) _buildInfoRow('عنوان:', report['report_title'], isDark),
-                                  if (type == 'تصادفات' && report['address'] != null && report['address'].toString().isNotEmpty) _buildInfoRow('آدرس حادثه:', report['address'], isDark),
+                                  if (type == 'اصالت' && report['report_title'] != null) 
+                                    _buildInfoRow('عنوان:', report['report_title'], isDark),
+                                  if (type == 'تصادفات' && report['address'] != null && report['address'].toString().isNotEmpty) 
+                                    _buildInfoRow('آدرس حادثه:', report['address'], isDark),
 
                                   const Divider(height: 24),
                                   
@@ -236,7 +262,7 @@ class _ArchiveScreenState extends State<ArchiveScreen> {
                                           label: 'مشاهده PDF',
                                           icon: Icons.picture_as_pdf,
                                           color: Colors.red,
-                                          onPressed: () => _openReportForm(report, true), // فرستادن به فرم با حالت فقط مشاهده
+                                          onPressed: () => _openReportForm(report, true),
                                         ),
                                       ),
                                       const SizedBox(width: 8),
@@ -245,7 +271,7 @@ class _ArchiveScreenState extends State<ArchiveScreen> {
                                           label: 'ویرایش',
                                           icon: Icons.edit_outlined,
                                           color: Colors.blue,
-                                          onPressed: () => _openReportForm(report, false), // فرستادن به فرم با حالت ویرایش
+                                          onPressed: () => _openReportForm(report, false),
                                         ),
                                       ),
                                       const SizedBox(width: 8),
@@ -277,19 +303,50 @@ class _ArchiveScreenState extends State<ArchiveScreen> {
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text(label, style: TextStyle(fontFamily: 'Peyda', fontWeight: FontWeight.w600, fontSize: 12, color: isDark ? Colors.white70 : Colors.grey[700])),
+          Text(
+            label,
+            style: TextStyle(
+              fontFamily: 'Peyda',
+              fontWeight: FontWeight.w600,
+              fontSize: 12,
+              color: isDark ? Colors.white70 : Colors.grey[700]
+            ),
+          ),
           const SizedBox(width: 8),
-          Expanded(child: Text(value, style: TextStyle(fontFamily: 'Peyda', fontSize: 12, color: isDark ? Colors.white60 : Colors.grey[600]), maxLines: 2, overflow: TextOverflow.ellipsis)),
+          Expanded(
+            child: Text(
+              value,
+              style: TextStyle(
+                fontFamily: 'Peyda',
+                fontSize: 12,
+                color: isDark ? Colors.white60 : Colors.grey[600]
+              ),
+              maxLines: 2,
+              overflow: TextOverflow.ellipsis,
+            ),
+          ),
         ],
       ),
     );
   }
 
-  Widget _buildActionButton({required String label, required IconData icon, required Color color, VoidCallback? onPressed}) {
+  Widget _buildActionButton({
+    required String label,
+    required IconData icon,
+    required Color color,
+    VoidCallback? onPressed,
+  }) {
     return OutlinedButton.icon(
       onPressed: onPressed,
       icon: Icon(icon, size: 18, color: onPressed != null ? color : Colors.grey),
-      label: Text(label, style: TextStyle(fontFamily: 'Peyda', fontSize: 12, color: onPressed != null ? color : Colors.grey)),
+      label: Text(
+        label,
+        style: TextStyle(
+          fontFamily: 'Peyda',
+          fontSize: 12,
+          color: onPressed != null ? color : Colors.grey
+        ),
+      ),
       style: OutlinedButton.styleFrom(
         foregroundColor: color,
         side: BorderSide(color: onPressed != null ? color : Colors.grey),
@@ -302,16 +359,31 @@ class _ArchiveScreenState extends State<ArchiveScreen> {
     showDialog(
       context: context,
       builder: (ctx) => AlertDialog(
-        title: const Text('حذف گزارش', style: TextStyle(fontFamily: 'Peyda')),
-        content: const Text('آیا از حذف این گزارش اطمینان دارید؟', style: TextStyle(fontFamily: 'Peyda')),
+        title: const Text(
+          'حذف گزارش',
+          style: TextStyle(fontFamily: 'Peyda')
+        ),
+        content: const Text(
+          'آیا از حذف این گزارش اطمینان دارید؟',
+          style: TextStyle(fontFamily: 'Peyda')
+        ),
         actions: [
-          TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('انصراف', style: TextStyle(fontFamily: 'Peyda'))),
+          TextButton(
+            onPressed: () => Navigator.pop(ctx),
+            child: const Text(
+              'انصراف',
+              style: TextStyle(fontFamily: 'Peyda')
+            ),
+          ),
           TextButton(
             onPressed: () {
               Navigator.pop(ctx);
               _deleteReport(type, id);
             },
-            child: const Text('حذف', style: TextStyle(fontFamily: 'Peyda', color: Colors.red)),
+            child: const Text(
+              'حذف',
+              style: TextStyle(fontFamily: 'Peyda', color: Colors.red)
+            ),
           ),
         ],
       ),
