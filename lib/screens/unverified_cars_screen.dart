@@ -31,6 +31,9 @@ class _UnverifiedCarsScreenState extends State<UnverifiedCarsScreen> {
   final Set<int> _expandedCards = {};
   String? _currentUserId;
   final TextEditingController _searchController = TextEditingController();
+  
+  // ✅ فیلتر بر اساس وضعیت نمایش
+  String _visibilityFilter = 'همه'; // 'همه', 'عمومی', 'محرمانه'
 
   final Map<String, String> _fieldTitles = {
     'inspection_date': 'تاریخ بازدید',
@@ -88,6 +91,18 @@ class _UnverifiedCarsScreenState extends State<UnverifiedCarsScreen> {
         if (data['success'] == true && mounted) {
           setState(() {
             List<Map<String, dynamic>> cars = List<Map<String, dynamic>>.from(data['data'] ?? []);
+            
+            // ✅ فیلتر بر اساس دسترسی:
+            // - اگر ادمین است: همه را ببیند
+            // - اگر کاربر عادی است: فقط موارد عمومی یا متعلق به خودش
+            if (!_isAdmin()) {
+              cars = cars.where((car) {
+                bool isPublic = car['is_public'] == 1 || car['is_public'] == true || car['is_public'] == '1';
+                bool isOwner = _isOwner(car);
+                return isPublic || isOwner;
+              }).toList();
+            }
+            
             cars.sort((a, b) {
               String? dateA = a['created_at']?.toString();
               String? dateB = b['created_at']?.toString();
@@ -99,7 +114,7 @@ class _UnverifiedCarsScreenState extends State<UnverifiedCarsScreen> {
               return idB.compareTo(idA);
             });
             _unverifiedCars = cars;
-            _filteredCars = List<Map<String, dynamic>>.from(cars);
+            _applyFilters();
             _isLoading = false;
           });
         } else {
@@ -126,14 +141,13 @@ class _UnverifiedCarsScreenState extends State<UnverifiedCarsScreen> {
     }
   }
 
-  void _filterCars() {
+  void _applyFilters() {
     final query = _searchController.text.trim().toLowerCase();
     
     setState(() {
-      if (query.isEmpty) {
-        _filteredCars = List<Map<String, dynamic>>.from(_unverifiedCars);
-      } else {
-        _filteredCars = _unverifiedCars.where((car) {
+      _filteredCars = _unverifiedCars.where((car) {
+        // فیلتر جستجو
+        if (query.isNotEmpty) {
           final carName = (car['car_name'] ?? '').toLowerCase();
           final carModel = (car['car_model'] ?? '').toLowerCase();
           final carColor = (car['car_color'] ?? '').toLowerCase();
@@ -145,7 +159,7 @@ class _UnverifiedCarsScreenState extends State<UnverifiedCarsScreen> {
           final inspectionDate = (car['inspection_date'] ?? '').toLowerCase();
           final description = (car['description'] ?? '').toLowerCase();
           
-          return carName.contains(query) ||
+          bool matchesSearch = carName.contains(query) ||
                  carModel.contains(query) ||
                  carColor.contains(query) ||
                  policeNumber.contains(query) ||
@@ -155,9 +169,26 @@ class _UnverifiedCarsScreenState extends State<UnverifiedCarsScreen> {
                  location.contains(query) ||
                  inspectionDate.contains(query) ||
                  description.contains(query);
-        }).toList();
-      }
+          
+          if (!matchesSearch) return false;
+        }
+        
+        // ✅ فیلتر بر اساس وضعیت نمایش
+        bool isPublic = car['is_public'] == 1 || car['is_public'] == true || car['is_public'] == '1';
+        
+        if (_visibilityFilter == 'عمومی') {
+          return isPublic;
+        } else if (_visibilityFilter == 'خودرو های من') {
+          return !isPublic;
+        }
+        
+        return true;
+      }).toList();
     });
+  }
+
+  void _filterCars() {
+    _applyFilters();
   }
 
   bool _isOwner(Map<String, dynamic> car) {
@@ -171,13 +202,16 @@ class _UnverifiedCarsScreenState extends State<UnverifiedCarsScreen> {
   }
 
   String _buildShareText(Map<String, dynamic> car) {
+    bool isPublic = car['is_public'] == 1 || car['is_public'] == true || car['is_public'] == '1';
     String text = '🚗 اطلاعات خودروی تایید نشده\n━━━━━━━━━━━━━━━━━━\n';
     for (String field in _displayFields) {
       String value = car[field]?.toString() ?? '';
       String title = _fieldTitles[field] ?? field;
       if (value.isNotEmpty) text += '🔹 $title: $value\n';
     }
-    text += '━━━━━━━━━━━━━━━━━━\n📎 ارسال شده از اپلیکیشن اصالت خودرو';
+    text += '━━━━━━━━━━━━━━━━━━\n';
+    text += isPublic ? '🌐 عمومی' : '🔒 خودرو من';
+    text += '\n📎 ارسال شده از اپلیکیشن اصالت خودرو';
     return text;
   }
 
@@ -267,6 +301,63 @@ class _UnverifiedCarsScreenState extends State<UnverifiedCarsScreen> {
     }
   }
 
+  // ✅ تغییر وضعیت عمومی/محرمانه توسط ادمین
+  Future<void> _toggleVisibility(Map<String, dynamic> car) async {
+    if (!_isAdmin()) return;
+    
+    bool currentStatus = car['is_public'] == 1 || car['is_public'] == true || car['is_public'] == '1';
+    bool newStatus = !currentStatus;
+    
+    try {
+      SharedPreferences prefs = await SharedPreferences.getInstance();
+      String? sessionId = prefs.getString('PHPSESSID');
+
+      final response = await http.post(
+        Uri.parse('$_apiUrl?action=updateCarVisibility'),
+        headers: {
+          'Content-Type': 'application/x-www-form-urlencoded',
+          if (sessionId != null) 'Cookie': 'PHPSESSID=$sessionId'
+        },
+        body: {
+          'id': car['id'].toString(),
+          'is_public': newStatus ? '1' : '0',
+        },
+      );
+
+      if (response.statusCode == 200) {
+        final data = jsonDecode(response.body);
+        if (data['success'] == true && mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(
+              content: Text(
+                newStatus ? '✅ خودرو عمومی شد' : '✅ خودرو محرمانه شد',
+                style: const TextStyle(fontFamily: 'Peyda'),
+              ),
+              backgroundColor: Colors.green,
+            ),
+          );
+          _fetchUnverifiedCars();
+        } else if (mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(
+              content: Text(data['message'] ?? 'خطا در تغییر وضعیت'),
+              backgroundColor: Colors.red,
+            ),
+          );
+        }
+      }
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text('خطا در ارتباط با سرور'),
+            backgroundColor: Colors.red,
+          ),
+        );
+      }
+    }
+  }
+
   @override
   void dispose() {
     _searchController.dispose();
@@ -300,55 +391,18 @@ class _UnverifiedCarsScreenState extends State<UnverifiedCarsScreen> {
             tooltip: 'بروزرسانی',
           ),
         ],
+        bottom: PreferredSize(
+          preferredSize: const Size.fromHeight(60),
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
+            child: _buildSearchBar(isDark),
+          ),
+        ),
       ),
       body: Column(
         children: [
-          // ============================================================
-          // فیلد جستجو - زیر هدر اصلی
-          // ============================================================
-          Padding(
-            padding: const EdgeInsets.fromLTRB(16, 16, 16, 8),
-            child: TextField(
-              controller: _searchController,
-              textDirection: TextDirection.rtl,
-              decoration: InputDecoration(
-                hintText: 'جستجو در خودروهای تایید نشده...',
-                hintStyle: TextStyle(
-                  fontFamily: 'Peyda',
-                  color: isDark ? Colors.white38 : Colors.grey[400],
-                ),
-                prefixIcon: Icon(
-                  Icons.search,
-                  color: isDark ? Colors.white54 : Colors.grey[600],
-                ),
-                suffixIcon: _searchController.text.isNotEmpty
-                    ? IconButton(
-                        icon: Icon(
-                          Icons.clear,
-                          color: isDark ? Colors.white54 : Colors.grey[600],
-                        ),
-                        onPressed: () {
-                          _searchController.clear();
-                        },
-                      )
-                    : null,
-                filled: true,
-                fillColor: isDark ? const Color(0xFF1E293B) : Colors.white,
-                border: OutlineInputBorder(
-                  borderRadius: BorderRadius.circular(12),
-                  borderSide: BorderSide.none,
-                ),
-                focusedBorder: OutlineInputBorder(
-                  borderRadius: BorderRadius.circular(12),
-                  borderSide: const BorderSide(color: AppColors.primary, width: 2),
-                ),
-              ),
-              style: TextStyle(
-                fontFamily: 'Peyda',
-                color: isDark ? Colors.white : Colors.grey[800],
-              ),
-            ),
-          ),
+          // ✅ فیلتر وضعیت نمایش
+          _buildVisibilityFilter(isDark),
           
           const SizedBox(height: 4),
           
@@ -387,8 +441,130 @@ class _UnverifiedCarsScreenState extends State<UnverifiedCarsScreen> {
     );
   }
 
+  // ✅ ویجت فیلتر وضعیت نمایش
+  Widget _buildVisibilityFilter(bool isDark) {
+    return Container(
+      margin: const EdgeInsets.fromLTRB(16, 8, 16, 0),
+      padding: const EdgeInsets.all(4),
+      decoration: BoxDecoration(
+        color: isDark ? const Color(0xFF1E293B) : Colors.grey[200],
+        borderRadius: BorderRadius.circular(12),
+      ),
+      child: Row(
+        children: [
+          _buildFilterChip('همه', isDark),
+          _buildFilterChip('عمومی', isDark),
+          _buildFilterChip('خودرو های من', isDark),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildFilterChip(String label, bool isDark) {
+    bool isSelected = _visibilityFilter == label;
+    return Expanded(
+      child: GestureDetector(
+        onTap: () {
+          setState(() {
+            _visibilityFilter = label;
+            _applyFilters();
+          });
+        },
+        child: Container(
+          padding: const EdgeInsets.symmetric(vertical: 8),
+          decoration: BoxDecoration(
+            color: isSelected 
+                ? AppColors.primary 
+                : Colors.transparent,
+            borderRadius: BorderRadius.circular(10),
+          ),
+          child: Center(
+            child: Text(
+              label,
+              style: TextStyle(
+                fontFamily: 'Peyda',
+                fontSize: 13,
+                fontWeight: FontWeight.w600,
+                color: isSelected 
+                    ? Colors.white 
+                    : (isDark ? Colors.white70 : Colors.grey[700]),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _buildSearchBar(bool isDark) {
+    return Container(
+      decoration: BoxDecoration(
+        color: isDark ? const Color(0xFF1E293B) : Colors.white,
+        borderRadius: BorderRadius.circular(12),
+        boxShadow: [
+          BoxShadow(
+            color: Colors.black.withOpacity(isDark ? 0.3 : 0.05),
+            blurRadius: 8,
+            offset: const Offset(0, 2),
+          ),
+        ],
+      ),
+      child: TextField(
+        controller: _searchController,
+        textDirection: TextDirection.rtl,
+        decoration: InputDecoration(
+          hintText: 'جستجو در خودروهای تایید نشده...',
+          hintStyle: TextStyle(
+            fontFamily: 'Peyda',
+            fontSize: 13,
+            color: isDark ? Colors.white38 : Colors.grey[400],
+          ),
+          prefixIcon: Icon(
+            Icons.search,
+            color: isDark ? Colors.white38 : Colors.grey[400],
+            size: 22,
+          ),
+          suffixIcon: _searchController.text.isNotEmpty
+              ? IconButton(
+                  icon: Icon(
+                    Icons.clear,
+                    color: isDark ? Colors.white38 : Colors.grey[400],
+                    size: 20,
+                  ),
+                  onPressed: () {
+                    _searchController.clear();
+                  },
+                )
+              : null,
+          border: InputBorder.none,
+          contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+        ),
+        style: TextStyle(
+          fontFamily: 'Peyda',
+          fontSize: 14,
+          color: isDark ? Colors.white : Colors.grey[800],
+        ),
+      ),
+    );
+  }
+
   Widget _buildEmptyState(bool isDark) {
     bool hasSearch = _searchController.text.trim().isNotEmpty;
+    bool hasFilter = _visibilityFilter != 'همه';
+    
+    String message = 'هیچ خودروی تایید نشده‌ای وجود ندارد';
+    if (hasSearch) {
+      message = 'نتیجه‌ای برای جستجوی شما یافت نشد';
+    } else if (hasFilter) {
+      message = 'هیچ خودرویی با این وضعیت پیدا نشد';
+    }
+    
+    String subMessage = 'برای ثبت خودروی جدید، روی دکمه + کلیک کنید';
+    if (hasSearch) {
+      subMessage = 'لطفاً عبارت دیگری را جستجو کنید';
+    } else if (hasFilter) {
+      subMessage = 'فیلتر را تغییر دهید';
+    }
     
     return Center(
       child: Padding(
@@ -403,34 +579,36 @@ class _UnverifiedCarsScreenState extends State<UnverifiedCarsScreen> {
             ),
             const SizedBox(height: 16),
             Text(
-              hasSearch 
-                  ? 'نتیجه‌ای برای جستجوی شما یافت نشد'
-                  : 'هیچ خودروی تایید نشده‌ای وجود ندارد',
+              message,
               style: TextStyle(
                 fontFamily: 'Peyda',
                 fontSize: 18,
                 fontWeight: FontWeight.w700,
                 color: isDark ? Colors.white : Colors.grey[800],
               ),
+              textAlign: TextAlign.center,
             ),
             const SizedBox(height: 8),
             Text(
-              hasSearch
-                  ? 'لطفاً عبارت دیگری را جستجو کنید'
-                  : 'برای ثبت خودروی جدید، روی دکمه + کلیک کنید',
+              subMessage,
               style: TextStyle(
                 fontFamily: 'Peyda',
                 fontSize: 14,
                 color: isDark ? Colors.white54 : Colors.grey[600],
               ),
+              textAlign: TextAlign.center,
             ),
-            if (hasSearch)
+            if (hasSearch || hasFilter)
               TextButton(
                 onPressed: () {
-                  _searchController.clear();
+                  setState(() {
+                    _searchController.clear();
+                    _visibilityFilter = 'همه';
+                    _applyFilters();
+                  });
                 },
                 child: const Text(
-                  'پاک کردن جستجو',
+                  'حذف فیلترها',
                   style: TextStyle(
                     fontFamily: 'Peyda',
                     color: AppColors.primary,
@@ -453,6 +631,7 @@ class _UnverifiedCarsScreenState extends State<UnverifiedCarsScreen> {
         bool isOwner = _isOwner(car);
         bool isAdmin = _isAdmin();
         bool canDelete = isOwner || isAdmin;
+        bool isPublic = car['is_public'] == 1 || car['is_public'] == true || car['is_public'] == '1';
         
         return Container(
           margin: const EdgeInsets.fromLTRB(16, 0, 16, 16),
@@ -501,15 +680,57 @@ class _UnverifiedCarsScreenState extends State<UnverifiedCarsScreen> {
                                 child: Column(
                                   crossAxisAlignment: CrossAxisAlignment.start,
                                   children: [
-                                    Text(
-                                      car['car_name'] ?? 'نامشخص',
-                                      style: TextStyle(
-                                        fontFamily: 'Peyda',
-                                        fontSize: 15,
-                                        fontWeight: FontWeight.w800,
-                                        color: isDark ? Colors.white : Colors.grey[800],
-                                      ),
-                                      overflow: TextOverflow.ellipsis,
+                                    Row(
+                                      children: [
+                                        Expanded(
+                                          child: Text(
+                                            car['car_name'] ?? 'نامشخص',
+                                            style: TextStyle(
+                                              fontFamily: 'Peyda',
+                                              fontSize: 15,
+                                              fontWeight: FontWeight.w800,
+                                              color: isDark ? Colors.white : Colors.grey[800],
+                                            ),
+                                            overflow: TextOverflow.ellipsis,
+                                          ),
+                                        ),
+                                        // ✅ نشانگر عمومی/محرمانه
+                                        Container(
+                                          padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                                          decoration: BoxDecoration(
+                                            color: isPublic 
+                                                ? Colors.green.withOpacity(0.15) 
+                                                : Colors.red.withOpacity(0.15),
+                                            borderRadius: BorderRadius.circular(4),
+                                          ),
+                                          child: Row(
+                                            mainAxisSize: MainAxisSize.min,
+                                            children: [
+                                              Icon(
+                                                isPublic 
+                                                    ? Icons.public 
+                                                    : Icons.lock_outline,
+                                                size: 12,
+                                                color: isPublic 
+                                                    ? Colors.green 
+                                                    : Colors.red,
+                                              ),
+                                              const SizedBox(width: 2),
+                                              Text(
+                                                isPublic ? 'عمومی' : 'محرمانه',
+                                                style: TextStyle(
+                                                  fontFamily: 'Peyda',
+                                                  fontSize: 9,
+                                                  fontWeight: FontWeight.w600,
+                                                  color: isPublic 
+                                                      ? Colors.green 
+                                                      : Colors.red,
+                                                ),
+                                              ),
+                                            ],
+                                          ),
+                                        ),
+                                      ],
                                     ),
                                     Row(
                                       children: [
@@ -648,6 +869,14 @@ class _UnverifiedCarsScreenState extends State<UnverifiedCarsScreen> {
                             color: const Color(0xFF2457A8),
                             onTap: () => Share.share(_buildShareText(car)),
                           ),
+                          // ✅ دکمه تغییر وضعیت برای ادمین
+                          if (isAdmin)
+                            _buildActionChip(
+                              label: isPublic ? 'محرمانه کن' : 'عمومی کن',
+                              icon: isPublic ? Icons.lock_outline : Icons.public,
+                              color: isPublic ? Colors.orange : Colors.green,
+                              onTap: () => _toggleVisibility(car),
+                            ),
                           if (canDelete)
                             _buildActionChip(
                               label: 'حذف',

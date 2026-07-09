@@ -91,6 +91,18 @@ class _DocumentScreenState extends State<DocumentScreen> {
         if (data['success'] == true && mounted) {
           setState(() {
             List<Map<String, dynamic>> docs = List<Map<String, dynamic>>.from(data['data'] ?? []);
+            
+            // ✅ فیلتر بر اساس دسترسی:
+            // - اگر کاربر ادمین است: همه تصاویر را ببیند
+            // - اگر کاربر عادی است: فقط تصاویر عمومی (is_public=1) یا تصاویر خودش را ببیند
+            if (!_isAdmin()) {
+              docs = docs.where((doc) {
+                bool isPublic = doc['is_public'] == 1 || doc['is_public'] == true || doc['is_public'] == '1';
+                bool isOwner = _isOwner(doc);
+                return isPublic || isOwner;
+              }).toList();
+            }
+            
             docs.sort((a, b) {
               String? dateA = a['created_at']?.toString();
               String? dateB = b['created_at']?.toString();
@@ -155,6 +167,9 @@ class _DocumentScreenState extends State<DocumentScreen> {
   }
 
   bool _isAdmin() {
+    // شما می‌توانید این را بر اساس نقش کاربر تنظیم کنید
+    // اگر از SharedPreferences استفاده می‌کنید:
+    // return prefs.getString('role') == 'admin';
     return false;
   }
 
@@ -204,9 +219,6 @@ class _DocumentScreenState extends State<DocumentScreen> {
     );
   }
 
-  // ============================================================
-  // متد اشتراک‌گذاری تصویر به صورت فایل
-  // ============================================================
   Future<void> _shareDocument(Map<String, dynamic> doc) async {
     String? imagePath = doc['file_path']?.toString();
     
@@ -215,13 +227,11 @@ class _DocumentScreenState extends State<DocumentScreen> {
       return;
     }
 
-    // ساخت URL کامل
     String fullImageUrl = imagePath.startsWith('http') 
         ? imagePath 
         : 'https://esalatcar.ir$imagePath';
 
     try {
-      // نمایش دیالوگ در حال دانلود
       showDialog(
         context: context,
         barrierDismissible: false,
@@ -230,7 +240,6 @@ class _DocumentScreenState extends State<DocumentScreen> {
         ),
       );
 
-      // دانلود تصویر
       final dio = Dio();
       final response = await dio.get(
         fullImageUrl,
@@ -242,10 +251,9 @@ class _DocumentScreenState extends State<DocumentScreen> {
         return;
       }
 
-      Navigator.pop(context); // بستن دیالوگ
+      Navigator.pop(context);
 
       if (response.statusCode == 200) {
-        // ذخیره در دایرکتوری موقت
         final tempDir = await getTemporaryDirectory();
         final fileName = 'document_${DateTime.now().millisecondsSinceEpoch}.jpg';
         final filePath = '${tempDir.path}/$fileName';
@@ -253,7 +261,6 @@ class _DocumentScreenState extends State<DocumentScreen> {
         final file = File(filePath);
         await file.writeAsBytes(response.data as List<int>);
 
-        // اشتراک‌گذاری تصویر به همراه متن
         String vehicleName = doc['vehicle_name'] ?? 'بدون نام';
         String description = doc['description'] ?? '';
         
@@ -264,7 +271,6 @@ class _DocumentScreenState extends State<DocumentScreen> {
         }
         shareText += '━━━━━━━━━━━━━━━━━━\n📎 ارسال شده از اپلیکیشن اصالت خودرو';
 
-        // اشتراک‌گذاری فایل تصویر به همراه متن
         await Share.shareXFiles(
           [
             XFile(filePath, mimeType: 'image/jpeg'),
@@ -272,18 +278,17 @@ class _DocumentScreenState extends State<DocumentScreen> {
           text: shareText,
         );
         
-        // پاک کردن فایل موقت بعد از اشتراک‌گذاری
         try {
           await file.delete();
         } catch (e) {
-          // خطا در حذف فایل موقت را نادیده بگیر
+          // ignore
         }
       } else {
         _showSnackBar('خطا در دانلود تصویر', isError: true);
       }
     } catch (e) {
       if (mounted) {
-        Navigator.pop(context); // بستن دیالوگ در صورت خطا
+        Navigator.pop(context);
         _showSnackBar('خطا در اشتراک‌گذاری: $e', isError: true);
       }
       debugPrint('❌ Error sharing image: $e');
@@ -747,6 +752,7 @@ class _DocumentScreenState extends State<DocumentScreen> {
     final String? imageUrl = doc['file_path'];
     final String? createdAt = doc['created_at'];
     final bool isOwner = _isOwner(doc);
+    final bool isPublic = doc['is_public'] == 1 || doc['is_public'] == true || doc['is_public'] == '1';
 
     String fullImageUrl = imageUrl ?? '';
     if (fullImageUrl.isNotEmpty && !fullImageUrl.startsWith('http')) {
@@ -775,55 +781,91 @@ class _DocumentScreenState extends State<DocumentScreen> {
                 topRight: Radius.circular(16),
                 bottomRight: Radius.circular(16),
               ),
-              child: fullImageUrl.isNotEmpty
-                  ? CachedNetworkImage(
-                      imageUrl: fullImageUrl,
-                      width: 140,
-                      height: 140,
-                      fit: BoxFit.cover,
-                      placeholder: (context, url) => Container(
-                        width: 140,
-                        height: 140,
-                        color: isDark ? Colors.grey[800] : Colors.grey[200],
-                        child: const Center(
-                          child: CircularProgressIndicator(),
+              child: Stack(
+                children: [
+                  fullImageUrl.isNotEmpty
+                      ? CachedNetworkImage(
+                          imageUrl: fullImageUrl,
+                          width: 140,
+                          height: 140,
+                          fit: BoxFit.cover,
+                          placeholder: (context, url) => Container(
+                            width: 140,
+                            height: 140,
+                            color: isDark ? Colors.grey[800] : Colors.grey[200],
+                            child: const Center(
+                              child: CircularProgressIndicator(),
+                            ),
+                          ),
+                          errorWidget: (context, url, error) => Container(
+                            width: 140,
+                            height: 140,
+                            color: isDark ? Colors.grey[800] : Colors.grey[200],
+                            child: Column(
+                              mainAxisAlignment: MainAxisAlignment.center,
+                              children: [
+                                Icon(
+                                  Icons.broken_image,
+                                  size: 32,
+                                  color: isDark ? Colors.grey[600] : Colors.grey[400],
+                                ),
+                                const SizedBox(height: 4),
+                                Text(
+                                  'خطا',
+                                  style: TextStyle(
+                                    fontFamily: 'Peyda',
+                                    fontSize: 10,
+                                    color: isDark ? Colors.grey[600] : Colors.grey[400],
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                        )
+                      : Container(
+                          width: 140,
+                          height: 140,
+                          color: isDark ? Colors.grey[800] : Colors.grey[200],
+                          child: Icon(
+                            Icons.image_outlined,
+                            size: 40,
+                            color: isDark ? Colors.grey[600] : Colors.grey[400],
+                          ),
                         ),
-                      ),
-                      errorWidget: (context, url, error) => Container(
-                        width: 140,
-                        height: 140,
-                        color: isDark ? Colors.grey[800] : Colors.grey[200],
-                        child: Column(
-                          mainAxisAlignment: MainAxisAlignment.center,
+                  // ✅ نشانگر عمومی/محرمانه
+                  if (!isPublic)
+                    Positioned(
+                      top: 8,
+                      right: 8,
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 3),
+                        decoration: BoxDecoration(
+                          color: Colors.red.withOpacity(0.8),
+                          borderRadius: BorderRadius.circular(4),
+                        ),
+                        child: const Row(
+                          mainAxisSize: MainAxisSize.min,
                           children: [
                             Icon(
-                              Icons.broken_image,
-                              size: 32,
-                              color: isDark ? Colors.grey[600] : Colors.grey[400],
+                              Icons.lock_outline,
+                              size: 12,
+                              color: Colors.white,
                             ),
-                            const SizedBox(height: 4),
+                            SizedBox(width: 2),
                             Text(
-                              'خطا',
+                              'محرمانه',
                               style: TextStyle(
                                 fontFamily: 'Peyda',
-                                fontSize: 10,
-                                color: isDark ? Colors.grey[600] : Colors.grey[400],
+                                fontSize: 8,
+                                color: Colors.white,
                               ),
                             ),
                           ],
                         ),
                       ),
-                    )
-                  : Container(
-                      width: 140,
-                      height: 140,
-                      color: isDark ? Colors.grey[800] : Colors.grey[200],
-                      child: Icon(
-                        Icons.image_outlined,
-                        size: 40,
-                        color: isDark ? Colors.grey[600] : Colors.grey[400],
-                      ),
                     ),
+                ],
+              ),
             ),
           ),
           Expanded(
@@ -903,6 +945,14 @@ class _DocumentScreenState extends State<DocumentScreen> {
                           color: Colors.red,
                           isDark: isDark,
                           onTap: () => _deleteImage(doc['id']),
+                        ),
+                      if (!isPublic && !isOwner)
+                        _buildActionButton(
+                          label: 'محرمانه',
+                          icon: Icons.lock_outline,
+                          color: Colors.orange,
+                          isDark: isDark,
+                          onTap: () {},
                         ),
                     ],
                   ),
@@ -1155,7 +1205,7 @@ class _DocumentScreenState extends State<DocumentScreen> {
 }
 
 // ============================================================
-// صفحه آپلود (بدون تغییر)
+// ✅ صفحه آپلود با تغییرات
 // ============================================================
 class _UploadPage extends StatefulWidget {
   final VoidCallback onUploadComplete;
@@ -1178,7 +1228,11 @@ class _UploadPageState extends State<_UploadPage> {
   final TextEditingController _descriptionController = TextEditingController();
   final ImagePicker _picker = ImagePicker();
   
-  static const int _maxFileSize = 100 * 1024;
+  // ✅ تغییر محدودیت به 250 کیلوبایت
+  static const int _maxFileSize = 250 * 1024; // 250 KB
+  
+  // ✅ متغیر برای وضعیت چک‌باکس نمایش عمومی
+  bool _isPublic = true; // پیش‌فرض: عمومی
 
   Future<void> _pickImage() async {
     final XFile? image = await _picker.pickImage(
@@ -1192,11 +1246,12 @@ class _UploadPageState extends State<_UploadPage> {
       
       print('📱 File size: $fileSize bytes (${(fileSize / 1024).toStringAsFixed(1)} KB)');
       
+      // ✅ محدودیت 250 کیلوبایت
       if (fileSize > _maxFileSize) {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
             content: Text(
-              '❌ حجم تصویر بیشتر از ۱۰۰ کیلوبایت است!\n'
+              '❌ حجم تصویر بیشتر از ۲۵۰ کیلوبایت است!\n'
               'لطفاً تصویر را کوچکتر کنید',
               style: const TextStyle(fontFamily: 'Peyda'),
             ),
@@ -1285,6 +1340,9 @@ class _UploadPageState extends State<_UploadPage> {
 
       request.fields['vehicle_name'] = _vehicleNameController.text.trim();
       request.fields['description'] = _descriptionController.text.trim();
+      
+      // ✅ ارسال مقدار is_public به سرور
+      request.fields['is_public'] = _isPublic ? '1' : '0';
 
       var stream = http.ByteStream(_selectedImage!.openRead());
       var length = await _selectedImage!.length();
@@ -1324,9 +1382,11 @@ class _UploadPageState extends State<_UploadPage> {
       if (data['success'] == true) {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
-            content: const Text(
-              '✅ تصویر با موفقیت آپلود شد',
-              style: TextStyle(fontFamily: 'Peyda'),
+            content: Text(
+              _isPublic 
+                ? '✅ تصویر با موفقیت آپلود شد (عمومی)'
+                : '✅ تصویر با موفقیت آپلود شد (محرمانه)',
+              style: const TextStyle(fontFamily: 'Peyda'),
             ),
             backgroundColor: Colors.green,
             behavior: SnackBarBehavior.floating,
@@ -1464,7 +1524,7 @@ class _UploadPageState extends State<_UploadPage> {
                                 ),
                                 const SizedBox(width: 4),
                                 Text(
-                                  'حداکثر حجم: ۱۰۰ کیلوبایت',
+                                  'حداکثر حجم: ۲۵۰ کیلوبایت',
                                   style: TextStyle(
                                     fontFamily: 'Peyda',
                                     fontSize: 12,
@@ -1547,6 +1607,94 @@ class _UploadPageState extends State<_UploadPage> {
                 ),
               ),
             ),
+            
+            const SizedBox(height: 20),
+            
+            // ✅ چک‌باکس نمایش به همه کاربران
+            Container(
+              padding: const EdgeInsets.all(16),
+              decoration: BoxDecoration(
+                color: isDark ? const Color(0xFF1E293B) : Colors.white,
+                borderRadius: BorderRadius.circular(12),
+                border: Border.all(
+                  color: isDark ? Colors.white24 : Colors.grey.shade300,
+                  width: 1,
+                ),
+              ),
+              child: Row(
+                children: [
+                  Checkbox(
+                    value: _isPublic,
+                    onChanged: _isUploading ? null : (value) {
+                      setState(() {
+                        _isPublic = value ?? true;
+                      });
+                    },
+                    activeColor: AppColors.primary,
+                    materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                  ),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          'نمایش به تمام کاربران',
+                          style: TextStyle(
+                            fontFamily: 'Peyda',
+                            fontSize: 15,
+                            fontWeight: FontWeight.w600,
+                            color: isDark ? Colors.white : Colors.grey[800],
+                          ),
+                        ),
+                        Text(
+                          'در صورت فعال بودن، این تصویر برای همه کاربران قابل مشاهده است',
+                          style: TextStyle(
+                            fontFamily: 'Peyda',
+                            fontSize: 12,
+                            color: isDark ? Colors.white54 : Colors.grey[600],
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            
+            // نمایش وضعیت محرمانه بودن
+            if (!_isPublic)
+              Container(
+                margin: const EdgeInsets.only(top: 8),
+                padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+                decoration: BoxDecoration(
+                  color: Colors.red.withOpacity(0.1),
+                  borderRadius: BorderRadius.circular(8),
+                  border: Border.all(
+                    color: Colors.red.withOpacity(0.3),
+                  ),
+                ),
+                child: Row(
+                  children: [
+                    Icon(
+                      Icons.lock_outline,
+                      size: 16,
+                      color: Colors.red,
+                    ),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: Text(
+                        'این تصویر محرمانه ثبت می‌شود و فقط شما و ادمین می‌توانید آن را ببینید',
+                        style: TextStyle(
+                          fontFamily: 'Peyda',
+                          fontSize: 12,
+                          color: Colors.red[700],
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
             
             const SizedBox(height: 32),
             
@@ -1631,9 +1779,10 @@ class _UploadPageState extends State<_UploadPage> {
                   ),
                   const SizedBox(height: 8),
                   Text(
-                    '• حداکثر حجم مجاز: ۱۰۰ کیلوبایت\n'
+                    '• حداکثر حجم مجاز: ۲۵۰ کیلوبایت\n'
                     '• فرمت‌های مجاز: JPEG, PNG, GIF, WEBP\n'
-                    '• پس از آپلود، تصویر در لیست مستندات نمایش داده می‌شود',
+                    '• پس از آپلود، تصویر در لیست مستندات نمایش داده می‌شود\n'
+                    '• تصاویر محرمانه فقط برای شما و ادمین قابل مشاهده است',
                     style: TextStyle(
                       fontFamily: 'Peyda',
                       fontSize: 12,

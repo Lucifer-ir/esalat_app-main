@@ -330,7 +330,7 @@ class AboutUsScreen extends StatelessWidget {
         InfoSection(
           heading: 'نسخه برنامه',
           icon: Icons.info_outline,
-          content: 'نسخه 2.0.1۰',
+          content: 'نسخه 2.0.3',
         ),
       ],
     );

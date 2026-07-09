@@ -37,6 +37,9 @@ class _UnverifiedCarFormScreenState extends State<UnverifiedCarFormScreen> {
   String _expertName = '';
   String _expertPhone = '';
   String _description = '';
+  
+  // ✅ متغیر برای وضعیت نمایش عمومی
+  bool _isPublic = true; // پیش‌فرض: عمومی
 
   final TextEditingController _locationController = TextEditingController();
   final TextEditingController _carNameController = TextEditingController();
@@ -89,6 +92,8 @@ class _UnverifiedCarFormScreenState extends State<UnverifiedCarFormScreen> {
     _expertName = data['expert_name'] ?? '';
     _expertPhone = data['expert_phone'] ?? '';
     _description = data['description'] ?? '';
+    // ✅ مقدار is_public را از دیتابیس بخوان
+    _isPublic = data['is_public'] == 1 || data['is_public'] == true || data['is_public'] == '1';
 
     _locationController.text = _location;
     _carNameController.text = _carName;
@@ -363,7 +368,7 @@ class _UnverifiedCarFormScreenState extends State<UnverifiedCarFormScreen> {
     );
   }
 
-  // ✅ ارسال به صورت GET
+  // ✅ ارسال به صورت GET با اضافه کردن is_public
   Future<void> _submitForm() async {
     // ============================================================
     // اعتبارسنجی فرم - همه فیلدها اجباری
@@ -400,6 +405,8 @@ class _UnverifiedCarFormScreenState extends State<UnverifiedCarFormScreen> {
         'expert_name': _expertName,
         'expert_phone': _expertPhone,
         'description': _description,
+        // ✅ اضافه کردن is_public به پارامترها
+        'is_public': _isPublic ? '1' : '0',
       };
 
       if (_isEditing && widget.carData != null) {
@@ -630,6 +637,96 @@ class _UnverifiedCarFormScreenState extends State<UnverifiedCarFormScreen> {
                 validator: _validateDescription,
                 maxLines: 4,
               ),
+              const SizedBox(height: 20),
+              
+              // ============================================================
+              // ✅ چک‌باکس نمایش به همه کاربران
+              // ============================================================
+              Container(
+                padding: const EdgeInsets.all(16),
+                decoration: BoxDecoration(
+                  color: isDark ? const Color(0xFF1E293B) : Colors.white,
+                  borderRadius: BorderRadius.circular(12),
+                  border: Border.all(
+                    color: isDark ? Colors.white24 : Colors.grey.shade300,
+                    width: 1,
+                  ),
+                ),
+                child: Row(
+                  children: [
+                    Checkbox(
+                      value: _isPublic,
+                      onChanged: _isLoading ? null : (value) {
+                        setState(() {
+                          _isPublic = value ?? true;
+                        });
+                      },
+                      activeColor: AppColors.primary,
+                      materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                    ),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            'نمایش به تمام کاربران',
+                            style: TextStyle(
+                              fontFamily: 'Peyda',
+                              fontSize: 15,
+                              fontWeight: FontWeight.w600,
+                              color: isDark ? Colors.white : Colors.grey[800],
+                            ),
+                          ),
+                          Text(
+                            'در صورت فعال بودن، این خودرو برای همه کاربران قابل مشاهده است',
+                            style: TextStyle(
+                              fontFamily: 'Peyda',
+                              fontSize: 12,
+                              color: isDark ? Colors.white54 : Colors.grey[600],
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              
+              // نمایش وضعیت محرمانه بودن
+              if (!_isPublic)
+                Container(
+                  margin: const EdgeInsets.only(top: 8),
+                  padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+                  decoration: BoxDecoration(
+                    color: Colors.red.withOpacity(0.1),
+                    borderRadius: BorderRadius.circular(8),
+                    border: Border.all(
+                      color: Colors.red.withOpacity(0.3),
+                    ),
+                  ),
+                  child: Row(
+                    children: [
+                      Icon(
+                        Icons.lock_outline,
+                        size: 16,
+                        color: Colors.red,
+                      ),
+                      const SizedBox(width: 8),
+                      Expanded(
+                        child: Text(
+                          'این خودرو محرمانه ثبت می‌شود و فقط شما و ادمین می‌توانید آن را ببینید',
+                          style: TextStyle(
+                            fontFamily: 'Peyda',
+                            fontSize: 12,
+                            color: Colors.red[700],
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              
               const SizedBox(height: 32),
               
               // ============================================================
