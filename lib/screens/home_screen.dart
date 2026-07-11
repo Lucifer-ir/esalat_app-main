@@ -408,9 +408,6 @@ class _HomeScreenState extends State<HomeScreen> {
                 var brandIcon = _brandIcons[index % _brandIcons.length];
 
                 String groupName = group['name'];
-                if (groupName == 'سایر گروهها') {
-                  groupName = 'سایر خودروهای سبک';
-                }
 
                 return {
                   'name': groupName,
@@ -2459,6 +2456,7 @@ class InquiryScreen extends StatelessWidget {
     final bool isDark = Theme.of(context).brightness == Brightness.dark;
 
     const List<Map<String, dynamic>> inquiries = [
+      {'title': 'استعلام قیمت خودرو', 'icon': Icons.attach_money, 'color': Colors.green, 'url': 'https://asbe-bokhar.com/'},
       {'title': 'استعلام خلافی خودرو', 'icon': Icons.compare_arrows, 'color': Colors.blue, 'url': 'https://ghabzino.com/'},
       {'title': 'استعلام سوابق بیمه', 'icon': Icons.health_and_safety, 'color': Colors.red, 'url': 'https://bimebazar.com'},
       {'title': 'استعلام کارت خودرو', 'icon': Icons.credit_card, 'color': Colors.purple, 'url': 'https://service.rahvar120.ir/'},
