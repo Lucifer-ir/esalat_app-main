@@ -579,7 +579,6 @@ class _SubscriptionScreenState extends State<SubscriptionScreen> {
                             const Divider(color: Colors.white24, height: 8),
                             const SizedBox(height: 16),
                             
-                            // ✅ بخش اصلاح شده - رفع خطای سرریز
                             Container(
                               padding: const EdgeInsets.symmetric(
                                 vertical: 12, 
@@ -596,7 +595,7 @@ class _SubscriptionScreenState extends State<SubscriptionScreen> {
                               child: Row(
                                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
                                 children: [
-                                  Expanded(  // ✅ اضافه کردن Expanded برای جلوگیری از سرریز
+                                  Expanded( 
                                     child: Column(
                                       crossAxisAlignment: CrossAxisAlignment.start,
                                       children: [
@@ -623,7 +622,7 @@ class _SubscriptionScreenState extends State<SubscriptionScreen> {
                                       ],
                                     ),
                                   ),
-                                  Flexible(  // ✅ اضافه کردن Flexible برای قسمت قیمت
+                                  Flexible(
                                     child: Text(
                                       _getTotalPrice(),
                                       style: const TextStyle(

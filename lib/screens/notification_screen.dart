@@ -69,7 +69,6 @@ class _NotificationScreenState extends State<NotificationScreen> {
   Widget _buildNotificationList(bool isDark) {
     List<Map<String, dynamic>> notifications = [];
 
-    // اعلان مربوط به اشتراک
     if (_hasSubscription && _remainingDays <= 3 && _remainingDays > 0) {
       notifications.add({
         'id': 1,
@@ -92,7 +91,6 @@ class _NotificationScreenState extends State<NotificationScreen> {
       });
     }
 
-    // اعلان پیش‌فرض در صورت عدم وجود اعلان
     if (notifications.isEmpty) {
       notifications.add({
         'id': 0,

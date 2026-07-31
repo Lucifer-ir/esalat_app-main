@@ -19,9 +19,8 @@ class _SplashScreenState extends State<SplashScreen> with SingleTickerProviderSt
     _controller = AnimationController(
       vsync: this,
       duration: const Duration(milliseconds: 1200),
-    )..repeat(); // تکرار انیمیشن
+    )..repeat();
 
-    // بعد از ۳ ثانیه میره به صفحه ورود
     Future.delayed(const Duration(seconds: 3), () {
       if (mounted) {
         Navigator.pushReplacement(
@@ -41,8 +40,8 @@ class _SplashScreenState extends State<SplashScreen> with SingleTickerProviderSt
   @override
   Widget build(BuildContext context) {
     return const Scaffold(
-      backgroundColor: AppColors.primary, // پس‌زمینه آبی اصلی
-      body: Center( // اضافه شدن Center برای وسط چین شدن کامل در حالت RTL
+      backgroundColor: AppColors.primary,
+      body: Center( 
         child: Column(
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
@@ -61,7 +60,6 @@ class _SplashScreenState extends State<SplashScreen> with SingleTickerProviderSt
               ),
             ),
             Spacer(),
-            // لودینگ سه نقطه سفید در پایین صفحه
             Padding(
               padding: EdgeInsets.only(bottom: 50.0),
               child: _ThreeDotsLoading(),
@@ -73,7 +71,6 @@ class _SplashScreenState extends State<SplashScreen> with SingleTickerProviderSt
   }
 }
 
-// ویجت انیمیشن سه نقطه سفید (اصلاح شده)
 class _ThreeDotsLoading extends StatelessWidget {
   const _ThreeDotsLoading();
 
@@ -81,7 +78,7 @@ class _ThreeDotsLoading extends StatelessWidget {
   Widget build(BuildContext context) {
     return Row(
       mainAxisAlignment: MainAxisAlignment.center,
-      mainAxisSize: MainAxisSize.min, // مهم برای وسط چین ماندن در RTL
+      mainAxisSize: MainAxisSize.min, 
       children: List.generate(3, (index) {
         return Padding(
           padding: const EdgeInsets.symmetric(horizontal: 4.0),

@@ -13,29 +13,28 @@ dependencies:
 
   cupertino_icons: ^1.0.8
   
-  # پکیج‌های اصلی پروژه
-  http: ^1.2.1                  # برای ارتباط با API سرور
-  shared_preferences: ^2.2.3    # برای ذخیره کوکی/توکن لاگین
-  provider: ^6.1.2              # برای مدیریت تم تاریک/روشن
-  image_picker: ^1.0.7          # برای دسترسی به دوربین و گالری (ثبت تصویر)
+  http: ^1.2.1                 
+  shared_preferences: ^2.2.3 
+  provider: ^6.1.2           
+  image_picker: ^1.0.7          
   webview_flutter: ^4.8.0
   sms_autofill: ^2.3.0
   shimmer: ^3.0.0
   app_settings: ^5.1.1
   connectivity_plus: ^6.0.3
-  percent_indicator: ^4.2.3     # برای نیم دایره اشتراک
-  share_plus: ^7.2.1            # برای اشتراک گذاری متن دعوت
-  url_launcher: ^6.2.4          # برای باز کردن لینک درگاه پرداخت
-  cached_network_image: ^3.3.1  # برای لود کردن بنر تبلیغاتی با شیمر
-  app_links: ^6.1.4             # برای دریافت لینک بازگشت از درگاه پرداخت
-  shamsi_date: ^1.0.0           # برای تبدیل تاریخ میلادی به شمسی
+  percent_indicator: ^4.2.3     
+  share_plus: ^7.2.1            
+  url_launcher: ^6.2.4        
+  cached_network_image: ^3.3.1 
+  app_links: ^6.1.4           
+  shamsi_date: ^1.0.0          
   lottie: ^3.1.0
   printing: ^5.14.3
   pdf: ^3.12.0
   signature: ^5.3.0
   font_awesome_flutter: ^10.7.0
-  sqflite: ^2.3.3+1          # برای دیتابیس SQLite
-  path_provider: ^2.1.2      # برای مسیر ذخیره دیتابیس
+  sqflite: ^2.3.3+1          
+  path_provider: ^2.1.2      
   path: ^1.9.0  
   intl: ^0.18.0
   dio: ^5.0.0
@@ -48,7 +47,6 @@ dev_dependencies:
 flutter:
   uses-material-design: true
 
-  # فونت‌های پروژه
   fonts:
     - family: Peyda
       fonts:
@@ -63,7 +61,6 @@ flutter:
         - asset: assets/fonts/B-Titr.ttf
           weight: 700
 
-  # فایل‌های asset (تصاویر، انیمیشن و ...)
   assets:
     - assets/animation/
     - assets/fonts/

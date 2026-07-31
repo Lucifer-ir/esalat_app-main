@@ -1,9 +1,7 @@
-// lib/screens/info_pages.dart
 import 'package:flutter/material.dart';
 import 'package:url_launcher/url_launcher.dart';
 import '../core/app_theme.dart';
 
-// یک کلاس پایه برای ساخت صفحات اطلاعاتی
 class InfoPage extends StatelessWidget {
   final String title;
   final IconData icon;
@@ -47,7 +45,6 @@ class InfoPage extends StatelessWidget {
   }
 
   Widget _buildSectionCard(InfoSection section, bool isDark, ThemeData theme) {
-    // استخراج شماره تلفن از محتوا
     String? extractedPhone = _extractPhoneNumber(section.content);
     bool isPhoneNumber = extractedPhone != null;
     bool isLink = section.content.contains('www.') || section.content.contains('http');
@@ -124,7 +121,6 @@ class InfoPage extends StatelessWidget {
               ),
             )
           else if (isPhoneNumber)
-            // نمایش شماره تلفن به صورت قابل کلیک
             GestureDetector(
               onTap: () {
                 _launchPhone(extractedPhone!);
@@ -178,13 +174,11 @@ class InfoPage extends StatelessWidget {
     );
   }
 
-  // تابع استخراج شماره تلفن از متن
   String? _extractPhoneNumber(String text) {
-    // پشتیبانی از فرمت‌های مختلف شماره تلفن
     final patterns = [
-      r'(0|\+98|0098)?9[0-9]{9}', // شماره موبایل با فرمت های مختلف
-      r'(0|\+98|0098)[1-8][0-9]{9}', // شماره ثابت
-      r'0[1-8][0-9]{9}', // شماره ثابت با صفر
+      r'(0|\+98|0098)?9[0-9]{9}', 
+      r'(0|\+98|0098)[1-8][0-9]{9}',
+      r'0[1-8][0-9]{9}',
     ];
     
     for (var pattern in patterns) {
@@ -192,7 +186,6 @@ class InfoPage extends StatelessWidget {
       final match = regex.firstMatch(text);
       if (match != null) {
         String phone = match.group(0)!;
-        // اگر شماره با 0 شروع نشده و با +98 یا 0098 شروع شده، آن را به فرمت مناسب تبدیل کنید
         if (phone.startsWith('+98')) {
           phone = '0' + phone.substring(3);
         } else if (phone.startsWith('0098')) {
@@ -205,10 +198,8 @@ class InfoPage extends StatelessWidget {
   }
 
   void _launchPhone(String phone) async {
-    // حذف کاراکترهای غیرعددی از شماره (فقط اعداد و +)
     final cleanPhone = phone.replaceAll(RegExp(r'[^0-9+]'), '');
     
-    // اگر شماره با 0 شروع می‌شود و + ندارد، +98 را اضافه کنید
     String finalPhone = cleanPhone;
     if (cleanPhone.startsWith('0') && !cleanPhone.startsWith('+')) {
       finalPhone = '+98' + cleanPhone.substring(1);
@@ -221,7 +212,6 @@ class InfoPage extends StatelessWidget {
         await launchUrl(uri, mode: LaunchMode.externalApplication);
       } else {
         debugPrint('Cannot launch phone: $uri');
-        // تلاش با فرمت ساده تر
         final simpleUri = Uri.parse('tel:$cleanPhone');
         if (await canLaunchUrl(simpleUri)) {
           await launchUrl(simpleUri, mode: LaunchMode.externalApplication);
@@ -233,7 +223,6 @@ class InfoPage extends StatelessWidget {
   }
 }
 
-// مدل داده‌ای برای بخش‌های متنی صفحات
 class InfoSection {
   final String heading;
   final String content;
@@ -250,7 +239,6 @@ class InfoSection {
   });
 }
 
-// --------------------------------- صفحات مجزا ---------------------------------
 
 class AboutUsScreen extends StatelessWidget {
   const AboutUsScreen({Key? key}) : super(key: key);
@@ -269,10 +257,8 @@ class AboutUsScreen extends StatelessWidget {
   }
 
   void _launchPhone(String phone) async {
-    // حذف کاراکترهای غیرعددی از شماره (فقط اعداد و +)
     final cleanPhone = phone.replaceAll(RegExp(r'[^0-9+]'), '');
     
-    // اگر شماره با 0 شروع می‌شود و + ندارد، +98 را اضافه کنید
     String finalPhone = cleanPhone;
     if (cleanPhone.startsWith('0') && !cleanPhone.startsWith('+')) {
       finalPhone = '+98' + cleanPhone.substring(1);
@@ -341,10 +327,8 @@ class ContactUsScreen extends StatelessWidget {
   const ContactUsScreen({Key? key}) : super(key: key);
 
   void _launchPhone(String phone) async {
-    // حذف کاراکترهای غیرعددی از شماره (فقط اعداد و +)
     final cleanPhone = phone.replaceAll(RegExp(r'[^0-9+]'), '');
     
-    // اگر شماره با 0 شروع می‌شود و + ندارد، +98 را اضافه کنید
     String finalPhone = cleanPhone;
     if (cleanPhone.startsWith('0') && !cleanPhone.startsWith('+')) {
       finalPhone = '+98' + cleanPhone.substring(1);

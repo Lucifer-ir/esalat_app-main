@@ -24,7 +24,6 @@ class _WalletScreenState extends State<WalletScreen> {
   bool _isFetching = true;
   List<Transaction> _transactions = [];
   
-  // اطلاعات بانکی از سایت
   String _cardNumber = 'در حال بارگذاری...';
   String _ownerName = 'در حال بارگذاری...';
 
@@ -51,15 +50,11 @@ class _WalletScreenState extends State<WalletScreen> {
         final data = jsonDecode(response.body);
         if (data['success'] == true && data['data'] != null) {
           setState(() {
-            // دریافت شماره کارت
             String? card = data['data']['card_number'];
             _cardNumber = (card != null && card.isNotEmpty) ? card : 'تنظیم نشده';
-            
-            // دریافت نام صاحب کارت
             String? owner = data['data']['card_owner_name'];
             _ownerName = (owner != null && owner.isNotEmpty) ? owner : 'تنظیم نشده';
             
-            // ذخیره در SharedPreferences برای استفاده بعدی
             prefs.setString('card_number', _cardNumber);
             prefs.setString('card_owner_name', _ownerName);
             
@@ -80,10 +75,8 @@ class _WalletScreenState extends State<WalletScreen> {
   Future<void> _loadData() async {
     SharedPreferences prefs = await SharedPreferences.getInstance();
     
-    // بارگذاری موجودی از SharedPreferences
     int balance = prefs.getInt('walletBalance') ?? 0;
     
-    // بارگذاری اطلاعات بانکی از SharedPreferences (در صورت عدم دریافت از API)
     String? cardNumber = prefs.getString('card_number');
     String? ownerName = prefs.getString('card_owner_name');
     
@@ -154,7 +147,6 @@ class _WalletScreenState extends State<WalletScreen> {
     });
 
     try {
-      // ارسال رسید به سرور
       SharedPreferences prefs = await SharedPreferences.getInstance();
       String? sessionId = prefs.getString('PHPSESSID');
       String? phone = prefs.getString('userPhone') ?? '';
@@ -178,7 +170,6 @@ class _WalletScreenState extends State<WalletScreen> {
       final data = jsonDecode(responseData);
 
       if (data['success'] == true) {
-        // افزایش موجودی کیف پول
         int currentBalance = prefs.getInt('walletBalance') ?? 0;
         int newBalance = currentBalance + amount;
         await prefs.setInt('walletBalance', newBalance);
@@ -218,7 +209,6 @@ class _WalletScreenState extends State<WalletScreen> {
   }
 
   void _copyToClipboard(String text, String label) {
-    // کپی کردن به کلیپ‌بورد
     _showSnackBar('$label کپی شد', Colors.blue);
   }
 
@@ -253,19 +243,15 @@ class _WalletScreenState extends State<WalletScreen> {
                 padding: const EdgeInsets.all(16.0),
                 child: Column(
                   children: [
-                    // کارت موجودی
                     _buildBalanceCard(isDark, theme),
                     const SizedBox(height: 16),
                     
-                    // کارت اطلاعات واریز
                     _buildPaymentInfoCard(isDark, theme),
                     const SizedBox(height: 16),
                     
-                    // فرم شارژ
                     _buildChargeForm(isDark, theme),
                     const SizedBox(height: 16),
                     
-                    // تاریخچه تراکنش‌ها
                     _buildTransactionHistory(isDark, theme),
                   ],
                 ),
@@ -389,7 +375,6 @@ class _WalletScreenState extends State<WalletScreen> {
           ),
           const SizedBox(height: 12),
           
-          // شماره کارت
           Row(
             children: [
               Icon(Icons.credit_card, size: 18, color: isDark ? Colors.white60 : AppColors.textSecondary),
@@ -435,7 +420,6 @@ class _WalletScreenState extends State<WalletScreen> {
           Divider(height: 1, color: isDark ? Colors.white12 : Colors.grey.shade100),
           const SizedBox(height: 12),
           
-          // صاحب حساب
           Row(
             children: [
               Icon(Icons.person, size: 18, color: isDark ? Colors.white60 : AppColors.textSecondary),
@@ -501,7 +485,6 @@ class _WalletScreenState extends State<WalletScreen> {
           ),
           const SizedBox(height: 12),
           
-          // فیلد مبلغ
           TextField(
             controller: _amountController,
             keyboardType: TextInputType.number,
@@ -538,7 +521,6 @@ class _WalletScreenState extends State<WalletScreen> {
           ),
           const SizedBox(height: 12),
           
-          // آپلود تصویر
           GestureDetector(
             onTap: _pickImage,
             child: Container(
@@ -613,7 +595,6 @@ class _WalletScreenState extends State<WalletScreen> {
           ),
           const SizedBox(height: 16),
           
-          // دکمه شارژ
           SizedBox(
             width: double.infinity,
             height: 45,

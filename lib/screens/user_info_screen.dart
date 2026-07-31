@@ -39,7 +39,6 @@ class _UserInfoScreenState extends State<UserInfoScreen> {
     setState(() => _isLoading = true);
 
     try {
-      // ارسال به سرور برای آپدیت دیتابیس
       var response = await http.post(
         Uri.parse("http://websera.ir/auth.php?action=update_user"),
         headers: {'Content-Type': 'application/json'},
@@ -55,7 +54,6 @@ class _UserInfoScreenState extends State<UserInfoScreen> {
         _showAlert(data['message'] ?? 'خطا در ثبت اطلاعات', isError: true);
       }
     } catch (e) {
-      // ذخیره محلی در صورت عدم اتصال به اینترنت
       SharedPreferences prefs = await SharedPreferences.getInstance();
       await prefs.setString('userName', _nameController.text);
       _showAlert('اطلاعات به صورت محلی ذخیره شد', isError: false);

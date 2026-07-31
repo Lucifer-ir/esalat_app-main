@@ -3,7 +3,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import '../core/app_theme.dart';
 
 enum PasswordMode { set, confirm, confirmForEdit, confirmForRemove, lockScreen }
-enum PassStatus { idle, correct, wrong } // اضافه شدن حالت‌های فیدبک بصری
+enum PassStatus { idle, correct, wrong }
 
 class PasswordScreen extends StatefulWidget {
   final PasswordMode mode;
@@ -20,7 +20,7 @@ class _PasswordScreenState extends State<PasswordScreen> {
   late String _firstPass;
   bool _isLoading = false;
   String _title = '';
-  PassStatus _passStatus = PassStatus.idle; // متغیر کنترل رنگ و آیکون
+  PassStatus _passStatus = PassStatus.idle;
 
   @override
   void initState() {
@@ -41,7 +41,7 @@ class _PasswordScreenState extends State<PasswordScreen> {
     if (_enteredPass.length < 6) {
       setState(() {
         _enteredPass += value;
-        _passStatus = PassStatus.idle; // ریست شدن حالت در هنگام تایپ
+        _passStatus = PassStatus.idle;
       });
       if (_enteredPass.length == 6) _handleFullPass();
     }
@@ -60,35 +60,30 @@ class _PasswordScreenState extends State<PasswordScreen> {
     SharedPreferences prefs = await SharedPreferences.getInstance();
     String? savedPass = prefs.getString('appPassword');
 
-    // بررسی درستی یا اشتباه بودن رمز برای فیدبک بصری
     bool isCorrect = false;
 
     if (widget.mode == PasswordMode.set) {
-      isCorrect = true; // در مرحله اول تنظیم رمز، همیشه درست است
+      isCorrect = true;
     } else if (widget.mode == PasswordMode.confirm) {
       isCorrect = (_firstPass == _enteredPass);
     } else if (widget.mode == PasswordMode.confirmForEdit || widget.mode == PasswordMode.confirmForRemove || widget.mode == PasswordMode.lockScreen) {
       isCorrect = (_enteredPass == savedPass);
     }
 
-    // اعمال فیدبک بصری (سبز یا قرمز)
     setState(() {
       _passStatus = isCorrect ? PassStatus.correct : PassStatus.wrong;
     });
 
-    // تاخیر برای نمایش فیدبک به کاربر
     await Future.delayed(const Duration(milliseconds: 600));
 
     if (!mounted) return;
 
-    // پاک کردن رمز در صورت اشتباه
     if (!isCorrect) {
       setState(() => _enteredPass = '');
       _showAlertError(widget.mode == PasswordMode.confirm ? 'رمز تطابق ندارد' : 'رمز اشتباه است');
       return;
     }
 
-    // ادامه عملیات در صورت درست بودن رمز
     if (widget.mode == PasswordMode.set) {
       _firstPass = _enteredPass;
       setState(() => _enteredPass = '');
@@ -155,16 +150,15 @@ class _PasswordScreenState extends State<PasswordScreen> {
 
   @override
   Widget build(BuildContext context) {
-    // تعیین رنگ و آیکون بر اساس وضعیت
     Color statusColor = AppColors.primary;
     IconData statusIcon = Icons.lock_outline;
 
     if (_passStatus == PassStatus.correct) {
       statusColor = Colors.green;
-      statusIcon = Icons.lock_open_outlined; // قفل باز سبز
+      statusIcon = Icons.lock_open_outlined;
     } else if (_passStatus == PassStatus.wrong) {
       statusColor = AppColors.danger;
-      statusIcon = Icons.lock_outline; // قفل بسته قرمز
+      statusIcon = Icons.lock_outline;
     }
 
     return Scaffold(
@@ -203,7 +197,6 @@ class _PasswordScreenState extends State<PasswordScreen> {
     );
   }
 
-  // ارسال رنگ وضعیت به مربع‌ها
   Widget _buildDots(Color activeColor) {
     return Row(
       mainAxisAlignment: MainAxisAlignment.center,

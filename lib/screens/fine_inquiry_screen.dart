@@ -13,7 +13,7 @@ class FineInquiryScreen extends StatefulWidget {
 class _FineInquiryScreenState extends State<FineInquiryScreen> {
   final TextEditingController _nationalCodeController = TextEditingController();
   final TextEditingController _mobileController = TextEditingController();
-  final TextEditingController _plateController = TextEditingController(); // فرمت: ایران 11 – 1111 ب 11
+  final TextEditingController _plateController = TextEditingController();
   
   bool _isLoading = false;
   List<dynamic> _violations = [];
@@ -178,7 +178,6 @@ class _FineInquiryScreenState extends State<FineInquiryScreen> {
   }
 }
 
-// Extension برای فرمت کردن اعداد با کاما (مثل 600,000)
 extension StringExtension on String {
   String sefyan() {
     return replaceAll(RegExp(r'\B(?=(\d{3})+(?!\d))'), ',');

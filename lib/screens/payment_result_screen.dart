@@ -27,7 +27,7 @@ class _PaymentResultScreenState extends State<PaymentResultScreen> with SingleTi
 
   void _activateSubscription() async {
     SharedPreferences prefs = await SharedPreferences.getInstance();
-    DateTime newExpire = DateTime.now().add(const Duration(days: 30)); // اضافه شدن 30 روز اشتراک
+    DateTime newExpire = DateTime.now().add(const Duration(days: 30));
     await prefs.setString('subExpire', newExpire.toIso8601String());
     await prefs.setBool('isSubActive', true);
   }

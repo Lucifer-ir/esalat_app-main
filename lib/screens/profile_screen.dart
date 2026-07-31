@@ -42,7 +42,6 @@ class _ProfileScreenState extends State<ProfileScreen> {
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
-    // هر بار که صفحه نمایش داده میشه، اطلاعات رو از سرور بگیر
     _loadData();
   }
 
@@ -58,13 +57,10 @@ class _ProfileScreenState extends State<ProfileScreen> {
         return;
       }
       
-      // ✅ 1. دریافت اطلاعات اشتراک از api.php
       await _fetchSubscriptionInfo(sessionId);
       
-      // ✅ 2. دریافت اطلاعات خرید برنامه از app_purchase.php
       await _fetchAppPurchaseInfo(sessionId);
       
-      // ✅ 3. دریافت قیمت‌ها
       await _fetchPrices(sessionId);
       
     } catch (e) {
@@ -110,7 +106,6 @@ class _ProfileScreenState extends State<ProfileScreen> {
             }
           });
           
-          // ذخیره در SharedPreferences برای استفاده‌های بعدی
           if (_expireDate != null) {
             await SharedPreferences.getInstance().then((prefs) {
               prefs.setString('subExpire', _expireDate!.toIso8601String());
@@ -179,7 +174,6 @@ class _ProfileScreenState extends State<ProfileScreen> {
                 : 'تنظیم نشده';
           });
           
-          // ذخیره در SharedPreferences
           SharedPreferences prefs = await SharedPreferences.getInstance();
           if (subPrice != null) prefs.setString('monthly_subscription_price', _subscriptionPrice);
           if (appPriceStr != null) prefs.setString('app_purchase_price', _appPrice);
@@ -242,7 +236,6 @@ class _ProfileScreenState extends State<ProfileScreen> {
                 padding: const EdgeInsets.all(16.0),
                 child: Column(
                   children: [
-                    // کارت اشتراک با قیمت‌ها
                     _buildSubscriptionCard(isDark, theme),
                     const SizedBox(height: 12),
                     
@@ -361,10 +354,8 @@ class _ProfileScreenState extends State<ProfileScreen> {
       ),
       child: Column(
         children: [
-          // دایره درصد و اطلاعات اشتراک در یک ردیف
           Row(
             children: [
-              // دایره درصد
               SizedBox(
                 width: 80,
                 height: 80,
@@ -400,7 +391,6 @@ class _ProfileScreenState extends State<ProfileScreen> {
                 ),
               ),
               const SizedBox(width: 12),
-              // اطلاعات اشتراک
               Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
@@ -426,7 +416,6 @@ class _ProfileScreenState extends State<ProfileScreen> {
                           ),
                         ),
                       ),
-                    // ✅ وضعیت خرید برنامه
                     Padding(
                       padding: const EdgeInsets.only(top: 4.0),
                       child: Row(
@@ -449,7 +438,6 @@ class _ProfileScreenState extends State<ProfileScreen> {
                       ),
                     ),
                     const SizedBox(height: 8),
-                    // دکمه تمدید
                     if (_isActive)
                       Container(
                         padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
@@ -494,13 +482,11 @@ class _ProfileScreenState extends State<ProfileScreen> {
           Divider(height: 1, color: isDark ? Colors.white24 : const Color(0xFFE0E0E0)),
           const SizedBox(height: 12),
           
-          // قیمت‌ها
           Row(
             children: [
               Expanded(
                 child: GestureDetector(
                   onTap: () {
-                    // رفتن به صفحه تمدید اشتراک
                     Navigator.push(context, MaterialPageRoute(builder: (_) => SubscriptionScreen()));
                   },
                   child: Container(

@@ -71,7 +71,6 @@ class _ReportsListScreenState extends State<ReportsListScreen> {
             IconButton(
               icon: const Icon(Icons.delete_sweep),
               onPressed: () async {
-                // حذف همه
               },
             ),
         ],
@@ -149,7 +148,6 @@ class _ReportsListScreenState extends State<ReportsListScreen> {
                           onPressed: () => _deleteReport(report),
                         ),
                         onTap: () {
-                          // نمایش جزئیات گزارش
                           _showReportDetails(report);
                         },
                       ),

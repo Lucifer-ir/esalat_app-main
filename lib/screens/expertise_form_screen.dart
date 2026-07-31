@@ -47,15 +47,11 @@ class _ExpertiseFormScreenState extends State<ExpertiseFormScreen> {
   final TextEditingController _model = TextEditingController();
   final TextEditingController _expertSignature = TextEditingController();
 
-  // ============================================================
-  // اضافه شدن متغیر عنوان کارشناس
-  // ============================================================
   String _expertTitle = 'کارشناس رسمی دادگستری';
   final List<String> _expertTitles = [
     'کارشناس رسمی دادگستری',
     'کارشناس عالی تصادفات و امور فنی',
   ];
-  // ============================================================
 
   int _year = 1403, _month = 1, _day = 1;
   bool _showVehicleFields = true;
@@ -78,11 +74,7 @@ class _ExpertiseFormScreenState extends State<ExpertiseFormScreen> {
         _opinion.text = widget.editData!['opinion_text'] ?? _opinion.text;
         _expertSignature.text = widget.editData!['expert_signature'] ?? '';
         
-        // ============================================================
-        // بارگذاری عنوان کارشناس از دیتابیس
-        // ============================================================
         _expertTitle = widget.editData!['expert_title'] ?? 'کارشناس رسمی دادگستری';
-        // ============================================================
         
         _vehicleType.text = widget.editData!['vehicle_type'] ?? '';
         _system.text = widget.editData!['vehicle_system'] ?? '';
@@ -171,9 +163,6 @@ class _ExpertiseFormScreenState extends State<ExpertiseFormScreen> {
                               color: PdfColors.black,
                             )
                           ),
-                          // ============================================================
-                          // اضافه شدن عنوان کارشناس در PDF زیر بسمه تعالی
-                          // ============================================================
                           pw.SizedBox(height: 4),
                           pw.Text(
                             _expertTitle,
@@ -183,7 +172,6 @@ class _ExpertiseFormScreenState extends State<ExpertiseFormScreen> {
                               color: PdfColors.black,
                             )
                           ),
-                          // ============================================================
                         ]
                       ),
                       pw.Column(
@@ -423,11 +411,7 @@ class _ExpertiseFormScreenState extends State<ExpertiseFormScreen> {
       'report_text': _reportText.text,
       'opinion_text': _opinion.text,
       'expert_signature': _expertSignature.text,
-      // ============================================================
-      // اضافه شدن expert_title به داده‌های ارسالی
-      // ============================================================
       'expert_title': _expertTitle,
-      // ============================================================
       'vehicle_type': _vehicleType.text,
       'vehicle_system': _system.text,
       'vehicle_tip': _tip.text,
@@ -494,7 +478,6 @@ class _ExpertiseFormScreenState extends State<ExpertiseFormScreen> {
     }
   }
 
-  // متد ساخت ردیف های جدول با ترتیب صحیح (عنوان راست، مقدار چپ)
   pw.TableRow _buildPdfRow(pw.Font font, String label, String value) {
     return pw.TableRow(
       children: [
@@ -674,9 +657,6 @@ class _ExpertiseFormScreenState extends State<ExpertiseFormScreen> {
                     const SizedBox(height: 10),
                     _buildFormField(controller: _reportText, label: 'متن گزارش پایه', maxLines: 3),
                   ]),
-                  // ============================================================
-                  // کارت جدید برای انتخاب عنوان کارشناس
-                  // ============================================================
                   _buildCard('اطلاعات کارشناس', [
                     Container(
                       padding: const EdgeInsets.symmetric(horizontal: 4),
@@ -722,7 +702,6 @@ class _ExpertiseFormScreenState extends State<ExpertiseFormScreen> {
                     const SizedBox(height: 10),
                     _buildFormField(controller: _expertSignature, label: 'نام کارشناس'),
                   ]),
-                  // ============================================================
                   _buildToggleCard('مشخصات وسیله نقلیه', _showVehicleFields, (val) => setState(() => _showVehicleFields = val), [
                     Row(children: [
                       Expanded(child: _buildFormField(controller: _vehicleType, label: 'نوع وسیله')),

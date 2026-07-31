@@ -91,10 +91,6 @@ class _DocumentScreenState extends State<DocumentScreen> {
         if (data['success'] == true && mounted) {
           setState(() {
             List<Map<String, dynamic>> docs = List<Map<String, dynamic>>.from(data['data'] ?? []);
-            
-            // ✅ فیلتر بر اساس دسترسی:
-            // - اگر کاربر ادمین است: همه تصاویر را ببیند
-            // - اگر کاربر عادی است: فقط تصاویر عمومی (is_public=1) یا تصاویر خودش را ببیند
             if (!_isAdmin()) {
               docs = docs.where((doc) {
                 bool isPublic = doc['is_public'] == 1 || doc['is_public'] == true || doc['is_public'] == '1';
@@ -167,9 +163,6 @@ class _DocumentScreenState extends State<DocumentScreen> {
   }
 
   bool _isAdmin() {
-    // شما می‌توانید این را بر اساس نقش کاربر تنظیم کنید
-    // اگر از SharedPreferences استفاده می‌کنید:
-    // return prefs.getString('role') == 'admin';
     return false;
   }
 

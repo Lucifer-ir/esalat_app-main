@@ -38,8 +38,7 @@ class _UnverifiedCarFormScreenState extends State<UnverifiedCarFormScreen> {
   String _expertPhone = '';
   String _description = '';
   
-  // ✅ متغیر برای وضعیت نمایش عمومی
-  bool _isPublic = true; // پیش‌فرض: عمومی
+  bool _isPublic = true;
 
   final TextEditingController _locationController = TextEditingController();
   final TextEditingController _carNameController = TextEditingController();
@@ -92,7 +91,6 @@ class _UnverifiedCarFormScreenState extends State<UnverifiedCarFormScreen> {
     _expertName = data['expert_name'] ?? '';
     _expertPhone = data['expert_phone'] ?? '';
     _description = data['description'] ?? '';
-    // ✅ مقدار is_public را از دیتابیس بخوان
     _isPublic = data['is_public'] == 1 || data['is_public'] == true || data['is_public'] == '1';
 
     _locationController.text = _location;
@@ -107,11 +105,7 @@ class _UnverifiedCarFormScreenState extends State<UnverifiedCarFormScreen> {
     _descriptionController.text = _description;
   }
 
-  // ============================================================
-  // متدهای اعتبارسنجی - همه فیلدها اجباری
-  // ============================================================
   String? _validateDate() {
-    // تاریخ همیشه انتخاب می‌شود
     return null;
   }
 
@@ -368,11 +362,7 @@ class _UnverifiedCarFormScreenState extends State<UnverifiedCarFormScreen> {
     );
   }
 
-  // ✅ ارسال به صورت GET با اضافه کردن is_public
   Future<void> _submitForm() async {
-    // ============================================================
-    // اعتبارسنجی فرم - همه فیلدها اجباری
-    // ============================================================
     if (!_formKey.currentState!.validate()) {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
@@ -405,7 +395,6 @@ class _UnverifiedCarFormScreenState extends State<UnverifiedCarFormScreen> {
         'expert_name': _expertName,
         'expert_phone': _expertPhone,
         'description': _description,
-        // ✅ اضافه کردن is_public به پارامترها
         'is_public': _isPublic ? '1' : '0',
       };
 
@@ -491,15 +480,8 @@ class _UnverifiedCarFormScreenState extends State<UnverifiedCarFormScreen> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              // ============================================================
-              // تاریخ بازدید - اجباری
-              // ============================================================
               _buildDateField(isDark),
               const SizedBox(height: 16),
-              
-              // ============================================================
-              // محل بازدید - اجباری
-              // ============================================================
               _buildTextField(
                 controller: _locationController,
                 label: 'محل بازدید',
@@ -510,10 +492,6 @@ class _UnverifiedCarFormScreenState extends State<UnverifiedCarFormScreen> {
                 validator: _validateLocation,
               ),
               const SizedBox(height: 16),
-              
-              // ============================================================
-              // نام خودرو - اجباری
-              // ============================================================
               _buildTextField(
                 controller: _carNameController,
                 label: 'نام خودرو',
@@ -524,10 +502,6 @@ class _UnverifiedCarFormScreenState extends State<UnverifiedCarFormScreen> {
                 validator: _validateCarName,
               ),
               const SizedBox(height: 16),
-              
-              // ============================================================
-              // مدل خودرو - اجباری
-              // ============================================================
               _buildTextField(
                 controller: _carModelController,
                 label: 'مدل خودرو',
@@ -538,10 +512,6 @@ class _UnverifiedCarFormScreenState extends State<UnverifiedCarFormScreen> {
                 validator: _validateCarModel,
               ),
               const SizedBox(height: 16),
-              
-              // ============================================================
-              // رنگ خودرو - اجباری
-              // ============================================================
               _buildTextField(
                 controller: _carColorController,
                 label: 'رنگ خودرو',
@@ -552,10 +522,6 @@ class _UnverifiedCarFormScreenState extends State<UnverifiedCarFormScreen> {
                 validator: _validateCarColor,
               ),
               const SizedBox(height: 16),
-              
-              // ============================================================
-              // شماره انتظامی - اجباری
-              // ============================================================
               _buildTextField(
                 controller: _policeNumberController,
                 label: 'شماره انتظامی',
@@ -566,10 +532,6 @@ class _UnverifiedCarFormScreenState extends State<UnverifiedCarFormScreen> {
                 validator: _validatePoliceNumber,
               ),
               const SizedBox(height: 16),
-              
-              // ============================================================
-              // شماره موتور - اجباری
-              // ============================================================
               _buildTextField(
                 controller: _engineNumberController,
                 label: 'شماره موتور',
@@ -580,10 +542,6 @@ class _UnverifiedCarFormScreenState extends State<UnverifiedCarFormScreen> {
                 validator: _validateEngineNumber,
               ),
               const SizedBox(height: 16),
-              
-              // ============================================================
-              // شماره شاسی - اجباری
-              // ============================================================
               _buildTextField(
                 controller: _chassisNumberController,
                 label: 'شماره شاسی',
@@ -594,10 +552,6 @@ class _UnverifiedCarFormScreenState extends State<UnverifiedCarFormScreen> {
                 validator: _validateChassisNumber,
               ),
               const SizedBox(height: 16),
-              
-              // ============================================================
-              // نام کارشناس - اجباری
-              // ============================================================
               _buildTextField(
                 controller: _expertNameController,
                 label: 'نام کارشناس بازدید',
@@ -608,10 +562,6 @@ class _UnverifiedCarFormScreenState extends State<UnverifiedCarFormScreen> {
                 validator: _validateExpertName,
               ),
               const SizedBox(height: 16),
-              
-              // ============================================================
-              // شماره موبایل کارشناس - اجباری
-              // ============================================================
               _buildTextField(
                 controller: _expertPhoneController,
                 label: 'شماره موبایل کارشناس',
@@ -623,10 +573,6 @@ class _UnverifiedCarFormScreenState extends State<UnverifiedCarFormScreen> {
                 keyboardType: TextInputType.phone,
               ),
               const SizedBox(height: 16),
-              
-              // ============================================================
-              // توضیحات - اجباری
-              // ============================================================
               _buildTextField(
                 controller: _descriptionController,
                 label: 'توضیحات',
@@ -638,10 +584,6 @@ class _UnverifiedCarFormScreenState extends State<UnverifiedCarFormScreen> {
                 maxLines: 4,
               ),
               const SizedBox(height: 20),
-              
-              // ============================================================
-              // ✅ چک‌باکس نمایش به همه کاربران
-              // ============================================================
               Container(
                 padding: const EdgeInsets.all(16),
                 decoration: BoxDecoration(
@@ -693,7 +635,6 @@ class _UnverifiedCarFormScreenState extends State<UnverifiedCarFormScreen> {
                 ),
               ),
               
-              // نمایش وضعیت محرمانه بودن
               if (!_isPublic)
                 Container(
                   margin: const EdgeInsets.only(top: 8),
@@ -728,10 +669,6 @@ class _UnverifiedCarFormScreenState extends State<UnverifiedCarFormScreen> {
                 ),
               
               const SizedBox(height: 32),
-              
-              // ============================================================
-              // دکمه‌ها
-              // ============================================================
               Row(
                 children: [
                   Expanded(

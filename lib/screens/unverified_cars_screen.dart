@@ -32,8 +32,7 @@ class _UnverifiedCarsScreenState extends State<UnverifiedCarsScreen> {
   String? _currentUserId;
   final TextEditingController _searchController = TextEditingController();
   
-  // ✅ فیلتر بر اساس وضعیت نمایش
-  String _visibilityFilter = 'همه'; // 'همه', 'عمومی', 'محرمانه'
+  String _visibilityFilter = 'همه';
 
   final Map<String, String> _fieldTitles = {
     'inspection_date': 'تاریخ بازدید',
@@ -92,9 +91,6 @@ class _UnverifiedCarsScreenState extends State<UnverifiedCarsScreen> {
           setState(() {
             List<Map<String, dynamic>> cars = List<Map<String, dynamic>>.from(data['data'] ?? []);
             
-            // ✅ فیلتر بر اساس دسترسی:
-            // - اگر ادمین است: همه را ببیند
-            // - اگر کاربر عادی است: فقط موارد عمومی یا متعلق به خودش
             if (!_isAdmin()) {
               cars = cars.where((car) {
                 bool isPublic = car['is_public'] == 1 || car['is_public'] == true || car['is_public'] == '1';
@@ -146,7 +142,6 @@ class _UnverifiedCarsScreenState extends State<UnverifiedCarsScreen> {
     
     setState(() {
       _filteredCars = _unverifiedCars.where((car) {
-        // فیلتر جستجو
         if (query.isNotEmpty) {
           final carName = (car['car_name'] ?? '').toLowerCase();
           final carModel = (car['car_model'] ?? '').toLowerCase();
@@ -173,7 +168,6 @@ class _UnverifiedCarsScreenState extends State<UnverifiedCarsScreen> {
           if (!matchesSearch) return false;
         }
         
-        // ✅ فیلتر بر اساس وضعیت نمایش
         bool isPublic = car['is_public'] == 1 || car['is_public'] == true || car['is_public'] == '1';
         
         if (_visibilityFilter == 'عمومی') {
@@ -301,7 +295,6 @@ class _UnverifiedCarsScreenState extends State<UnverifiedCarsScreen> {
     }
   }
 
-  // ✅ تغییر وضعیت عمومی/محرمانه توسط ادمین
   Future<void> _toggleVisibility(Map<String, dynamic> car) async {
     if (!_isAdmin()) return;
     
@@ -401,14 +394,10 @@ class _UnverifiedCarsScreenState extends State<UnverifiedCarsScreen> {
       ),
       body: Column(
         children: [
-          // ✅ فیلتر وضعیت نمایش
           _buildVisibilityFilter(isDark),
           
           const SizedBox(height: 4),
           
-          // ============================================================
-          // لیست خودروها
-          // ============================================================
           Expanded(
             child: _isLoading
                 ? const Center(child: CircularProgressIndicator())
@@ -441,7 +430,6 @@ class _UnverifiedCarsScreenState extends State<UnverifiedCarsScreen> {
     );
   }
 
-  // ✅ ویجت فیلتر وضعیت نمایش
   Widget _buildVisibilityFilter(bool isDark) {
     return Container(
       margin: const EdgeInsets.fromLTRB(16, 8, 16, 0),
@@ -694,7 +682,6 @@ class _UnverifiedCarsScreenState extends State<UnverifiedCarsScreen> {
                                             overflow: TextOverflow.ellipsis,
                                           ),
                                         ),
-                                        // ✅ نشانگر عمومی/محرمانه
                                         Container(
                                           padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
                                           decoration: BoxDecoration(
@@ -869,7 +856,6 @@ class _UnverifiedCarsScreenState extends State<UnverifiedCarsScreen> {
                             color: const Color(0xFF2457A8),
                             onTap: () => Share.share(_buildShareText(car)),
                           ),
-                          // ✅ دکمه تغییر وضعیت برای ادمین
                           if (isAdmin)
                             _buildActionChip(
                               label: isPublic ? 'محرمانه کن' : 'عمومی کن',

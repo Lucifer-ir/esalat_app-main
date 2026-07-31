@@ -48,10 +48,6 @@ class _KnowledgeScreenState extends State<KnowledgeScreen> {
     'ایمنی',
     'تکنولوژی',
   ];
-
-  // ============================================================
-  // متد کمکی برای setState ایمن
-  // ============================================================
   void _safeSetState(VoidCallback fn) {
     if (mounted) {
       setState(fn);
@@ -145,7 +141,6 @@ class _KnowledgeScreenState extends State<KnowledgeScreen> {
         },
       );
 
-      // بررسی اینکه صفحه هنوز mount است
       if (!mounted) return;
 
       if (response.statusCode == 200) {
@@ -1153,9 +1148,6 @@ class _KnowledgeScreenState extends State<KnowledgeScreen> {
   }
 }
 
-// ============================================================
-// صفحه افزودن دانستنی جدید
-// ============================================================
 class _AddKnowledgePage extends StatefulWidget {
   final VoidCallback onSave;
   final List<String> categories;
@@ -1578,9 +1570,6 @@ class _AddKnowledgePageState extends State<_AddKnowledgePage> {
   }
 }
 
-// ============================================================
-// صفحه جزئیات دانستنی - بدون تصویر و بدون تعداد بازدید
-// ============================================================
 class _KnowledgeDetailPage extends StatefulWidget {
   final Map<String, dynamic> knowledge;
   final VoidCallback onDelete;
