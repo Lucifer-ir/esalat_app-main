@@ -2460,6 +2460,7 @@ class InquiryScreen extends StatelessWidget {
       {'title': 'استعلام خلافی خودرو', 'icon': Icons.compare_arrows, 'color': Colors.blue, 'url': 'https://ghabzino.com/'},
       {'title': 'استعلام سوابق بیمه', 'icon': Icons.health_and_safety, 'color': Colors.red, 'url': 'https://bimebazar.com'},
       {'title': 'استعلام کارت خودرو', 'icon': Icons.credit_card, 'color': Colors.purple, 'url': 'https://service.rahvar120.ir/'},
+      {'title': 'کد پستی', 'icon': Icons.markunread_mailbox_outlined, 'color': Colors.deepPurple, 'url': 'https://gnaf.post.ir/portal'},
       {'title': 'استعلام تاریخچه پلاک', 'icon': Icons.history, 'color': Colors.teal, 'url': 'https://ghabzino.com/'},
       {'title': 'استعلام نمره منفی', 'icon': Icons.gavel, 'color': Colors.brown, 'url': 'https://service.rahvar120.ir/'},
       {'title': 'رهگیری مرسولات پستی', 'icon': Icons.local_shipping, 'color': Colors.orange, 'url': 'https://tracking.post.ir/'},
