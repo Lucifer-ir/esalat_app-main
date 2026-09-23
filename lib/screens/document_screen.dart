@@ -2,6 +2,7 @@
 
 import 'dart:convert';
 import 'dart:io';
+
 import 'package:flutter/material.dart';
 import 'package:http/http.dart' as http;
 import 'package:shared_preferences/shared_preferences.dart';
@@ -11,6 +12,7 @@ import 'package:url_launcher/url_launcher.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:dio/dio.dart';
+
 import '../core/app_theme.dart';
 
 class DocumentScreen extends StatefulWidget {
@@ -34,7 +36,7 @@ class _DocumentScreenState extends State<DocumentScreen> {
   bool _hasError = false;
   String _errorMessage = '';
   String _searchQuery = '';
-  
+
   String? _currentUserId;
 
   final String _apiUrl = 'https://esalatcar.ir/api.php';
@@ -89,15 +91,20 @@ class _DocumentScreenState extends State<DocumentScreen> {
         final data = jsonDecode(response.body);
         if (data['success'] == true && mounted) {
           setState(() {
-            List<Map<String, dynamic>> docs = List<Map<String, dynamic>>.from(data['data'] ?? []);
+            List<Map<String, dynamic>> docs = List<Map<String, dynamic>>.from(
+              data['data'] ?? [],
+            );
             if (!_isAdmin()) {
               docs = docs.where((doc) {
-                bool isPublic = doc['is_public'] == 1 || doc['is_public'] == true || doc['is_public'] == '1';
+                bool isPublic =
+                    doc['is_public'] == 1 ||
+                    doc['is_public'] == true ||
+                    doc['is_public'] == '1';
                 bool isOwner = _isOwner(doc);
                 return isPublic || isOwner;
               }).toList();
             }
-            
+
             docs.sort((a, b) {
               String? dateA = a['created_at']?.toString();
               String? dateB = b['created_at']?.toString();
@@ -144,9 +151,12 @@ class _DocumentScreenState extends State<DocumentScreen> {
       } else {
         final lowerQuery = query.trim().toLowerCase();
         _filteredDocuments = _documents.where((doc) {
-          final vehicleName = doc['vehicle_name']?.toString().toLowerCase() ?? '';
-          final description = doc['description']?.toString().toLowerCase() ?? '';
-          return vehicleName.contains(lowerQuery) || description.contains(lowerQuery);
+          final vehicleName =
+              doc['vehicle_name']?.toString().toLowerCase() ?? '';
+          final description =
+              doc['description']?.toString().toLowerCase() ?? '';
+          return vehicleName.contains(lowerQuery) ||
+              description.contains(lowerQuery);
         }).toList();
       }
     });
@@ -211,97 +221,20 @@ class _DocumentScreenState extends State<DocumentScreen> {
     );
   }
 
-  Future<void> _shareDocument(Map<String, dynamic> doc) async {
-    String? imagePath = doc['file_path']?.toString();
-    
-    if (imagePath == null || imagePath.isEmpty) {
-      _showSnackBar('تصویر موجود نیست', isError: true);
-      return;
-    }
-
-    String fullImageUrl = imagePath.startsWith('http') 
-        ? imagePath 
-        : 'https://esalatcar.ir$imagePath';
-
-    try {
-      showDialog(
-        context: context,
-        barrierDismissible: false,
-        builder: (context) => const Center(
-          child: CircularProgressIndicator(),
-        ),
-      );
-
-      final dio = Dio();
-      final response = await dio.get(
-        fullImageUrl,
-        options: Options(responseType: ResponseType.bytes),
-      );
-
-      if (!mounted) {
-        Navigator.pop(context);
-        return;
-      }
-
-      Navigator.pop(context);
-
-      if (response.statusCode == 200) {
-        final tempDir = await getTemporaryDirectory();
-        final fileName = 'document_${DateTime.now().millisecondsSinceEpoch}.jpg';
-        final filePath = '${tempDir.path}/$fileName';
-        
-        final file = File(filePath);
-        await file.writeAsBytes(response.data as List<int>);
-
-        String vehicleName = doc['vehicle_name'] ?? 'بدون نام';
-        String description = doc['description'] ?? '';
-        
-        String shareText = '📸 مستند تصویری\n━━━━━━━━━━━━━━━━━━\n';
-        shareText += '🚗 خودرو: $vehicleName\n';
-        if (description.isNotEmpty) {
-          shareText += '📝 توضیحات: $description\n';
-        }
-        shareText += '━━━━━━━━━━━━━━━━━━\n📎 ارسال شده از اپلیکیشن اصالت خودرو';
-
-        await Share.shareXFiles(
-          [
-            XFile(filePath, mimeType: 'image/jpeg'),
-          ],
-          text: shareText,
-        );
-        
-        try {
-          await file.delete();
-        } catch (e) {
-          // ignore
-        }
-      } else {
-        _showSnackBar('خطا در دانلود تصویر', isError: true);
-      }
-    } catch (e) {
-      if (mounted) {
-        Navigator.pop(context);
-        _showSnackBar('خطا در اشتراک‌گذاری: $e', isError: true);
-      }
-      debugPrint('❌ Error sharing image: $e');
-    }
-  }
-
   @override
   Widget build(BuildContext context) {
     final bool isDark = Theme.of(context).brightness == Brightness.dark;
 
     return Scaffold(
-      backgroundColor: isDark ? const Color(0xFF0F172A) : const Color(0xFFF5F7FA),
+      backgroundColor: isDark
+          ? const Color(0xFF0F172A)
+          : const Color(0xFFF5F7FA),
       appBar: AppBar(
         backgroundColor: isDark ? const Color(0xFF1E1E1E) : Colors.white,
         elevation: 0,
         title: const Text(
           'مستندات تصویری',
-          style: TextStyle(
-            fontFamily: 'Peyda',
-            fontWeight: FontWeight.w700,
-          ),
+          style: TextStyle(fontFamily: 'Peyda', fontWeight: FontWeight.w700),
         ),
         centerTitle: true,
         actions: [
@@ -374,7 +307,10 @@ class _DocumentScreenState extends State<DocumentScreen> {
                 )
               : null,
           border: InputBorder.none,
-          contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+          contentPadding: const EdgeInsets.symmetric(
+            horizontal: 16,
+            vertical: 12,
+          ),
         ),
       ),
     );
@@ -384,15 +320,11 @@ class _DocumentScreenState extends State<DocumentScreen> {
     if (!widget.isAppPurchased && !widget.hasSubscription) {
       return const SizedBox.shrink();
     }
-    
+
     return FloatingActionButton(
       onPressed: _navigateToUploadPage,
       backgroundColor: AppColors.primary,
-      child: const Icon(
-        Icons.add,
-        color: Colors.white,
-        size: 30,
-      ),
+      child: const Icon(Icons.add, color: Colors.white, size: 30),
     );
   }
 
@@ -524,7 +456,10 @@ class _DocumentScreenState extends State<DocumentScreen> {
               },
               style: ElevatedButton.styleFrom(
                 backgroundColor: AppColors.primary,
-                padding: const EdgeInsets.symmetric(horizontal: 32, vertical: 14),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 32,
+                  vertical: 14,
+                ),
                 shape: RoundedRectangleBorder(
                   borderRadius: BorderRadius.circular(12),
                 ),
@@ -569,7 +504,9 @@ class _DocumentScreenState extends State<DocumentScreen> {
             ),
             const SizedBox(height: 8),
             Text(
-              _errorMessage.isNotEmpty ? _errorMessage : 'لطفاً دوباره تلاش کنید',
+              _errorMessage.isNotEmpty
+                  ? _errorMessage
+                  : 'لطفاً دوباره تلاش کنید',
               style: TextStyle(
                 fontFamily: 'Peyda',
                 fontSize: 14,
@@ -590,7 +527,10 @@ class _DocumentScreenState extends State<DocumentScreen> {
                 shape: RoundedRectangleBorder(
                   borderRadius: BorderRadius.circular(12),
                 ),
-                padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 12),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 24,
+                  vertical: 12,
+                ),
               ),
             ),
           ],
@@ -682,7 +622,10 @@ class _DocumentScreenState extends State<DocumentScreen> {
                 shape: RoundedRectangleBorder(
                   borderRadius: BorderRadius.circular(12),
                 ),
-                padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 12),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 24,
+                  vertical: 12,
+                ),
               ),
             ),
           ],
@@ -744,7 +687,10 @@ class _DocumentScreenState extends State<DocumentScreen> {
     final String? imageUrl = doc['file_path'];
     final String? createdAt = doc['created_at'];
     final bool isOwner = _isOwner(doc);
-    final bool isPublic = doc['is_public'] == 1 || doc['is_public'] == true || doc['is_public'] == '1';
+    final bool isPublic =
+        doc['is_public'] == 1 ||
+        doc['is_public'] == true ||
+        doc['is_public'] == '1';
 
     String fullImageUrl = imageUrl ?? '';
     if (fullImageUrl.isNotEmpty && !fullImageUrl.startsWith('http')) {
@@ -767,7 +713,8 @@ class _DocumentScreenState extends State<DocumentScreen> {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           GestureDetector(
-            onTap: () => _showImageViewer(fullImageUrl.isNotEmpty ? fullImageUrl : ''),
+            onTap: () =>
+                _showImageViewer(fullImageUrl.isNotEmpty ? fullImageUrl : ''),
             child: ClipRRect(
               borderRadius: const BorderRadius.only(
                 topRight: Radius.circular(16),
@@ -799,7 +746,9 @@ class _DocumentScreenState extends State<DocumentScreen> {
                                 Icon(
                                   Icons.broken_image,
                                   size: 32,
-                                  color: isDark ? Colors.grey[600] : Colors.grey[400],
+                                  color: isDark
+                                      ? Colors.grey[600]
+                                      : Colors.grey[400],
                                 ),
                                 const SizedBox(height: 4),
                                 Text(
@@ -807,7 +756,9 @@ class _DocumentScreenState extends State<DocumentScreen> {
                                   style: TextStyle(
                                     fontFamily: 'Peyda',
                                     fontSize: 10,
-                                    color: isDark ? Colors.grey[600] : Colors.grey[400],
+                                    color: isDark
+                                        ? Colors.grey[600]
+                                        : Colors.grey[400],
                                   ),
                                 ),
                               ],
@@ -830,7 +781,10 @@ class _DocumentScreenState extends State<DocumentScreen> {
                       top: 8,
                       right: 8,
                       child: Container(
-                        padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 3),
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 6,
+                          vertical: 3,
+                        ),
                         decoration: BoxDecoration(
                           color: Colors.red.withOpacity(0.8),
                           borderRadius: BorderRadius.circular(4),
@@ -967,19 +921,12 @@ class _DocumentScreenState extends State<DocumentScreen> {
           decoration: BoxDecoration(
             color: color.withOpacity(0.1),
             borderRadius: BorderRadius.circular(8),
-            border: Border.all(
-              color: color.withOpacity(0.3),
-              width: 0.5,
-            ),
+            border: Border.all(color: color.withOpacity(0.3), width: 0.5),
           ),
           child: Row(
             mainAxisSize: MainAxisSize.min,
             children: [
-              Icon(
-                icon,
-                size: 14,
-                color: color,
-              ),
+              Icon(icon, size: 14, color: color),
               const SizedBox(width: 4),
               Text(
                 label,
@@ -1010,10 +957,7 @@ class _DocumentScreenState extends State<DocumentScreen> {
     showDialog(
       context: context,
       builder: (ctx) => AlertDialog(
-        title: const Text(
-          'حذف تصویر',
-          style: TextStyle(fontFamily: 'Peyda'),
-        ),
+        title: const Text('حذف تصویر', style: TextStyle(fontFamily: 'Peyda')),
         content: const Text(
           'آیا از حذف این تصویر اطمینان دارید؟',
           style: TextStyle(fontFamily: 'Peyda'),
@@ -1021,10 +965,7 @@ class _DocumentScreenState extends State<DocumentScreen> {
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(ctx),
-            child: const Text(
-              'انصراف',
-              style: TextStyle(fontFamily: 'Peyda'),
-            ),
+            child: const Text('انصراف', style: TextStyle(fontFamily: 'Peyda')),
           ),
           ElevatedButton(
             style: ElevatedButton.styleFrom(
@@ -1148,9 +1089,7 @@ class _DocumentScreenState extends State<DocumentScreen> {
                   placeholder: (context, url) => Container(
                     height: MediaQuery.of(context).size.height * 0.6,
                     color: isDark ? Colors.grey[800] : Colors.grey[200],
-                    child: const Center(
-                      child: CircularProgressIndicator(),
-                    ),
+                    child: const Center(child: CircularProgressIndicator()),
                   ),
                   errorWidget: (context, url, error) => Container(
                     height: MediaQuery.of(context).size.height * 0.6,
@@ -1195,10 +1134,8 @@ class _DocumentScreenState extends State<DocumentScreen> {
 class _UploadPage extends StatefulWidget {
   final VoidCallback onUploadComplete;
 
-  const _UploadPage({
-    Key? key,
-    required this.onUploadComplete,
-  }) : super(key: key);
+  const _UploadPage({Key? key, required this.onUploadComplete})
+    : super(key: key);
 
   @override
   State<_UploadPage> createState() => _UploadPageState();
@@ -1206,16 +1143,16 @@ class _UploadPage extends StatefulWidget {
 
 class _UploadPageState extends State<_UploadPage> {
   final String _apiUrl = 'https://esalatcar.ir/api.php';
-  
+
   bool _isUploading = false;
   File? _selectedImage;
   final TextEditingController _vehicleNameController = TextEditingController();
   final TextEditingController _descriptionController = TextEditingController();
   final ImagePicker _picker = ImagePicker();
-  
+
   // ✅ تغییر محدودیت به 250 کیلوبایت
   static const int _maxFileSize = 250 * 1024; // 250 KB
-  
+
   // ✅ متغیر برای وضعیت چک‌باکس نمایش عمومی
   bool _isPublic = true; // پیش‌فرض: عمومی
 
@@ -1224,13 +1161,15 @@ class _UploadPageState extends State<_UploadPage> {
       source: ImageSource.gallery,
       imageQuality: 70,
     );
-    
+
     if (image != null) {
       File file = File(image.path);
       int fileSize = await file.length();
-      
-      print('📱 File size: $fileSize bytes (${(fileSize / 1024).toStringAsFixed(1)} KB)');
-      
+
+      print(
+        '📱 File size: $fileSize bytes (${(fileSize / 1024).toStringAsFixed(1)} KB)',
+      );
+
       // ✅ محدودیت 250 کیلوبایت
       if (fileSize > _maxFileSize) {
         ScaffoldMessenger.of(context).showSnackBar(
@@ -1242,16 +1181,18 @@ class _UploadPageState extends State<_UploadPage> {
             ),
             backgroundColor: Colors.red,
             behavior: SnackBarBehavior.floating,
-            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(12),
+            ),
             margin: const EdgeInsets.all(16),
           ),
         );
         return;
       }
-      
+
       String extension = file.path.split('.').last.toLowerCase();
       List<String> allowedExtensions = ['jpg', 'jpeg', 'png', 'gif', 'webp'];
-      
+
       if (!allowedExtensions.contains(extension)) {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
@@ -1262,13 +1203,15 @@ class _UploadPageState extends State<_UploadPage> {
             ),
             backgroundColor: Colors.red,
             behavior: SnackBarBehavior.floating,
-            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(12),
+            ),
             margin: const EdgeInsets.all(16),
           ),
         );
         return;
       }
-      
+
       setState(() {
         _selectedImage = file;
       });
@@ -1285,7 +1228,9 @@ class _UploadPageState extends State<_UploadPage> {
           ),
           backgroundColor: Colors.orange,
           behavior: SnackBarBehavior.floating,
-          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(12),
+          ),
           margin: const EdgeInsets.all(16),
         ),
       );
@@ -1301,7 +1246,9 @@ class _UploadPageState extends State<_UploadPage> {
           ),
           backgroundColor: Colors.orange,
           behavior: SnackBarBehavior.floating,
-          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(12),
+          ),
           margin: const EdgeInsets.all(16),
         ),
       );
@@ -1325,18 +1272,18 @@ class _UploadPageState extends State<_UploadPage> {
 
       request.fields['vehicle_name'] = _vehicleNameController.text.trim();
       request.fields['description'] = _descriptionController.text.trim();
-      
+
       // ✅ ارسال مقدار is_public به سرور
       request.fields['is_public'] = _isPublic ? '1' : '0';
 
       var stream = http.ByteStream(_selectedImage!.openRead());
       var length = await _selectedImage!.length();
-      
+
       var multipartFile = http.MultipartFile(
         'image',
-        stream, 
-        length, 
-        filename: 'doc_${DateTime.now().millisecondsSinceEpoch}.jpg'
+        stream,
+        length,
+        filename: 'doc_${DateTime.now().millisecondsSinceEpoch}.jpg',
       );
       request.files.add(multipartFile);
 
@@ -1354,7 +1301,9 @@ class _UploadPageState extends State<_UploadPage> {
             ),
             backgroundColor: Colors.red,
             behavior: SnackBarBehavior.floating,
-            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(12),
+            ),
             margin: const EdgeInsets.all(16),
           ),
         );
@@ -1368,21 +1317,22 @@ class _UploadPageState extends State<_UploadPage> {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
             content: Text(
-              _isPublic 
-                ? '✅ تصویر با موفقیت آپلود شد (عمومی)'
-                : '✅ تصویر با موفقیت آپلود شد (محرمانه)',
+              _isPublic
+                  ? '✅ تصویر با موفقیت آپلود شد (عمومی)'
+                  : '✅ تصویر با موفقیت آپلود شد (محرمانه)',
               style: const TextStyle(fontFamily: 'Peyda'),
             ),
             backgroundColor: Colors.green,
             behavior: SnackBarBehavior.floating,
-            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(12),
+            ),
             margin: const EdgeInsets.all(16),
           ),
         );
-        
+
         widget.onUploadComplete();
         Navigator.pop(context);
-        
       } else {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
@@ -1392,7 +1342,9 @@ class _UploadPageState extends State<_UploadPage> {
             ),
             backgroundColor: Colors.red,
             behavior: SnackBarBehavior.floating,
-            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(12),
+            ),
             margin: const EdgeInsets.all(16),
           ),
         );
@@ -1408,7 +1360,9 @@ class _UploadPageState extends State<_UploadPage> {
           ),
           backgroundColor: Colors.red,
           behavior: SnackBarBehavior.floating,
-          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(12),
+          ),
           margin: const EdgeInsets.all(16),
         ),
       );
@@ -1419,18 +1373,17 @@ class _UploadPageState extends State<_UploadPage> {
   @override
   Widget build(BuildContext context) {
     final bool isDark = Theme.of(context).brightness == Brightness.dark;
-    
+
     return Scaffold(
-      backgroundColor: isDark ? const Color(0xFF0F172A) : const Color(0xFFF5F7FA),
+      backgroundColor: isDark
+          ? const Color(0xFF0F172A)
+          : const Color(0xFFF5F7FA),
       appBar: AppBar(
         backgroundColor: isDark ? const Color(0xFF1E1E1E) : Colors.white,
         elevation: 0,
         title: const Text(
           'افزودن مستند تصویری',
-          style: TextStyle(
-            fontFamily: 'Peyda',
-            fontWeight: FontWeight.w700,
-          ),
+          style: TextStyle(fontFamily: 'Peyda', fontWeight: FontWeight.w700),
         ),
         centerTitle: true,
         leading: IconButton(
@@ -1464,10 +1417,7 @@ class _UploadPageState extends State<_UploadPage> {
                 child: _selectedImage != null
                     ? ClipRRect(
                         borderRadius: BorderRadius.circular(14),
-                        child: Image.file(
-                          _selectedImage!,
-                          fit: BoxFit.cover,
-                        ),
+                        child: Image.file(_selectedImage!, fit: BoxFit.cover),
                       )
                     : Column(
                         mainAxisAlignment: MainAxisAlignment.center,
@@ -1475,7 +1425,9 @@ class _UploadPageState extends State<_UploadPage> {
                           Icon(
                             Icons.cloud_upload_outlined,
                             size: 60,
-                            color: isDark ? Colors.white38 : Colors.grey.shade400,
+                            color: isDark
+                                ? Colors.white38
+                                : Colors.grey.shade400,
                           ),
                           const SizedBox(height: 12),
                           Text(
@@ -1483,7 +1435,9 @@ class _UploadPageState extends State<_UploadPage> {
                             style: TextStyle(
                               fontFamily: 'Peyda',
                               fontSize: 16,
-                              color: isDark ? Colors.white38 : Colors.grey.shade500,
+                              color: isDark
+                                  ? Colors.white38
+                                  : Colors.grey.shade500,
                             ),
                           ),
                           const SizedBox(height: 8),
@@ -1523,9 +1477,9 @@ class _UploadPageState extends State<_UploadPage> {
                       ),
               ),
             ),
-            
+
             const SizedBox(height: 24),
-            
+
             const Text(
               'نام خودرو',
               style: TextStyle(
@@ -1557,9 +1511,9 @@ class _UploadPageState extends State<_UploadPage> {
                 ),
               ),
             ),
-            
+
             const SizedBox(height: 16),
-            
+
             const Text(
               'توضیحات (اختیاری)',
               style: TextStyle(
@@ -1592,9 +1546,9 @@ class _UploadPageState extends State<_UploadPage> {
                 ),
               ),
             ),
-            
+
             const SizedBox(height: 20),
-            
+
             // ✅ چک‌باکس نمایش به همه کاربران
             Container(
               padding: const EdgeInsets.all(16),
@@ -1610,11 +1564,13 @@ class _UploadPageState extends State<_UploadPage> {
                 children: [
                   Checkbox(
                     value: _isPublic,
-                    onChanged: _isUploading ? null : (value) {
-                      setState(() {
-                        _isPublic = value ?? true;
-                      });
-                    },
+                    onChanged: _isUploading
+                        ? null
+                        : (value) {
+                            setState(() {
+                              _isPublic = value ?? true;
+                            });
+                          },
                     activeColor: AppColors.primary,
                     materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
                   ),
@@ -1646,26 +1602,23 @@ class _UploadPageState extends State<_UploadPage> {
                 ],
               ),
             ),
-            
+
             // نمایش وضعیت محرمانه بودن
             if (!_isPublic)
               Container(
                 margin: const EdgeInsets.only(top: 8),
-                padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 16,
+                  vertical: 8,
+                ),
                 decoration: BoxDecoration(
                   color: Colors.red.withOpacity(0.1),
                   borderRadius: BorderRadius.circular(8),
-                  border: Border.all(
-                    color: Colors.red.withOpacity(0.3),
-                  ),
+                  border: Border.all(color: Colors.red.withOpacity(0.3)),
                 ),
                 child: Row(
                   children: [
-                    Icon(
-                      Icons.lock_outline,
-                      size: 16,
-                      color: Colors.red,
-                    ),
+                    Icon(Icons.lock_outline, size: 16, color: Colors.red),
                     const SizedBox(width: 8),
                     Expanded(
                       child: Text(
@@ -1680,16 +1633,18 @@ class _UploadPageState extends State<_UploadPage> {
                   ],
                 ),
               ),
-            
+
             const SizedBox(height: 32),
-            
+
             SizedBox(
               width: double.infinity,
               height: 54,
               child: ElevatedButton(
                 onPressed: _isUploading ? null : _uploadImage,
                 style: ElevatedButton.styleFrom(
-                  backgroundColor: _isUploading ? Colors.grey : AppColors.primary,
+                  backgroundColor: _isUploading
+                      ? Colors.grey
+                      : AppColors.primary,
                   shape: RoundedRectangleBorder(
                     borderRadius: BorderRadius.circular(12),
                   ),
@@ -1729,9 +1684,9 @@ class _UploadPageState extends State<_UploadPage> {
                       ),
               ),
             ),
-            
+
             const SizedBox(height: 16),
-            
+
             Container(
               padding: const EdgeInsets.all(16),
               decoration: BoxDecoration(

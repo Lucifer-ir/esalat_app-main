@@ -2,6 +2,7 @@
 
 import 'dart:convert';
 import 'dart:typed_data';
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:shimmer/shimmer.dart';
@@ -13,6 +14,7 @@ import 'package:printing/printing.dart';
 import 'package:pdf/pdf.dart';
 import 'package:pdf/widgets.dart' as pw;
 import 'package:shamsi_date/shamsi_date.dart';
+
 import '../core/app_theme.dart';
 import 'profile_screen.dart' as profile;
 import 'brands_cars_screen.dart';
@@ -31,6 +33,7 @@ import 'knowledge_screen.dart';
 import 'notification_screen.dart';
 import 'wallet_screen.dart';
 import 'contract_screen.dart';
+import 'color_inspection_screen.dart';
 
 class ArchiveDatabase {
   static final List<Map<String, dynamic>> _reports = [];
@@ -44,7 +47,8 @@ class ArchiveDatabase {
     reportCopy['date'] = dateStr;
     reportCopy['timestamp'] = DateTime.now().toIso8601String();
 
-    if (reportCopy.containsKey('pdfBytes') && reportCopy['pdfBytes'] is Uint8List) {
+    if (reportCopy.containsKey('pdfBytes') &&
+        reportCopy['pdfBytes'] is Uint8List) {
       reportCopy['pdfBytes'] = reportCopy['pdfBytes'] as Uint8List;
     }
 
@@ -101,13 +105,54 @@ class _HomeScreenState extends State<HomeScreen> {
   List<Map<String, dynamic>> _userCars = [];
 
   final List<Map<String, dynamic>> _mainActions = [
-    {'icon': Icons.car_crash, 'title': 'کارشناسی تصادفات', 'route': 'accident', 'color': 0xFFF97316},
-    {'icon': Icons.description_outlined, 'title': 'مبایعه‌نامه خودرو', 'route': 'contract', 'color': 0xFF8B5CF6},
-    {'icon': Icons.check_circle, 'title': 'تعیین اصالت', 'route': 'authenticity', 'color': 0xFFEF4444},
-    {'icon': Icons.attach_money, 'title': 'ارزیابی خسارت', 'route': 'damage', 'color': 0xFF22C55E},
-    {'icon': Icons.trending_down, 'title': 'افت قیمت', 'route': 'price_drop', 'color': 0xFF0EA5E9},
-    {'icon': Icons.account_balance_wallet, 'title': 'کیف پول', 'route': 'wallet', 'color': 0xFF14B8A6},
-    {'icon': Icons.archive, 'title': 'بایگانی کارشناسی‌ها', 'route': 'archive', 'color': 0xFF3B82F6},
+    {
+      'icon': Icons.car_crash,
+      'title': 'کارشناسی تصادفات',
+      'route': 'accident',
+      'color': 0xFFF97316,
+    },
+    {
+      'icon': Icons.description_outlined,
+      'title': 'مبایعه‌نامه خودرو',
+      'route': 'contract',
+      'color': 0xFF8B5CF6,
+    },
+    {
+      'icon': Icons.car_repair,
+      'title': 'تشخیص رنگ خودرو',
+      'route': 'color_inspection',
+      'color': 0xFF06B6D4,
+    },
+    {
+      'icon': Icons.check_circle,
+      'title': 'تعیین اصالت',
+      'route': 'authenticity',
+      'color': 0xFFEF4444,
+    },
+    {
+      'icon': Icons.attach_money,
+      'title': 'ارزیابی خسارت',
+      'route': 'damage',
+      'color': 0xFF22C55E,
+    },
+    {
+      'icon': Icons.trending_down,
+      'title': 'افت قیمت',
+      'route': 'price_drop',
+      'color': 0xFF0EA5E9,
+    },
+    {
+      'icon': Icons.account_balance_wallet,
+      'title': 'کیف پول',
+      'route': 'wallet',
+      'color': 0xFF14B8A6,
+    },
+    {
+      'icon': Icons.archive,
+      'title': 'بایگانی کارشناسی‌ها',
+      'route': 'archive',
+      'color': 0xFF3B82F6,
+    },
   ];
 
   final List<Map<String, dynamic>> _brandIcons = [
@@ -156,13 +201,13 @@ class _HomeScreenState extends State<HomeScreen> {
       MaterialPageRoute(
         builder: (_) => const PasswordScreen(mode: PasswordMode.lockScreen),
         fullscreenDialog: true,
-      )
+      ),
     ).then((isSuccess) {
       if (!mounted) {
         SystemNavigator.pop();
         return;
       }
-      
+
       if (isSuccess == true) {
         setState(() {
           _needsLockScreen = false;
@@ -176,7 +221,11 @@ class _HomeScreenState extends State<HomeScreen> {
   }
 
   void _loadHomeData() async {
-    if (mounted) setState(() { _checkingLock = false; _isUnlocked = true; });
+    if (mounted)
+      setState(() {
+        _checkingLock = false;
+        _isUnlocked = true;
+      });
     await _getUserData();
     await _getUserInfo();
     await _syncWalletBilling();
@@ -186,7 +235,7 @@ class _HomeScreenState extends State<HomeScreen> {
     _fetchAllCarsForSearch();
     _fetchHomeData();
     _fetchUserCars();
-    
+
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (mounted && _daysLeft > 0 && _daysLeft <= 3) {
         _showSubscriptionWarningDialog();
@@ -196,7 +245,7 @@ class _HomeScreenState extends State<HomeScreen> {
 
   Future<void> _checkSession() async {
     await authService.loadCredentials();
-    
+
     if (!authService.isLoggedIn) {
       if (mounted) {
         Navigator.pushReplacement(
@@ -206,7 +255,7 @@ class _HomeScreenState extends State<HomeScreen> {
       }
       return;
     }
-    
+
     _loadHomeData();
   }
 
@@ -214,11 +263,13 @@ class _HomeScreenState extends State<HomeScreen> {
     try {
       SharedPreferences prefs = await SharedPreferences.getInstance();
       String? sessionId = prefs.getString('PHPSESSID');
-      
+
       if (sessionId == null) return;
-      
+
       final response = await http.get(
-        Uri.parse('https://esalatcar.ir/app_purchase.php?action=check_app_purchase'),
+        Uri.parse(
+          'https://esalatcar.ir/app_purchase.php?action=check_app_purchase',
+        ),
         headers: {
           'Cookie': 'PHPSESSID=$sessionId',
           'Content-Type': 'application/json',
@@ -245,16 +296,20 @@ class _HomeScreenState extends State<HomeScreen> {
       SharedPreferences prefs = await SharedPreferences.getInstance();
       String? sessionId = authService.sessionId;
       String? phone = prefs.getString('userPhone');
-      
-      if (mounted) setState(() { _userPhone = phone ?? 'کاربر'; });
+
+      if (mounted)
+        setState(() {
+          _userPhone = phone ?? 'کاربر';
+        });
 
       if (sessionId == null || sessionId.isEmpty) {
         debugPrint("No session ID found, using cached data");
         int days = prefs.getInt('remainingDays') ?? 0;
-        if (mounted) setState(() { 
-          _daysLeft = days; 
-          _hasSubscription = days > 0; 
-        });
+        if (mounted)
+          setState(() {
+            _daysLeft = days;
+            _hasSubscription = days > 0;
+          });
         return;
       }
 
@@ -265,23 +320,24 @@ class _HomeScreenState extends State<HomeScreen> {
 
         if (response.statusCode == 200) {
           final data = jsonDecode(response.body);
-          
+
           if (data['success'] == true && data['data'] != null && mounted) {
             int days = data['data']['remaining_days'] ?? 0;
-            
-            setState(() { 
-              _daysLeft = days; 
-              _hasSubscription = days > 0; 
+
+            setState(() {
+              _daysLeft = days;
+              _hasSubscription = days > 0;
             });
-            
+
             await prefs.setInt('remainingDays', days);
             await prefs.setBool('hasActiveSubscription', days > 0);
           } else {
             int days = prefs.getInt('remainingDays') ?? 0;
-            if (mounted) setState(() { 
-              _daysLeft = days; 
-              _hasSubscription = days > 0; 
-            });
+            if (mounted)
+              setState(() {
+                _daysLeft = days;
+                _hasSubscription = days > 0;
+              });
           }
         }
       } catch (e) {
@@ -297,26 +353,31 @@ class _HomeScreenState extends State<HomeScreen> {
         }
         debugPrint("Error getting user info: $e");
         int days = prefs.getInt('remainingDays') ?? 0;
-        if (mounted) setState(() { 
-          _daysLeft = days; 
-          _hasSubscription = days > 0; 
-        });
+        if (mounted)
+          setState(() {
+            _daysLeft = days;
+            _hasSubscription = days > 0;
+          });
       }
     } catch (e) {
       debugPrint("Error in getUserInfo: $e");
       SharedPreferences prefs = await SharedPreferences.getInstance();
       int days = prefs.getInt('remainingDays') ?? 0;
-      if (mounted) setState(() { 
-        _daysLeft = days; 
-        _hasSubscription = days > 0; 
-      });
+      if (mounted)
+        setState(() {
+          _daysLeft = days;
+          _hasSubscription = days > 0;
+        });
     }
   }
 
   Future<void> _syncWalletBilling() async {
     try {
-      final response = await authService.authenticatedGet('$_apiUrl?action=get_wallet');
-      if (response.statusCode != 200) debugPrint('Wallet billing sync failed: ${response.statusCode}');
+      final response = await authService.authenticatedGet(
+        '$_apiUrl?action=get_wallet',
+      );
+      if (response.statusCode != 200)
+        debugPrint('Wallet billing sync failed: ${response.statusCode}');
     } catch (e) {
       debugPrint('Wallet billing sync error: $e');
     }
@@ -335,14 +396,15 @@ class _HomeScreenState extends State<HomeScreen> {
   Future<void> _checkSubscriptionStatus() async {
     SharedPreferences prefs = await SharedPreferences.getInstance();
     int remainingDays = prefs.getInt('remainingDays') ?? 0;
-    
+
     if (remainingDays == 0) {
       await _getUserInfo();
     } else {
-      if (mounted) setState(() { 
-        _daysLeft = remainingDays; 
-        _hasSubscription = remainingDays > 0; 
-      });
+      if (mounted)
+        setState(() {
+          _daysLeft = remainingDays;
+          _hasSubscription = remainingDays > 0;
+        });
     }
   }
 
@@ -353,19 +415,24 @@ class _HomeScreenState extends State<HomeScreen> {
 
       final response = await http.get(
         Uri.parse('$_apiUrl?action=getAllVehiclesFull'),
-        headers: { if (sessionId != null) 'Cookie': 'PHPSESSID=$sessionId' },
+        headers: {if (sessionId != null) 'Cookie': 'PHPSESSID=$sessionId'},
       );
 
       if (response.statusCode == 200) {
         final data = jsonDecode(response.body);
         if (data['success'] == true && mounted) {
-          List<Map<String, dynamic>> allCars = List<Map<String, dynamic>>.from(data['data']);
+          List<Map<String, dynamic>> allCars = List<Map<String, dynamic>>.from(
+            data['data'],
+          );
           setState(() {
-            _userCars = allCars.where((car) =>
-              car['created_by']?.toString() == _userId &&
-              car['is_seed'] != 1 &&
-              car['created_by_username'] != 'admin'
-            ).toList();
+            _userCars = allCars
+                .where(
+                  (car) =>
+                      car['created_by']?.toString() == _userId &&
+                      car['is_seed'] != 1 &&
+                      car['created_by_username'] != 'admin',
+                )
+                .toList();
           });
         }
       }
@@ -378,22 +445,22 @@ class _HomeScreenState extends State<HomeScreen> {
     try {
       SharedPreferences prefs = await SharedPreferences.getInstance();
       String? sessionId = prefs.getString('PHPSESSID');
-      
+
       final response = await http.get(
         Uri.parse('$_apiUrl?action=getAllVehiclesFull'),
-        headers: { if (sessionId != null) 'Cookie': 'PHPSESSID=$sessionId' },
+        headers: {if (sessionId != null) 'Cookie': 'PHPSESSID=$sessionId'},
       );
-      
+
       if (response.statusCode == 200) {
         final data = jsonDecode(response.body);
         if (data['success'] == true && mounted) {
-          setState(() { 
-            _allCarsForSearch = List<Map<String, dynamic>>.from(data['data']); 
+          setState(() {
+            _allCarsForSearch = List<Map<String, dynamic>>.from(data['data']);
           });
         }
       }
-    } catch (e) { 
-      debugPrint("Error fetching all cars: $e"); 
+    } catch (e) {
+      debugPrint("Error fetching all cars: $e");
     }
   }
 
@@ -403,34 +470,39 @@ class _HomeScreenState extends State<HomeScreen> {
       String? sessionId = prefs.getString('PHPSESSID');
       final response = await http.get(
         Uri.parse('$_apiUrl?action=getGroups'),
-        headers: { if (sessionId != null) 'Cookie': 'PHPSESSID=$sessionId' },
+        headers: {if (sessionId != null) 'Cookie': 'PHPSESSID=$sessionId'},
       );
       if (response.statusCode == 200) {
         final data = jsonDecode(response.body);
         if (data['success'] == true) {
           List<dynamic> groupsFromServer = data['data'];
           List<dynamic> filteredGroups = groupsFromServer
-              .where((g) => g['name'] != 'ثبت تصاویر' && g['name'] != 'مستندات تصویری')
+              .where(
+                (g) =>
+                    g['name'] != 'ثبت تصاویر' && g['name'] != 'مستندات تصویری',
+              )
               .toList();
           if (mounted) {
             setState(() {
               List<Map<String, dynamic>> tempBrands = [];
-              
-              tempBrands.addAll(filteredGroups.asMap().entries.map((entry) {
-                int index = entry.key;
-                var group = entry.value;
-                var brandIcon = _brandIcons[index % _brandIcons.length];
 
-                String groupName = group['name'];
+              tempBrands.addAll(
+                filteredGroups.asMap().entries.map((entry) {
+                  int index = entry.key;
+                  var group = entry.value;
+                  var brandIcon = _brandIcons[index % _brandIcons.length];
 
-                return {
-                  'name': groupName,
-                  'icon': brandIcon['icon'],
-                  'color': brandIcon['color'],
-                  'isUnverified': false,
-                };
-              }).toList());
-              
+                  String groupName = group['name'];
+
+                  return {
+                    'name': groupName,
+                    'icon': brandIcon['icon'],
+                    'color': brandIcon['color'],
+                    'isUnverified': false,
+                  };
+                }).toList(),
+              );
+
               tempBrands.add({
                 'name': 'خودروهای تایید نشده',
                 'icon': Icons.lock_outline,
@@ -438,7 +510,7 @@ class _HomeScreenState extends State<HomeScreen> {
                 'isUnverified': true,
                 'requiresSubscription': true,
               });
-              
+
               _carBrands = tempBrands;
               _isLoadingGroups = false;
             });
@@ -461,10 +533,12 @@ class _HomeScreenState extends State<HomeScreen> {
       int price = int.parse(priceString);
       String formatted = price.toString().replaceAllMapped(
         RegExp(r'(\d{1,3})(?=(\d{3})+(?!\d))'),
-        (Match m) => '${m[1]},'
+        (Match m) => '${m[1]},',
       );
       return '$formatted تومان';
-    } catch (e) { return 'تنظیم نشده'; }
+    } catch (e) {
+      return 'تنظیم نشده';
+    }
   }
 
   Future<void> _fetchHomeData() async {
@@ -473,24 +547,33 @@ class _HomeScreenState extends State<HomeScreen> {
       String? sessionId = prefs.getString('PHPSESSID');
       final response = await http.get(
         Uri.parse('$_apiUrl?action=getSettings'),
-        headers: { if (sessionId != null) 'Cookie': 'PHPSESSID=$sessionId' },
+        headers: {if (sessionId != null) 'Cookie': 'PHPSESSID=$sessionId'},
       );
       if (response.statusCode == 200) {
         final data = jsonDecode(response.body);
         if (data['success'] == true && data['data'] != null && mounted) {
-          String formattedSubPrice = _formatPrice(data['data']['monthly_subscription_price']);
-          String formattedAppPrice = _formatPrice(data['data']['app_purchase_price']);
+          String formattedSubPrice = _formatPrice(
+            data['data']['monthly_subscription_price'],
+          );
+          String formattedAppPrice = _formatPrice(
+            data['data']['app_purchase_price'],
+          );
 
           setState(() {
             _subscriptionPrice = formattedSubPrice;
             _appPrice = formattedAppPrice;
           });
 
-          await prefs.setString('monthly_subscription_price', formattedSubPrice);
+          await prefs.setString(
+            'monthly_subscription_price',
+            formattedSubPrice,
+          );
           await prefs.setString('app_purchase_price', formattedAppPrice);
         }
       }
-    } catch (e) { debugPrint("Error fetching prices: $e"); }
+    } catch (e) {
+      debugPrint("Error fetching prices: $e");
+    }
   }
 
   void _toggleTheme() async {
@@ -502,24 +585,27 @@ class _HomeScreenState extends State<HomeScreen> {
 
   void _handleTopButtonTap(String title) {
     if (title == 'استعلامات رسمی') {
-      Navigator.push(context, MaterialPageRoute(builder: (_) => const InquiryScreen()));
+      Navigator.push(
+        context,
+        MaterialPageRoute(builder: (_) => const InquiryScreen()),
+      );
       return;
     }
-    
+
     if (title == 'مستندات تصویری') {
       if (!_isAppPurchased && !_hasSubscription) {
         _showForceSubscriptionDialog();
         return;
       }
-      
+
       Navigator.push(
-        context, 
+        context,
         MaterialPageRoute(
           builder: (_) => DocumentScreen(
             isAppPurchased: _isAppPurchased,
             hasSubscription: _hasSubscription,
-          )
-        )
+          ),
+        ),
       );
       return;
     }
@@ -530,7 +616,7 @@ class _HomeScreenState extends State<HomeScreen> {
       _showForceSubscriptionDialog();
       return;
     }
-    
+
     if (!_hasSubscription) {
       _showForceSubscriptionDialog();
       return;
@@ -538,33 +624,65 @@ class _HomeScreenState extends State<HomeScreen> {
 
     switch (route) {
       case 'accident':
-        Navigator.push(context, MaterialPageRoute(builder: (_) => const AccidentFormScreen()));
+        Navigator.push(
+          context,
+          MaterialPageRoute(builder: (_) => const AccidentFormScreen()),
+        );
         break;
       case 'authenticity':
-        Navigator.push(context, MaterialPageRoute(builder: (_) => const ExpertiseFormScreen()));
+        Navigator.push(
+          context,
+          MaterialPageRoute(builder: (_) => const ExpertiseFormScreen()),
+        );
         break;
       case 'damage':
-        Navigator.push(context, MaterialPageRoute(builder: (_) => const DamageFormScreen()));
+        Navigator.push(
+          context,
+          MaterialPageRoute(builder: (_) => const DamageFormScreen()),
+        );
         break;
       case 'price_drop':
-        Navigator.push(context, MaterialPageRoute(builder: (_) => const DamageFormScreen(reportTitle: 'افت قیمت')));
+        Navigator.push(
+          context,
+          MaterialPageRoute(
+            builder: (_) => const DamageFormScreen(reportTitle: 'افت قیمت'),
+          ),
+        );
         break;
       case 'contract':
-        Navigator.push(context, MaterialPageRoute(builder: (_) => const ContractScreen()));
+        Navigator.push(
+          context,
+          MaterialPageRoute(builder: (_) => const ContractScreen()),
+        );
+        break;
+      case 'color_inspection':
+        Navigator.push(
+          context,
+          MaterialPageRoute(builder: (_) => const ColorInspectionScreen()),
+        );
         break;
       case 'wallet':
-        Navigator.push(context, MaterialPageRoute(builder: (_) => const WalletScreen()));
+        Navigator.push(
+          context,
+          MaterialPageRoute(builder: (_) => const WalletScreen()),
+        );
         break;
       case 'archive':
-        Navigator.push(context, MaterialPageRoute(builder: (_) => const ArchiveScreen()));
+        Navigator.push(
+          context,
+          MaterialPageRoute(builder: (_) => const ArchiveScreen()),
+        );
         break;
       default:
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('باز شدن: $title'), backgroundColor: AppColors.primary)
+          SnackBar(
+            content: Text('باز شدن: $title'),
+            backgroundColor: AppColors.primary,
+          ),
         );
     }
   }
-  
+
   void _handleBrandTap(String title, {bool isUnverified = false}) {
     if (isUnverified) {
       if (!_hasSubscription) {
@@ -578,22 +696,22 @@ class _HomeScreenState extends State<HomeScreen> {
             allCars: _allCarsForSearch,
             userId: _userId,
             userPhone: _userPhone,
-          )
-        )
+          ),
+        ),
       );
       return;
     }
-    
+
     if (!_isAppPurchased) {
       _showForceSubscriptionDialog();
       return;
     }
-    
-    if (!_hasSubscription) { 
-      _showForceSubscriptionDialog(); 
-      return; 
+
+    if (!_hasSubscription) {
+      _showForceSubscriptionDialog();
+      return;
     }
-    
+
     Navigator.push(
       context,
       MaterialPageRoute(
@@ -602,8 +720,8 @@ class _HomeScreenState extends State<HomeScreen> {
           allCars: _allCarsForSearch,
           userId: _userId,
           userPhone: _userPhone,
-        )
-      )
+        ),
+      ),
     );
   }
 
@@ -616,19 +734,17 @@ class _HomeScreenState extends State<HomeScreen> {
       _showForceSubscriptionDialog();
       return;
     }
-    
+
     // بررسی اشتراک فعال
     if (!_hasSubscription) {
       _showForceSubscriptionDialog();
       return;
     }
-    
+
     // باز کردن صفحه دانستنی‌ها
     Navigator.push(
       context,
-      MaterialPageRoute(
-        builder: (context) => const KnowledgeScreen(),
-      ),
+      MaterialPageRoute(builder: (context) => const KnowledgeScreen()),
     );
   }
 
@@ -637,12 +753,12 @@ class _HomeScreenState extends State<HomeScreen> {
       _showForceSubscriptionDialog();
       return;
     }
-    
+
     if (!_hasSubscription) {
       _showForceSubscriptionDialog();
       return;
     }
-    
+
     final bool isDark = Theme.of(context).brightness == Brightness.dark;
     showModalBottomSheet(
       context: context,
@@ -654,7 +770,7 @@ class _HomeScreenState extends State<HomeScreen> {
           height: MediaQuery.of(context).size.height * 0.85,
           decoration: BoxDecoration(
             color: isDark ? const Color(0xFF1E1E1E) : Colors.white,
-            borderRadius: const BorderRadius.vertical(top: Radius.circular(24))
+            borderRadius: const BorderRadius.vertical(top: Radius.circular(24)),
           ),
           child: _SearchCarForm(
             allCars: _allCarsForSearch,
@@ -762,7 +878,9 @@ class _HomeScreenState extends State<HomeScreen> {
                     Navigator.pop(ctx);
                     Navigator.push(
                       context,
-                      MaterialPageRoute(builder: (_) => const SubscriptionScreen()),
+                      MaterialPageRoute(
+                        builder: (_) => const SubscriptionScreen(),
+                      ),
                     );
                   },
                   style: ElevatedButton.styleFrom(
@@ -870,7 +988,9 @@ class _HomeScreenState extends State<HomeScreen> {
                         Navigator.pop(ctx);
                         Navigator.push(
                           context,
-                          MaterialPageRoute(builder: (_) => const SubscriptionScreen()),
+                          MaterialPageRoute(
+                            builder: (_) => const SubscriptionScreen(),
+                          ),
                         );
                       },
                       style: ElevatedButton.styleFrom(
@@ -909,7 +1029,10 @@ class _HomeScreenState extends State<HomeScreen> {
           decoration: BoxDecoration(
             color: isDark ? const Color(0xFF1E293B) : Colors.white,
             borderRadius: BorderRadius.circular(8),
-            border: Border.all(color: isDark ? Colors.grey[800]! : Colors.grey[200]!, width: 2),
+            border: Border.all(
+              color: isDark ? Colors.grey[800]! : Colors.grey[200]!,
+              width: 2,
+            ),
             boxShadow: [
               BoxShadow(
                 color: Colors.black.withOpacity(0.04),
@@ -951,7 +1074,7 @@ class _HomeScreenState extends State<HomeScreen> {
   Widget _buildBrandCard(Map<String, dynamic> item, bool isDark) {
     Color color = Color(item['color']);
     bool isUnverified = item['isUnverified'] ?? false;
-    
+
     return GestureDetector(
       onTap: () => _handleBrandTap(item['name'], isUnverified: isUnverified),
       child: AspectRatio(
@@ -961,15 +1084,15 @@ class _HomeScreenState extends State<HomeScreen> {
             color: isDark ? const Color(0xFF1E293B) : Colors.white,
             borderRadius: BorderRadius.circular(8),
             border: Border.all(
-              color: isUnverified 
-                  ? Colors.red.withOpacity(0.5) 
+              color: isUnverified
+                  ? Colors.red.withOpacity(0.5)
                   : (isDark ? Colors.grey[800]! : Colors.grey[200]!),
               width: isUnverified ? 2 : 2,
             ),
             boxShadow: [
               BoxShadow(
-                color: isUnverified 
-                    ? Colors.red.withOpacity(0.1) 
+                color: isUnverified
+                    ? Colors.red.withOpacity(0.1)
                     : Colors.black.withOpacity(0.04),
                 blurRadius: 10,
                 offset: const Offset(0, 4),
@@ -1006,17 +1129,21 @@ class _HomeScreenState extends State<HomeScreen> {
   // ============================================================
   // کارت برند دسکتاپ - فقط یک آیکون (بدون دایره اضافی)
   // ============================================================
-  Widget _buildBrandCardDesktop(Map<String, dynamic> item, bool isDark, ThemeData theme) {
+  Widget _buildBrandCardDesktop(
+    Map<String, dynamic> item,
+    bool isDark,
+    ThemeData theme,
+  ) {
     Color color = Color(item['color']);
     bool isUnverified = item['isUnverified'] ?? false;
-    
+
     return Container(
       decoration: BoxDecoration(
         color: isDark ? const Color(0xFF1E293B) : Colors.white,
         borderRadius: BorderRadius.circular(12),
         border: Border.all(
-          color: isUnverified 
-              ? Colors.red.withOpacity(0.5) 
+          color: isUnverified
+              ? Colors.red.withOpacity(0.5)
               : (isDark ? Colors.grey[800]! : Colors.grey[200]!),
           width: isUnverified ? 2 : 1,
         ),
@@ -1024,7 +1151,8 @@ class _HomeScreenState extends State<HomeScreen> {
       child: Material(
         color: Colors.transparent,
         child: InkWell(
-          onTap: () => _handleBrandTap(item['name'], isUnverified: isUnverified),
+          onTap: () =>
+              _handleBrandTap(item['name'], isUnverified: isUnverified),
           borderRadius: BorderRadius.circular(12),
           child: Padding(
             padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
@@ -1038,7 +1166,11 @@ class _HomeScreenState extends State<HomeScreen> {
                     color: Color(item['color']).withOpacity(0.1),
                     borderRadius: BorderRadius.circular(8),
                   ),
-                  child: Icon(item['icon'], color: Color(item['color']), size: 22),
+                  child: Icon(
+                    item['icon'],
+                    color: Color(item['color']),
+                    size: 22,
+                  ),
                 ),
                 const SizedBox(width: 12),
                 Expanded(
@@ -1252,7 +1384,10 @@ class _HomeScreenState extends State<HomeScreen> {
     );
   }
 
-  Widget _buildHeaderIcon({required IconData icon, required VoidCallback onTap}) {
+  Widget _buildHeaderIcon({
+    required IconData icon,
+    required VoidCallback onTap,
+  }) {
     return GestureDetector(
       onTap: onTap,
       child: Container(
@@ -1262,13 +1397,7 @@ class _HomeScreenState extends State<HomeScreen> {
           color: Colors.white.withOpacity(0.15),
           shape: BoxShape.circle,
         ),
-        child: Center(
-          child: Icon(
-            icon,
-            color: Colors.white,
-            size: 20,
-          ),
-        ),
+        child: Center(child: Icon(icon, color: Colors.white, size: 20)),
       ),
     );
   }
@@ -1278,20 +1407,20 @@ class _HomeScreenState extends State<HomeScreen> {
     if (_checkingLock) {
       return const Scaffold(
         backgroundColor: AppColors.primary,
-        body: Center(child: CircularProgressIndicator(color: Colors.white))
+        body: Center(child: CircularProgressIndicator(color: Colors.white)),
       );
     }
-    
+
     if (_needsLockScreen && !_isUnlocked) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (mounted && _needsLockScreen) {
           _showLockScreen();
         }
       });
-      
+
       return const Scaffold(
         backgroundColor: AppColors.primary,
-        body: Center(child: CircularProgressIndicator(color: Colors.white))
+        body: Center(child: CircularProgressIndicator(color: Colors.white)),
       );
     }
 
@@ -1299,7 +1428,9 @@ class _HomeScreenState extends State<HomeScreen> {
     bool isDark = theme.brightness == Brightness.dark;
 
     return Scaffold(
-      backgroundColor: isDark ? const Color(0xFF0F172A) : const Color(0xFFF5F7FA),
+      backgroundColor: isDark
+          ? const Color(0xFF0F172A)
+          : const Color(0xFFF5F7FA),
       appBar: PreferredSize(
         preferredSize: const Size.fromHeight(75),
         child: Container(
@@ -1308,7 +1439,9 @@ class _HomeScreenState extends State<HomeScreen> {
             color: isDark ? const Color(0xFF1E3A8A) : const Color(0xFF2563EB),
             boxShadow: [
               BoxShadow(
-                color: isDark ? Colors.black.withOpacity(0.4) : const Color(0xFF2563EB).withOpacity(0.25),
+                color: isDark
+                    ? Colors.black.withOpacity(0.4)
+                    : const Color(0xFF2563EB).withOpacity(0.25),
                 blurRadius: 12,
                 offset: const Offset(0, 4),
               ),
@@ -1356,8 +1489,10 @@ class _HomeScreenState extends State<HomeScreen> {
                         _buildHeaderIcon(
                           icon: Icons.notifications,
                           onTap: () => Navigator.push(
-                            context, 
-                            MaterialPageRoute(builder: (_) => const NotificationScreen())
+                            context,
+                            MaterialPageRoute(
+                              builder: (_) => const NotificationScreen(),
+                            ),
                           ),
                         ),
                         if (_daysLeft > 0 && _daysLeft <= 3)
@@ -1373,7 +1508,11 @@ class _HomeScreenState extends State<HomeScreen> {
                               ),
                               child: Center(
                                 child: Text(
-                                  '${_daysLeft == 3 ? '3' : _daysLeft == 2 ? '2' : '1'}',
+                                  '${_daysLeft == 3
+                                      ? '3'
+                                      : _daysLeft == 2
+                                      ? '2'
+                                      : '1'}',
                                   style: const TextStyle(
                                     fontSize: 7,
                                     color: Colors.white,
@@ -1411,7 +1550,12 @@ class _HomeScreenState extends State<HomeScreen> {
                     const SizedBox(width: 4),
                     _buildHeaderIcon(
                       icon: Icons.person,
-                      onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const profile.ProfileScreen())),
+                      onTap: () => Navigator.push(
+                        context,
+                        MaterialPageRoute(
+                          builder: (_) => const profile.ProfileScreen(),
+                        ),
+                      ),
                     ),
                   ],
                 ),
@@ -1420,11 +1564,16 @@ class _HomeScreenState extends State<HomeScreen> {
           ),
         ),
       ),
-      body: LayoutBuilder(builder: (context, constraints) {
-        if (constraints.maxWidth > 800) return _buildDesktopLayout(isDark, theme);
-        return _buildMobileLayout(isDark, theme);
-      }),
-      bottomNavigationBar: MediaQuery.of(context).size.width <= 800 ? _buildFloatingBottomNav(isDark) : null,
+      body: LayoutBuilder(
+        builder: (context, constraints) {
+          if (constraints.maxWidth > 800)
+            return _buildDesktopLayout(isDark, theme);
+          return _buildMobileLayout(isDark, theme);
+        },
+      ),
+      bottomNavigationBar: MediaQuery.of(context).size.width <= 800
+          ? _buildFloatingBottomNav(isDark)
+          : null,
     );
   }
 
@@ -1440,7 +1589,7 @@ class _HomeScreenState extends State<HomeScreen> {
             color: Colors.black.withOpacity(isDark ? 0.4 : 0.1),
             blurRadius: 20,
             offset: const Offset(0, 5),
-          )
+          ),
         ],
       ),
       child: Row(
@@ -1485,8 +1634,8 @@ class _HomeScreenState extends State<HomeScreen> {
 
   void _navigateToAddCar() async {
     final result = await Navigator.push(
-      context, 
-      MaterialPageRoute(builder: (_) => const AddCarScreen())
+      context,
+      MaterialPageRoute(builder: (_) => const AddCarScreen()),
     );
     if (result == true) {
       _fetchAllCarsForSearch();
@@ -1533,7 +1682,7 @@ class _HomeScreenState extends State<HomeScreen> {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           _buildTopButtons(isDark),
-          
+
           Padding(
             padding: const EdgeInsets.fromLTRB(16, 8, 16, 8),
             child: Text(
@@ -1562,9 +1711,9 @@ class _HomeScreenState extends State<HomeScreen> {
               },
             ),
           ),
-          
+
           _buildKnowledgeSection(isDark),
-          
+
           Padding(
             padding: const EdgeInsets.fromLTRB(16, 8, 16, 8),
             child: Text(
@@ -1582,18 +1731,19 @@ class _HomeScreenState extends State<HomeScreen> {
             child: _isLoadingGroups
                 ? _buildSkeletonGrid(isDark)
                 : GridView.builder(
-              shrinkWrap: true,
-              physics: const NeverScrollableScrollPhysics(),
-              gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
-                crossAxisCount: 3,
-                crossAxisSpacing: 12,
-                mainAxisSpacing: 14,
-              ),
-              itemCount: _carBrands.length,
-              itemBuilder: (context, index) {
-                return _buildBrandCard(_carBrands[index], isDark);
-              },
-            ),
+                    shrinkWrap: true,
+                    physics: const NeverScrollableScrollPhysics(),
+                    gridDelegate:
+                        const SliverGridDelegateWithFixedCrossAxisCount(
+                          crossAxisCount: 3,
+                          crossAxisSpacing: 12,
+                          mainAxisSpacing: 14,
+                        ),
+                    itemCount: _carBrands.length,
+                    itemBuilder: (context, index) {
+                      return _buildBrandCard(_carBrands[index], isDark);
+                    },
+                  ),
           ),
           if (_userCars.isNotEmpty) ...[
             Padding(
@@ -1643,7 +1793,11 @@ class _HomeScreenState extends State<HomeScreen> {
         children: [
           Row(
             children: [
-              const Icon(Icons.directions_car_filled, color: AppColors.primary, size: 20),
+              const Icon(
+                Icons.directions_car_filled,
+                color: AppColors.primary,
+                size: 20,
+              ),
               const SizedBox(width: 8),
               Expanded(
                 child: Text(
@@ -1672,7 +1826,9 @@ class _HomeScreenState extends State<HomeScreen> {
                       }
                       final result = await Navigator.push(
                         context,
-                        MaterialPageRoute(builder: (_) => AddCarScreen(carData: car)),
+                        MaterialPageRoute(
+                          builder: (_) => AddCarScreen(carData: car),
+                        ),
                       );
                       if (result == true) {
                         _fetchUserCars();
@@ -1709,7 +1865,8 @@ class _HomeScreenState extends State<HomeScreen> {
               color: isDark ? Colors.white60 : AppColors.textSecondary,
             ),
           ),
-          if (car['engine_number_location'] != null && car['engine_number_location'].toString().isNotEmpty)
+          if (car['engine_number_location'] != null &&
+              car['engine_number_location'].toString().isNotEmpty)
             Text(
               'محل حک موتور: ${car['engine_number_location']}',
               style: TextStyle(
@@ -1723,7 +1880,11 @@ class _HomeScreenState extends State<HomeScreen> {
     );
   }
 
-  Widget _buildActionIcon({required IconData icon, required Color color, required VoidCallback onTap}) {
+  Widget _buildActionIcon({
+    required IconData icon,
+    required Color color,
+    required VoidCallback onTap,
+  }) {
     return GestureDetector(
       onTap: onTap,
       child: Container(
@@ -1751,7 +1912,9 @@ class _HomeScreenState extends State<HomeScreen> {
           ElevatedButton(
             style: ElevatedButton.styleFrom(
               backgroundColor: Colors.red,
-              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(8),
+              ),
             ),
             onPressed: () {
               Navigator.pop(ctx);
@@ -1773,7 +1936,7 @@ class _HomeScreenState extends State<HomeScreen> {
         Uri.parse('$_apiUrl?action=deleteVehicle'),
         headers: {
           'Content-Type': 'application/x-www-form-urlencoded',
-          if (sessionId != null) 'Cookie': 'PHPSESSID=$sessionId'
+          if (sessionId != null) 'Cookie': 'PHPSESSID=$sessionId',
         },
         body: {'id': carId.toString()},
       );
@@ -1782,20 +1945,29 @@ class _HomeScreenState extends State<HomeScreen> {
         final data = jsonDecode(response.body);
         if (data['success'] == true && mounted) {
           ScaffoldMessenger.of(context).showSnackBar(
-            const SnackBar(content: Text('خودرو با موفقیت حذف شد'), backgroundColor: Colors.green)
+            const SnackBar(
+              content: Text('خودرو با موفقیت حذف شد'),
+              backgroundColor: Colors.green,
+            ),
           );
           _fetchUserCars();
           _fetchAllCarsForSearch();
         } else if (mounted) {
           ScaffoldMessenger.of(context).showSnackBar(
-            SnackBar(content: Text(data['message'] ?? 'خطا در حذف'), backgroundColor: AppColors.danger)
+            SnackBar(
+              content: Text(data['message'] ?? 'خطا در حذف'),
+              backgroundColor: AppColors.danger,
+            ),
           );
         }
       }
     } catch (e) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('خطا در ارتباط با سرور'), backgroundColor: AppColors.danger)
+          const SnackBar(
+            content: Text('خطا در ارتباط با سرور'),
+            backgroundColor: AppColors.danger,
+          ),
         );
       }
     }
@@ -1838,9 +2010,9 @@ class _HomeScreenState extends State<HomeScreen> {
               border: Border(
                 left: BorderSide(
                   color: isDark ? Colors.white24 : Colors.grey.shade200,
-                  width: 1
-                )
-              )
+                  width: 1,
+                ),
+              ),
             ),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
@@ -1849,7 +2021,9 @@ class _HomeScreenState extends State<HomeScreen> {
                   width: double.infinity,
                   padding: const EdgeInsets.all(16),
                   decoration: BoxDecoration(
-                    color: isDark ? const Color(0xFF2C2C2C) : const Color(0xFFF8F9FA),
+                    color: isDark
+                        ? const Color(0xFF2C2C2C)
+                        : const Color(0xFFF8F9FA),
                     borderRadius: BorderRadius.circular(16),
                   ),
                   child: Column(
@@ -1860,7 +2034,10 @@ class _HomeScreenState extends State<HomeScreen> {
                         children: [
                           CircleAvatar(
                             backgroundColor: AppColors.primary.withOpacity(0.1),
-                            child: const Icon(Icons.person, color: AppColors.primary)
+                            child: const Icon(
+                              Icons.person,
+                              color: AppColors.primary,
+                            ),
                           ),
                           const SizedBox(width: 12),
                           Expanded(
@@ -1872,8 +2049,8 @@ class _HomeScreenState extends State<HomeScreen> {
                                   style: theme.textTheme.bodyLarge?.copyWith(
                                     fontFamily: 'Peyda',
                                     fontWeight: FontWeight.w700,
-                                    fontSize: 15
-                                  )
+                                    fontSize: 15,
+                                  ),
                                 ),
                                 const SizedBox(height: 2),
                                 Text(
@@ -1883,7 +2060,7 @@ class _HomeScreenState extends State<HomeScreen> {
                                     color: AppColors.primary,
                                     fontSize: 13,
                                     fontWeight: FontWeight.w600,
-                                    letterSpacing: 1
+                                    letterSpacing: 1,
                                   ),
                                   textDirection: TextDirection.ltr,
                                 ),
@@ -1898,7 +2075,7 @@ class _HomeScreenState extends State<HomeScreen> {
                         _hasSubscription ? 'فعال' : 'منقضی شده',
                         isDark,
                         theme,
-                        textColor: _hasSubscription ? Colors.green : Colors.red
+                        textColor: _hasSubscription ? Colors.green : Colors.red,
                       ),
                       const SizedBox(height: 4),
                       _buildInfoRow(
@@ -1906,7 +2083,9 @@ class _HomeScreenState extends State<HomeScreen> {
                         _isAppPurchased ? 'خریداری شده' : 'خریداری نشده',
                         isDark,
                         theme,
-                        textColor: _isAppPurchased ? Colors.green : Colors.orange
+                        textColor: _isAppPurchased
+                            ? Colors.green
+                            : Colors.orange,
                       ),
                     ],
                   ),
@@ -1914,10 +2093,14 @@ class _HomeScreenState extends State<HomeScreen> {
                 const SizedBox(height: 24),
                 _buildTopButtons(isDark),
                 const SizedBox(height: 16),
-                ..._mainActions.map((item) => Padding(
-                  padding: const EdgeInsets.only(bottom: 8),
-                  child: _buildSidebarActionCard(item, isDark, theme)
-                )).toList(),
+                ..._mainActions
+                    .map(
+                      (item) => Padding(
+                        padding: const EdgeInsets.only(bottom: 8),
+                        child: _buildSidebarActionCard(item, isDark, theme),
+                      ),
+                    )
+                    .toList(),
                 const Spacer(),
                 _buildSidebarButton(
                   'ثبت خودروی جدید',
@@ -1933,14 +2116,14 @@ class _HomeScreenState extends State<HomeScreen> {
                       return;
                     }
                     _navigateToAddCar();
-                  }
+                  },
                 ),
                 const SizedBox(height: 10),
                 _buildSidebarButton(
                   'جستجوی خودرو',
                   Icons.search,
                   isDark,
-                  _showSearchCarDialog
+                  _showSearchCarDialog,
                 ),
               ],
             ),
@@ -1953,12 +2136,15 @@ class _HomeScreenState extends State<HomeScreen> {
                 children: [
                   _buildBanner(isDark, height: 250),
                   const SizedBox(height: 32),
-                  
+
                   GestureDetector(
                     onTap: _showSearchCarDialog,
                     child: Container(
                       width: double.infinity,
-                      padding: const EdgeInsets.symmetric(vertical: 14, horizontal: 20),
+                      padding: const EdgeInsets.symmetric(
+                        vertical: 14,
+                        horizontal: 20,
+                      ),
                       margin: const EdgeInsets.only(bottom: 24),
                       decoration: BoxDecoration(
                         color: Colors.green.withOpacity(0.1),
@@ -2088,33 +2274,38 @@ class _HomeScreenState extends State<HomeScreen> {
                     'برندهای خودرو',
                     style: theme.textTheme.titleMedium?.copyWith(
                       fontFamily: 'Peyda',
-                      fontWeight: FontWeight.w800
-                    )
+                      fontWeight: FontWeight.w800,
+                    ),
                   ),
                   const SizedBox(height: 16),
                   _isLoadingGroups
                       ? _buildSkeletonGridDesktop(isDark)
                       : GridView.builder(
-                    shrinkWrap: true,
-                    physics: const NeverScrollableScrollPhysics(),
-                    gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
-                      crossAxisCount: 4,
-                      crossAxisSpacing: 12,
-                      mainAxisSpacing: 12,
-                      childAspectRatio: 1.8,
-                    ),
-                    itemCount: _carBrands.length,
-                    itemBuilder: (context, index) =>
-                        _buildBrandCardDesktop(_carBrands[index], isDark, theme),
-                  ),
+                          shrinkWrap: true,
+                          physics: const NeverScrollableScrollPhysics(),
+                          gridDelegate:
+                              const SliverGridDelegateWithFixedCrossAxisCount(
+                                crossAxisCount: 4,
+                                crossAxisSpacing: 12,
+                                mainAxisSpacing: 12,
+                                childAspectRatio: 1.8,
+                              ),
+                          itemCount: _carBrands.length,
+                          itemBuilder: (context, index) =>
+                              _buildBrandCardDesktop(
+                                _carBrands[index],
+                                isDark,
+                                theme,
+                              ),
+                        ),
                   if (_userCars.isNotEmpty) ...[
                     const SizedBox(height: 32),
                     Text(
                       'خودروهای من',
                       style: theme.textTheme.titleMedium?.copyWith(
                         fontFamily: 'Peyda',
-                        fontWeight: FontWeight.w800
-                      )
+                        fontWeight: FontWeight.w800,
+                      ),
                     ),
                     const SizedBox(height: 16),
                     ListView.builder(
@@ -2136,7 +2327,11 @@ class _HomeScreenState extends State<HomeScreen> {
     );
   }
 
-  Widget _buildDesktopUserCarCard(Map<String, dynamic> car, bool isDark, ThemeData theme) {
+  Widget _buildDesktopUserCarCard(
+    Map<String, dynamic> car,
+    bool isDark,
+    ThemeData theme,
+  ) {
     return Container(
       margin: const EdgeInsets.only(bottom: 12),
       padding: const EdgeInsets.all(16),
@@ -2150,7 +2345,11 @@ class _HomeScreenState extends State<HomeScreen> {
       ),
       child: Row(
         children: [
-          const Icon(Icons.directions_car_filled, color: AppColors.primary, size: 24),
+          const Icon(
+            Icons.directions_car_filled,
+            color: AppColors.primary,
+            size: 24,
+          ),
           const SizedBox(width: 12),
           Expanded(
             child: Column(
@@ -2173,7 +2372,8 @@ class _HomeScreenState extends State<HomeScreen> {
                     color: isDark ? Colors.white60 : AppColors.textSecondary,
                   ),
                 ),
-                if (car['engine_number_location'] != null && car['engine_number_location'].toString().isNotEmpty)
+                if (car['engine_number_location'] != null &&
+                    car['engine_number_location'].toString().isNotEmpty)
                   Text(
                     'محل حک موتور: ${car['engine_number_location']}',
                     style: TextStyle(
@@ -2202,7 +2402,9 @@ class _HomeScreenState extends State<HomeScreen> {
                   }
                   final result = await Navigator.push(
                     context,
-                    MaterialPageRoute(builder: (_) => AddCarScreen(carData: car)),
+                    MaterialPageRoute(
+                      builder: (_) => AddCarScreen(carData: car),
+                    ),
                   );
                   if (result == true) {
                     _fetchUserCars();
@@ -2272,7 +2474,13 @@ class _HomeScreenState extends State<HomeScreen> {
     );
   }
 
-  Widget _buildInfoRow(String title, String value, bool isDark, ThemeData theme, {Color? textColor}) {
+  Widget _buildInfoRow(
+    String title,
+    String value,
+    bool isDark,
+    ThemeData theme, {
+    Color? textColor,
+  }) {
     return Row(
       mainAxisAlignment: MainAxisAlignment.spaceBetween,
       children: [
@@ -2281,8 +2489,8 @@ class _HomeScreenState extends State<HomeScreen> {
           style: TextStyle(
             fontFamily: 'Peyda',
             fontSize: 11,
-            color: isDark ? Colors.white54 : Colors.grey[600]
-          )
+            color: isDark ? Colors.white54 : Colors.grey[600],
+          ),
         ),
         Text(
           value,
@@ -2290,14 +2498,18 @@ class _HomeScreenState extends State<HomeScreen> {
             fontFamily: 'Peyda',
             fontSize: 12,
             fontWeight: FontWeight.w800,
-            color: textColor ?? theme.textTheme.bodyLarge?.color
-          )
+            color: textColor ?? theme.textTheme.bodyLarge?.color,
+          ),
         ),
       ],
     );
   }
 
-  Widget _buildSidebarActionCard(Map<String, dynamic> item, bool isDark, ThemeData theme) {
+  Widget _buildSidebarActionCard(
+    Map<String, dynamic> item,
+    bool isDark,
+    ThemeData theme,
+  ) {
     return Material(
       color: Colors.transparent,
       child: InkWell(
@@ -2319,7 +2531,11 @@ class _HomeScreenState extends State<HomeScreen> {
                   color: Color(item['color']).withOpacity(0.1),
                   borderRadius: BorderRadius.circular(8),
                 ),
-                child: Icon(item['icon'], color: Color(item['color']), size: 20),
+                child: Icon(
+                  item['icon'],
+                  color: Color(item['color']),
+                  size: 20,
+                ),
               ),
               const SizedBox(width: 12),
               Expanded(
@@ -2340,7 +2556,12 @@ class _HomeScreenState extends State<HomeScreen> {
     );
   }
 
-  Widget _buildSidebarButton(String title, IconData icon, bool isDark, VoidCallback onTap) {
+  Widget _buildSidebarButton(
+    String title,
+    IconData icon,
+    bool isDark,
+    VoidCallback onTap,
+  ) {
     return Material(
       color: Colors.transparent,
       child: InkWell(
@@ -2352,7 +2573,10 @@ class _HomeScreenState extends State<HomeScreen> {
           decoration: BoxDecoration(
             color: AppColors.primary.withOpacity(0.1),
             borderRadius: BorderRadius.circular(12),
-            border: Border.all(color: AppColors.primary.withOpacity(0.3), width: 1),
+            border: Border.all(
+              color: AppColors.primary.withOpacity(0.3),
+              width: 1,
+            ),
           ),
           child: Row(
             textDirection: TextDirection.rtl,
@@ -2438,7 +2662,10 @@ class NotificationsScreen extends StatelessWidget {
   Widget build(BuildContext context) {
     return const Scaffold(
       body: Center(
-        child: Text('اعلانات', style: TextStyle(fontFamily: 'Peyda', fontSize: 18)),
+        child: Text(
+          'اعلانات',
+          style: TextStyle(fontFamily: 'Peyda', fontSize: 18),
+        ),
       ),
     );
   }
@@ -2465,10 +2692,7 @@ class InquiryScreen extends StatelessWidget {
     } catch (e) {
       if (context.mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text('خطا: $e'),
-            backgroundColor: Colors.red,
-          ),
+          SnackBar(content: Text('خطا: $e'), backgroundColor: Colors.red),
         );
       }
     }
@@ -2479,20 +2703,72 @@ class InquiryScreen extends StatelessWidget {
     final bool isDark = Theme.of(context).brightness == Brightness.dark;
 
     const List<Map<String, dynamic>> inquiries = [
-      {'title': 'استعلام قیمت خودرو', 'icon': Icons.attach_money, 'color': Colors.green, 'url': 'https://asbe-bokhar.com/'},
-      {'title': 'استعلام خلافی خودرو', 'icon': Icons.compare_arrows, 'color': Colors.blue, 'url': 'https://ghabzino.com/'},
-      {'title': 'استعلام سوابق بیمه', 'icon': Icons.health_and_safety, 'color': Colors.red, 'url': 'https://bimebazar.com'},
-      {'title': 'استعلام کارت خودرو', 'icon': Icons.credit_card, 'color': Colors.purple, 'url': 'https://service.rahvar120.ir/'},
-      {'title': 'کد پستی', 'icon': Icons.markunread_mailbox_outlined, 'color': Colors.deepPurple, 'url': 'https://gnaf.post.ir/portal'},
-      {'title': 'مبایعه‌نامه الکترونیکی', 'icon': Icons.description_outlined, 'color': Colors.indigo, 'url': 'app://contract'},
-      {'title': 'استعلام تاریخچه پلاک', 'icon': Icons.history, 'color': Colors.teal, 'url': 'https://ghabzino.com/'},
-      {'title': 'استعلام نمره منفی', 'icon': Icons.gavel, 'color': Colors.brown, 'url': 'https://service.rahvar120.ir/'},
-      {'title': 'رهگیری مرسولات پستی', 'icon': Icons.local_shipping, 'color': Colors.orange, 'url': 'https://tracking.post.ir/'},
-      {'title': 'نوبت دهی تعویض پلاک', 'icon': Icons.sync_alt_rounded, 'color': Colors.indigo, 'url': 'https://nobatdehi.epolice.ir/'},
+      {
+        'title': 'استعلام قیمت خودرو',
+        'icon': Icons.attach_money,
+        'color': Colors.green,
+        'url': 'https://asbe-bokhar.com/',
+      },
+      {
+        'title': 'استعلام خلافی خودرو',
+        'icon': Icons.compare_arrows,
+        'color': Colors.blue,
+        'url': 'https://ghabzino.com/',
+      },
+      {
+        'title': 'استعلام سوابق بیمه',
+        'icon': Icons.health_and_safety,
+        'color': Colors.red,
+        'url': 'https://bimebazar.com',
+      },
+      {
+        'title': 'استعلام کارت خودرو',
+        'icon': Icons.credit_card,
+        'color': Colors.purple,
+        'url': 'https://service.rahvar120.ir/',
+      },
+      {
+        'title': 'کد پستی',
+        'icon': Icons.markunread_mailbox_outlined,
+        'color': Colors.deepPurple,
+        'url': 'https://gnaf.post.ir/portal',
+      },
+      {
+        'title': 'مبایعه‌نامه الکترونیکی',
+        'icon': Icons.description_outlined,
+        'color': Colors.indigo,
+        'url': 'app://contract',
+      },
+      {
+        'title': 'استعلام تاریخچه پلاک',
+        'icon': Icons.history,
+        'color': Colors.teal,
+        'url': 'https://ghabzino.com/',
+      },
+      {
+        'title': 'استعلام نمره منفی',
+        'icon': Icons.gavel,
+        'color': Colors.brown,
+        'url': 'https://service.rahvar120.ir/',
+      },
+      {
+        'title': 'رهگیری مرسولات پستی',
+        'icon': Icons.local_shipping,
+        'color': Colors.orange,
+        'url': 'https://tracking.post.ir/',
+      },
+      {
+        'title': 'نوبت دهی تعویض پلاک',
+        'icon': Icons.sync_alt_rounded,
+        'color': Colors.indigo,
+        'url': 'https://nobatdehi.epolice.ir/',
+      },
     ];
 
     return Scaffold(
-      backgroundColor: isDark ? const Color(0xFF0F172A) : const Color(0xFFF5F7FA),
+      backgroundColor: isDark
+          ? const Color(0xFF0F172A)
+          : const Color(0xFFF5F7FA),
       appBar: AppBar(
         backgroundColor: isDark ? const Color(0xFF1E1E1E) : Colors.white,
         elevation: 0,
@@ -2526,13 +2802,19 @@ class InquiryScreen extends StatelessWidget {
                 borderRadius: BorderRadius.circular(16),
                 onTap: () {
                   if (item['url'] == 'app://contract') {
-                    Navigator.push(context, MaterialPageRoute(builder: (_) => const ContractScreen()));
+                    Navigator.push(
+                      context,
+                      MaterialPageRoute(builder: (_) => const ContractScreen()),
+                    );
                   } else {
                     _launchInquiryUrl(context, item['url'] as String);
                   }
                 },
                 child: Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 16),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 20,
+                    vertical: 16,
+                  ),
                   child: Row(
                     textDirection: TextDirection.rtl,
                     children: [
@@ -2543,7 +2825,11 @@ class InquiryScreen extends StatelessWidget {
                           color: (item['color'] as Color).withOpacity(0.15),
                           borderRadius: BorderRadius.circular(12),
                         ),
-                        child: Icon(item['icon'] as IconData, color: item['color'] as Color, size: 26),
+                        child: Icon(
+                          item['icon'] as IconData,
+                          color: item['color'] as Color,
+                          size: 26,
+                        ),
                       ),
                       const SizedBox(width: 16),
                       Expanded(
@@ -2612,9 +2898,18 @@ class _SearchCarFormState extends State<_SearchCarForm> {
   };
 
   final List<String> _displayFields = [
-    'car_name', 'manufacturer_group', 'car_model', 'engine_number_location',
-    'engine_number_format', 'chassis_number_location', 'chassis_number_format',
-    'specs_plate_location', 'chassis_plate_location', 'label_location', 'vin_location', 'other_notes',
+    'car_name',
+    'manufacturer_group',
+    'car_model',
+    'engine_number_location',
+    'engine_number_format',
+    'chassis_number_location',
+    'chassis_number_format',
+    'specs_plate_location',
+    'chassis_plate_location',
+    'label_location',
+    'vin_location',
+    'other_notes',
   ];
 
   @override
@@ -2639,7 +2934,8 @@ class _SearchCarFormState extends State<_SearchCarForm> {
   }
 
   bool _isOwner(Map<String, dynamic> car) {
-    if (car['is_seed'] == 1 || car['created_by_username'] == 'admin') return false;
+    if (car['is_seed'] == 1 || car['created_by_username'] == 'admin')
+      return false;
     String? carCreatedBy = car['created_by']?.toString();
     String? carCreatedByUsername = car['created_by_username']?.toString();
     if (carCreatedBy == widget.userId) return true;
@@ -2653,9 +2949,9 @@ class _SearchCarFormState extends State<_SearchCarForm> {
       String? sessionId = prefs.getString('PHPSESSID');
       final response = await http.post(
         Uri.parse('https://esalatcar.ir/api.php?action=deleteVehicle'),
-        headers: { 
+        headers: {
           'Content-Type': 'application/x-www-form-urlencoded',
-          if (sessionId != null) 'Cookie': 'PHPSESSID=$sessionId'
+          if (sessionId != null) 'Cookie': 'PHPSESSID=$sessionId',
         },
         body: {'id': carId.toString()},
       );
@@ -2664,26 +2960,38 @@ class _SearchCarFormState extends State<_SearchCarForm> {
         final data = jsonDecode(response.body);
         if (data['success'] == true && mounted) {
           ScaffoldMessenger.of(context).showSnackBar(
-            const SnackBar(content: Text('خودرو با موفقیت حذف شد'), backgroundColor: Colors.green)
+            const SnackBar(
+              content: Text('خودرو با موفقیت حذف شد'),
+              backgroundColor: Colors.green,
+            ),
           );
           _performSearch();
         } else if (mounted) {
           ScaffoldMessenger.of(context).showSnackBar(
-            SnackBar(content: Text(data['message'] ?? 'خطا در حذف'), backgroundColor: Colors.red),
+            SnackBar(
+              content: Text(data['message'] ?? 'خطا در حذف'),
+              backgroundColor: Colors.red,
+            ),
           );
         }
       }
     } catch (e) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('خطا در ارتباط با سرور'), backgroundColor: Colors.red),
+          const SnackBar(
+            content: Text('خطا در ارتباط با سرور'),
+            backgroundColor: Colors.red,
+          ),
         );
       }
     }
   }
 
   void _editCar(Map<String, dynamic> car) {
-    Navigator.push(context, MaterialPageRoute(builder: (_) => AddCarScreen(carData: car))).then((isUpdated) {
+    Navigator.push(
+      context,
+      MaterialPageRoute(builder: (_) => AddCarScreen(carData: car)),
+    ).then((isUpdated) {
       if (isUpdated == true) _performSearch();
     });
   }
@@ -2721,21 +3029,33 @@ class _SearchCarFormState extends State<_SearchCarForm> {
               hintText: 'نام خودرو را جستجو کنید...',
               hintStyle: const TextStyle(fontFamily: 'Peyda'),
               prefixIcon: const Icon(Icons.search),
-              suffixIcon: _searchController.text.isNotEmpty 
-                  ? IconButton(icon: const Icon(Icons.clear), onPressed: () { _searchController.clear(); })
+              suffixIcon: _searchController.text.isNotEmpty
+                  ? IconButton(
+                      icon: const Icon(Icons.clear),
+                      onPressed: () {
+                        _searchController.clear();
+                      },
+                    )
                   : null,
               border: OutlineInputBorder(
                 borderRadius: BorderRadius.circular(12),
                 borderSide: BorderSide.none,
               ),
               filled: true,
-              fillColor: isDark ? const Color(0xFF2C2C2C) : const Color(0xFFF1F5F9),
+              fillColor: isDark
+                  ? const Color(0xFF2C2C2C)
+                  : const Color(0xFFF1F5F9),
             ),
           ),
         ),
         Expanded(
           child: _results.isEmpty && _searchController.text.isEmpty
-              ? const Center(child: Text('جستجو را شروع کنید', style: TextStyle(fontFamily: 'Peyda', color: Colors.grey)))
+              ? const Center(
+                  child: Text(
+                    'جستجو را شروع کنید',
+                    style: TextStyle(fontFamily: 'Peyda', color: Colors.grey),
+                  ),
+                )
               : ListView.builder(
                   padding: const EdgeInsets.only(bottom: 16),
                   itemCount: _results.length,
@@ -2743,14 +3063,23 @@ class _SearchCarFormState extends State<_SearchCarForm> {
                     final car = _results[index];
                     bool isExpanded = _expandedCards.contains(index);
                     bool isOwner = _isOwner(car);
-                    
+
                     return Container(
-                      margin: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
+                      margin: const EdgeInsets.symmetric(
+                        horizontal: 16,
+                        vertical: 6,
+                      ),
                       decoration: BoxDecoration(
-                        color: isDark ? const Color(0xFF1E293B) : const Color(0xFF1F2937),
+                        color: isDark
+                            ? const Color(0xFF1E293B)
+                            : const Color(0xFF1F2937),
                         borderRadius: BorderRadius.circular(16),
                         boxShadow: [
-                          BoxShadow(color: Colors.black.withOpacity(0.1), blurRadius: 8, offset: const Offset(0, 2)),
+                          BoxShadow(
+                            color: Colors.black.withOpacity(0.1),
+                            blurRadius: 8,
+                            offset: const Offset(0, 2),
+                          ),
                         ],
                       ),
                       child: Column(
@@ -2769,29 +3098,51 @@ class _SearchCarFormState extends State<_SearchCarForm> {
                                 });
                               },
                               child: Padding(
-                                padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 16,
+                                  vertical: 12,
+                                ),
                                 child: Row(
-                                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                                  mainAxisAlignment:
+                                      MainAxisAlignment.spaceBetween,
                                   children: [
                                     Expanded(
                                       child: Row(
                                         textDirection: TextDirection.rtl,
                                         children: [
-                                          const Icon(Icons.directions_car_filled, color: AppColors.primary, size: 24),
+                                          const Icon(
+                                            Icons.directions_car_filled,
+                                            color: AppColors.primary,
+                                            size: 24,
+                                          ),
                                           const SizedBox(width: 12),
                                           Expanded(
                                             child: Column(
-                                              crossAxisAlignment: CrossAxisAlignment.start,
+                                              crossAxisAlignment:
+                                                  CrossAxisAlignment.start,
                                               children: [
                                                 Text(
                                                   car['car_name'] ?? 'نامشخص',
-                                                  style: const TextStyle(fontFamily: 'Peyda', fontSize: 15, fontWeight: FontWeight.w800, color: Colors.white),
-                                                  overflow: TextOverflow.ellipsis,
+                                                  style: const TextStyle(
+                                                    fontFamily: 'Peyda',
+                                                    fontSize: 15,
+                                                    fontWeight: FontWeight.w800,
+                                                    color: Colors.white,
+                                                  ),
+                                                  overflow:
+                                                      TextOverflow.ellipsis,
                                                 ),
-                                                if (car['car_model']?.toString().isNotEmpty ?? false)
+                                                if (car['car_model']
+                                                        ?.toString()
+                                                        .isNotEmpty ??
+                                                    false)
                                                   Text(
                                                     'مدل: ${car['car_model']}',
-                                                    style: const TextStyle(fontFamily: 'Peyda', fontSize: 13, color: Colors.grey),
+                                                    style: const TextStyle(
+                                                      fontFamily: 'Peyda',
+                                                      fontSize: 13,
+                                                      color: Colors.grey,
+                                                    ),
                                                   ),
                                               ],
                                             ),
@@ -2801,17 +3152,26 @@ class _SearchCarFormState extends State<_SearchCarForm> {
                                     ),
                                     AnimatedRotation(
                                       turns: isExpanded ? -0.5 : 0,
-                                      duration: const Duration(milliseconds: 300),
-                                      child: const Icon(Icons.keyboard_arrow_left, color: Colors.grey, size: 24),
+                                      duration: const Duration(
+                                        milliseconds: 300,
+                                      ),
+                                      child: const Icon(
+                                        Icons.keyboard_arrow_left,
+                                        color: Colors.grey,
+                                        size: 24,
+                                      ),
                                     ),
                                   ],
                                 ),
                               ),
                             ),
                           ),
-                          
+
                           AnimatedCrossFade(
-                            firstChild: const SizedBox(height: 0, width: double.infinity),
+                            firstChild: const SizedBox(
+                              height: 0,
+                              width: double.infinity,
+                            ),
                             secondChild: Container(
                               width: double.infinity,
                               padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
@@ -2824,16 +3184,29 @@ class _SearchCarFormState extends State<_SearchCarForm> {
                                       spacing: 6,
                                       runSpacing: 6,
                                       children: [
-                                        _buildActionChip(label: 'ویرایش', icon: Icons.edit_outlined, color: Colors.orange, onTap: () => _editCar(car)),
-                                        _buildActionChip(label: 'حذف', icon: Icons.delete_outline, color: Colors.red, onTap: () => _deleteCar(car['id'])),
+                                        _buildActionChip(
+                                          label: 'ویرایش',
+                                          icon: Icons.edit_outlined,
+                                          color: Colors.orange,
+                                          onTap: () => _editCar(car),
+                                        ),
+                                        _buildActionChip(
+                                          label: 'حذف',
+                                          icon: Icons.delete_outline,
+                                          color: Colors.red,
+                                          onTap: () => _deleteCar(car['id']),
+                                        ),
                                       ],
                                     ),
                                     const SizedBox(height: 12),
+                                  ],
 
                                   Container(
                                     padding: const EdgeInsets.all(8),
                                     decoration: BoxDecoration(
-                                      color: isDark ? const Color(0xFF0F172A) : const Color(0xFF1E1E2E),
+                                      color: isDark
+                                          ? const Color(0xFF0F172A)
+                                          : const Color(0xFF1E1E2E),
                                       borderRadius: BorderRadius.circular(12),
                                     ),
                                     child: Table(
@@ -2841,33 +3214,72 @@ class _SearchCarFormState extends State<_SearchCarForm> {
                                         0: FractionColumnWidth(0.35),
                                         1: FractionColumnWidth(0.65),
                                       },
-                                      defaultVerticalAlignment: TableCellVerticalAlignment.middle,
-                                      children: _displayFields.map((field) {
-                                        String value = car[field]?.toString() ?? '';
-                                        String title = _fieldTitles[field] ?? field;
-                                        if (value.isEmpty) return null;
-                                        return TableRow(
-                                          decoration: BoxDecoration(
-                                            border: Border(bottom: BorderSide(color: isDark ? Colors.grey[800]! : Colors.grey[700]!, width: 0.5)),
-                                          ),
-                                          children: [
-                                            Padding(
-                                              padding: const EdgeInsets.symmetric(vertical: 8, horizontal: 6),
-                                              child: Text(title, style: const TextStyle(fontFamily: 'Peyda', fontSize: 13, fontWeight: FontWeight.w600, color: Colors.blueAccent)),
-                                            ),
-                                            Padding(
-                                              padding: const EdgeInsets.symmetric(vertical: 8, horizontal: 6),
-                                              child: Text(value, style: const TextStyle(fontFamily: 'Peyda', fontSize: 13, color: Colors.white70)),
-                                            ),
-                                          ],
-                                        );
-                                      }).whereType<TableRow>().toList(),
+                                      defaultVerticalAlignment:
+                                          TableCellVerticalAlignment.middle,
+                                      children: _displayFields
+                                          .map((field) {
+                                            String value =
+                                                car[field]?.toString() ?? '';
+                                            String title =
+                                                _fieldTitles[field] ?? field;
+                                            if (value.isEmpty) return null;
+                                            return TableRow(
+                                              decoration: BoxDecoration(
+                                                border: Border(
+                                                  bottom: BorderSide(
+                                                    color: isDark
+                                                        ? Colors.grey[800]!
+                                                        : Colors.grey[700]!,
+                                                    width: 0.5,
+                                                  ),
+                                                ),
+                                              ),
+                                              children: [
+                                                Padding(
+                                                  padding:
+                                                      const EdgeInsets.symmetric(
+                                                        vertical: 8,
+                                                        horizontal: 6,
+                                                      ),
+                                                  child: Text(
+                                                    title,
+                                                    style: const TextStyle(
+                                                      fontFamily: 'Peyda',
+                                                      fontSize: 13,
+                                                      fontWeight:
+                                                          FontWeight.w600,
+                                                      color: Colors.blueAccent,
+                                                    ),
+                                                  ),
+                                                ),
+                                                Padding(
+                                                  padding:
+                                                      const EdgeInsets.symmetric(
+                                                        vertical: 8,
+                                                        horizontal: 6,
+                                                      ),
+                                                  child: Text(
+                                                    value,
+                                                    style: const TextStyle(
+                                                      fontFamily: 'Peyda',
+                                                      fontSize: 13,
+                                                      color: Colors.white70,
+                                                    ),
+                                                  ),
+                                                ),
+                                              ],
+                                            );
+                                          })
+                                          .whereType<TableRow>()
+                                          .toList(),
                                     ),
                                   ),
                                 ],
                               ),
                             ),
-                            crossFadeState: isExpanded ? CrossFadeState.showSecond : CrossFadeState.showFirst,
+                            crossFadeState: isExpanded
+                                ? CrossFadeState.showSecond
+                                : CrossFadeState.showFirst,
                             duration: const Duration(milliseconds: 300),
                           ),
                         ],
@@ -2880,7 +3292,12 @@ class _SearchCarFormState extends State<_SearchCarForm> {
     );
   }
 
-  Widget _buildActionChip({required String label, required IconData icon, required Color color, required VoidCallback onTap}) {
+  Widget _buildActionChip({
+    required String label,
+    required IconData icon,
+    required Color color,
+    required VoidCallback onTap,
+  }) {
     return Material(
       color: Colors.transparent,
       child: InkWell(
@@ -2898,7 +3315,15 @@ class _SearchCarFormState extends State<_SearchCarForm> {
             children: [
               Icon(icon, color: color, size: 14),
               const SizedBox(width: 4),
-              Text(label, style: TextStyle(fontFamily: 'Peyda', fontSize: 11, fontWeight: FontWeight.w600, color: color)),
+              Text(
+                label,
+                style: TextStyle(
+                  fontFamily: 'Peyda',
+                  fontSize: 11,
+                  fontWeight: FontWeight.w600,
+                  color: color,
+                ),
+              ),
             ],
           ),
         ),
