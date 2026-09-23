@@ -13,7 +13,6 @@ import 'package:printing/printing.dart';
 import 'package:pdf/pdf.dart';
 import 'package:pdf/widgets.dart' as pw;
 import 'package:shamsi_date/shamsi_date.dart';
-import 'package:share_plus/share_plus.dart';
 import '../core/app_theme.dart';
 import 'profile_screen.dart' as profile;
 import 'brands_cars_screen.dart';
@@ -30,6 +29,8 @@ import 'document_screen.dart';
 import 'unverified_cars_screen.dart';
 import 'knowledge_screen.dart';
 import 'notification_screen.dart';
+import 'wallet_screen.dart';
+import 'contract_screen.dart';
 
 class ArchiveDatabase {
   static final List<Map<String, dynamic>> _reports = [];
@@ -101,8 +102,11 @@ class _HomeScreenState extends State<HomeScreen> {
 
   final List<Map<String, dynamic>> _mainActions = [
     {'icon': Icons.car_crash, 'title': 'کارشناسی تصادفات', 'route': 'accident', 'color': 0xFFF97316},
+    {'icon': Icons.description_outlined, 'title': 'مبایعه‌نامه خودرو', 'route': 'contract', 'color': 0xFF8B5CF6},
     {'icon': Icons.check_circle, 'title': 'تعیین اصالت', 'route': 'authenticity', 'color': 0xFFEF4444},
     {'icon': Icons.attach_money, 'title': 'ارزیابی خسارت', 'route': 'damage', 'color': 0xFF22C55E},
+    {'icon': Icons.trending_down, 'title': 'افت قیمت', 'route': 'price_drop', 'color': 0xFF0EA5E9},
+    {'icon': Icons.account_balance_wallet, 'title': 'کیف پول', 'route': 'wallet', 'color': 0xFF14B8A6},
     {'icon': Icons.archive, 'title': 'بایگانی کارشناسی‌ها', 'route': 'archive', 'color': 0xFF3B82F6},
   ];
 
@@ -175,6 +179,7 @@ class _HomeScreenState extends State<HomeScreen> {
     if (mounted) setState(() { _checkingLock = false; _isUnlocked = true; });
     await _getUserData();
     await _getUserInfo();
+    await _syncWalletBilling();
     await _checkSubscriptionStatus();
     await _fetchAppPurchaseInfo();
     _fetchGroups();
@@ -305,6 +310,15 @@ class _HomeScreenState extends State<HomeScreen> {
         _daysLeft = days; 
         _hasSubscription = days > 0; 
       });
+    }
+  }
+
+  Future<void> _syncWalletBilling() async {
+    try {
+      final response = await authService.authenticatedGet('$_apiUrl?action=get_wallet');
+      if (response.statusCode != 200) debugPrint('Wallet billing sync failed: ${response.statusCode}');
+    } catch (e) {
+      debugPrint('Wallet billing sync error: $e');
     }
   }
 
@@ -531,6 +545,15 @@ class _HomeScreenState extends State<HomeScreen> {
         break;
       case 'damage':
         Navigator.push(context, MaterialPageRoute(builder: (_) => const DamageFormScreen()));
+        break;
+      case 'price_drop':
+        Navigator.push(context, MaterialPageRoute(builder: (_) => const DamageFormScreen(reportTitle: 'افت قیمت')));
+        break;
+      case 'contract':
+        Navigator.push(context, MaterialPageRoute(builder: (_) => const ContractScreen()));
+        break;
+      case 'wallet':
+        Navigator.push(context, MaterialPageRoute(builder: (_) => const WalletScreen()));
         break;
       case 'archive':
         Navigator.push(context, MaterialPageRoute(builder: (_) => const ArchiveScreen()));
@@ -2461,12 +2484,11 @@ class InquiryScreen extends StatelessWidget {
       {'title': 'استعلام سوابق بیمه', 'icon': Icons.health_and_safety, 'color': Colors.red, 'url': 'https://bimebazar.com'},
       {'title': 'استعلام کارت خودرو', 'icon': Icons.credit_card, 'color': Colors.purple, 'url': 'https://service.rahvar120.ir/'},
       {'title': 'کد پستی', 'icon': Icons.markunread_mailbox_outlined, 'color': Colors.deepPurple, 'url': 'https://gnaf.post.ir/portal'},
+      {'title': 'مبایعه‌نامه الکترونیکی', 'icon': Icons.description_outlined, 'color': Colors.indigo, 'url': 'app://contract'},
       {'title': 'استعلام تاریخچه پلاک', 'icon': Icons.history, 'color': Colors.teal, 'url': 'https://ghabzino.com/'},
       {'title': 'استعلام نمره منفی', 'icon': Icons.gavel, 'color': Colors.brown, 'url': 'https://service.rahvar120.ir/'},
       {'title': 'رهگیری مرسولات پستی', 'icon': Icons.local_shipping, 'color': Colors.orange, 'url': 'https://tracking.post.ir/'},
       {'title': 'نوبت دهی تعویض پلاک', 'icon': Icons.sync_alt_rounded, 'color': Colors.indigo, 'url': 'https://nobatdehi.epolice.ir/'},
-      {'title': 'ارسال مجدد کارت', 'icon': Icons.outgoing_mail, 'color': Colors.cyan, 'url': 'https://ghabzino.com/'},
-      {'title': 'پلاک فعال', 'icon': Icons.check_circle_outline, 'color': Colors.green, 'url': 'https://ghabzino.com/'},
     ];
 
     return Scaffold(
@@ -2502,7 +2524,13 @@ class InquiryScreen extends StatelessWidget {
               color: Colors.transparent,
               child: InkWell(
                 borderRadius: BorderRadius.circular(16),
-                onTap: () => _launchInquiryUrl(context, item['url'] as String),
+                onTap: () {
+                  if (item['url'] == 'app://contract') {
+                    Navigator.push(context, MaterialPageRoute(builder: (_) => const ContractScreen()));
+                  } else {
+                    _launchInquiryUrl(context, item['url'] as String);
+                  }
+                },
                 child: Padding(
                   padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 16),
                   child: Row(
@@ -2798,17 +2826,9 @@ class _SearchCarFormState extends State<_SearchCarForm> {
                                       children: [
                                         _buildActionChip(label: 'ویرایش', icon: Icons.edit_outlined, color: Colors.orange, onTap: () => _editCar(car)),
                                         _buildActionChip(label: 'حذف', icon: Icons.delete_outline, color: Colors.red, onTap: () => _deleteCar(car['id'])),
-                                        _buildActionChip(label: 'اشتراک', icon: Icons.share_outlined, color: const Color(0xFF2457A8), onTap: () => Share.share(_buildShareText(car))),
                                       ],
                                     ),
                                     const SizedBox(height: 12),
-                                  ] else ...[
-                                    Align(
-                                      alignment: Alignment.centerLeft,
-                                      child: _buildActionChip(label: 'اشتراک', icon: Icons.share_outlined, color: const Color(0xFF2457A8), onTap: () => Share.share(_buildShareText(car))),
-                                    ),
-                                    const SizedBox(height: 12),
-                                  ],
 
                                   Container(
                                     padding: const EdgeInsets.all(8),

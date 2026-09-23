@@ -921,7 +921,13 @@ class _KnowledgeScreenState extends State<KnowledgeScreen> {
                       ),
                     ),
                   ),
-                  if (canDelete)
+                  Row(children: [
+                    if (item['status']?.toString() != 'approved')
+                      const Padding(
+                        padding: EdgeInsets.only(left: 8),
+                        child: Text('در انتظار تأیید', style: TextStyle(fontFamily: 'Peyda', fontSize: 10, color: Colors.orange)),
+                      ),
+                    if (canDelete)
                     IconButton(
                       icon: Icon(
                         Icons.delete_outline,
@@ -932,6 +938,7 @@ class _KnowledgeScreenState extends State<KnowledgeScreen> {
                       padding: EdgeInsets.zero,
                       constraints: const BoxConstraints(),
                     ),
+                  ]),
                 ],
               ),
               const SizedBox(height: 8),

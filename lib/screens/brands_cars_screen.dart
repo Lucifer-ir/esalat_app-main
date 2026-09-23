@@ -489,13 +489,6 @@ class _BrandsCarsScreenState extends State<BrandsCarsScreen> {
                                 spacing: 6,
                                 runSpacing: 6,
                                 children: [
-                                  // دکمه اشتراک‌گذاری برای همه
-                                  _buildActionChip(
-                                    label: 'اشتراک',
-                                    icon: Icons.share_outlined,
-                                    color: const Color(0xFF2457A8),
-                                    onTap: () => _shareCarInfo(car),
-                                  ),
                                   // دکمه ویرایش فقط برای مالک
                                   if (isOwner)
                                     _buildActionChip(

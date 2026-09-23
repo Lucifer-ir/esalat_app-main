@@ -1,0 +1,3157 @@
+<?php
+ini_set('display_errors', 0);
+error_reporting(0);
+require_once 'config.php';
+header('Content-Type: application/json');
+
+// 1. اول دیتابیس وصل بشه
+$db = getDB();
+
+// 2. توابع کمکی تعریف بشن
+if (!function_exists('isLoggedIn')) {
+    function isLoggedIn() {
+        return isset($_SESSION['user_id']) && !empty($_SESSION['user_id']);
+    }
+}
+if (!function_exists('isAdmin')) {
+    function isAdmin() {
+        return isset($_SESSION['role']) && $_SESSION['role'] === 'admin';
+    }
+}
+if (!function_exists('getSetting')) {
+    function getSetting($key, $default = '') {
+        global $db;
+        try {
+            $stmt = $db->prepare("SELECT setting_value FROM settings WHERE setting_key = :key");
+            $stmt->execute([':key' => $key]);
+            $row = $stmt->fetch();
+            return $row ? $row['setting_value'] : $default;
+        } catch (Exception $e) { return $default; }
+    }
+}
+if (!function_exists('updateSetting')) {
+    function updateSetting($key, $value) {
+        global $db;
+        try {
+            $stmt = $db->prepare("INSERT INTO settings (setting_key, setting_value) VALUES (:key, :value) ON DUPLICATE KEY UPDATE setting_value = :value2");
+            $stmt->execute([':key' => $key, ':value' => $value, ':value2' => $value]);
+        } catch (Exception $e) {}
+    }
+}
+
+// 3. متغیرهای اصلی ست بشن
+$isAdmin = isAdmin();
+$currentUser = $_SESSION['username'] ?? null;
+$userId = $_SESSION['user_id'] ?? null;
+$isSuperAdmin = ($currentUser === 'admin');
+
+// 4. کنترل دسترسی‌ها - اصلاح شده
+$publicActions = ['login', 'getSettings', 'getAllVehiclesForSearch', 'getAllVehiclesFull'];
+$mobilePassThroughActions = [
+    'approve_receipt',
+    'getUserInfo', 
+    'getGroupCars', 
+    'save_accident', 
+    'save_expertise', 
+    'save_damage', 
+    'getArchiveList',
+    'getGroups',
+    'get_all_user_reports',
+    'get_accidents',
+    'get_accident_details',
+    'delete_accident',
+    'get_damages',
+    'get_damage_details',
+    'delete_damage',
+    'get_expertises',
+    'get_expertise_details',
+    'delete_expertise',
+    'getSettings',
+    'getAllVehiclesForSearch',
+    'getAllVehiclesFull',
+    'getVehicle',
+    'saveVehicle',
+    'deleteVehicle',
+    'getGallery',
+    'uploadImage',
+    'deleteImage',
+    'save_unverified_car',
+    'getUnverifiedCars',
+    'deleteUnverifiedCar',
+    'verifyUnverifiedCar',
+    'delete_knowledge', // اضافه شد
+    'approve_receipt',  // <-- اضافه شد
+    'extendSubscription',
+    'get_wallet',
+    'submit_wallet_charge'
+];
+
+$currentAction = $_REQUEST['action'] ?? '';
+
+// بررسی دسترسی برای اکشن‌های عمومی
+if (in_array($currentAction, $publicActions)) {
+    // دسترسی آزاد
+} 
+// بررسی دسترسی برای اکشن‌های موبایل
+else if (in_array($currentAction, $mobilePassThroughActions)) {
+    // اگر کاربر لاگین نیست، سشن را چک کن
+    if (!isLoggedIn()) {
+        $sessionId = $_COOKIE['PHPSESSID'] ?? '';
+        if (!empty($sessionId)) {
+            session_id($sessionId);
+            session_start();
+            // بعد از شروع سشن، دوباره متغیرها را به‌روز کن
+            $userId = $_SESSION['user_id'] ?? null;
+            $currentUser = $_SESSION['username'] ?? null;
+            $isAdmin = isAdmin();
+            
+            if (!isLoggedIn()) {
+                echo json_encode(['success' => false, 'message' => 'لطفاً ابتدا وارد شوید']);
+                exit;
+            }
+        } else {
+            echo json_encode(['success' => false, 'message' => 'لطفاً ابتدا وارد شوید']);
+            exit;
+        }
+    }
+} 
+// سایر اکشن‌ها نیاز به لاگین دارند
+else {
+    if (!isLoggedIn()) {
+        echo json_encode(['success' => false, 'message' => 'لطفاً ابتدا وارد شوید']);
+        exit;
+    }
+}
+
+// دوباره متغیرها را برای اطمینان به‌روز کن
+$userId = $_SESSION['user_id'] ?? null;
+$currentUser = $_SESSION['username'] ?? null;
+$isAdmin = isAdmin();
+
+// حالا اکشن را پردازش کن
+$action = $_REQUEST['action'] ?? '';
+if ($action === 'login') {
+    $username = $_POST['username'] ?? '';
+    $password = $_POST['password'] ?? '';
+    
+    $stmt = $db->prepare("SELECT id, username, password_hash, role, is_active, subscription_expiry_date, auth_type FROM users WHERE username = :username");
+    $stmt->execute([':username' => $username]);
+    $user = $stmt->fetch();
+    
+    if ($user && password_verify($password, $user['password_hash'])) {
+        if ($user['is_active'] == 1) {
+            if ($user['role'] === 'admin') {
+                $_SESSION['user_id'] = $user['id'];
+                $_SESSION['username'] = $user['username'];
+                $_SESSION['role'] = $user['role'];
+                
+                // تمدید کوکی برای وب ادمین
+                $sessionId = session_id();
+                setcookie("PHPSESSID", $sessionId, time() + (86400 * 30), "/", "", false, true);
+                header("Set-Cookie: PHPSESSID=" . $sessionId . "; path=/; Max-Age=2592000; SameSite=Lax; HttpOnly");
+                
+                echo json_encode(['success' => true, 'role' => 'admin']);
+            } else {
+                $remainingDays = 0;
+                if ($user['subscription_expiry_date']) {
+                    $now = new DateTime();
+                    $now->setTime(0, 0, 0);
+                    $expiry = new DateTime($user['subscription_expiry_date']);
+                    $expiry->setTime(0, 0, 0);
+                    $remainingDays = $now <= $expiry ? $now->diff($expiry)->days : 0;
+                }
+                
+                // اگر کاربر اپلیکیشن است (auth_type == mobile) یا هنوز نوعش مشخص نیست، بدون محدودیت اشتراک وارد شوید
+                $isMobileUser = (isset($user['auth_type']) && $user['auth_type'] === 'mobile');
+                
+                if ($remainingDays > 0 || $isMobileUser) {
+                    $_SESSION['user_id'] = $user['id'];
+                    $_SESSION['username'] = $user['username'];
+                    $_SESSION['role'] = 'user';
+                    
+                    // اگر کاربر موبایل بود، کوکی را دائمی (1 ساله) تنظیم کن
+                    if ($isMobileUser) {
+                        $sessionId = session_id();
+                        setcookie("PHPSESSID", "", time() - 3600, "/"); // پاک کردن قبلی
+                        setcookie("PHPSESSID", $sessionId, time() + (86400 * 365), "/", "", false, true);
+                        header("Set-Cookie: PHPSESSID=" . $sessionId . "; path=/; Max-Age=31536000; SameSite=Lax; HttpOnly");
+                    } else {
+                        // برای کاربران عادی وب
+                        $sessionId = session_id();
+                        setcookie("PHPSESSID", $sessionId, time() + (86400 * 30), "/", "", false, true);
+                        header("Set-Cookie: PHPSESSID=" . $sessionId . "; path=/; Max-Age=2592000; SameSite=Lax; HttpOnly");
+                    }
+                    
+                    echo json_encode(['success' => true, 'role' => 'user']);
+                } else {
+                    echo json_encode(['success' => false, 'message' => 'اشتراک شما به پایان رسیده است']);
+                }
+            }
+        } else {
+            echo json_encode(['success' => false, 'message' => 'حساب کاربری غیرفعال است']);
+        }
+    } else {
+        echo json_encode(['success' => false, 'message' => 'نام کاربری یا رمز عبور اشتباه است']);
+    }
+    exit;
+}
+
+if ($action === 'getGroups') {
+    $fixedGroups = [
+        'ایران خودرو' => 'car',
+        'سایپا' => 'caravan',
+        'کرمان موتور' => 'car-side',
+        'مدیران خودرو' => 'building',
+        'بهمن موتور' => 'truck',
+        'پارس خودرو' => 'caravan',
+        'موتور سیکلت' => 'motorcycle',
+        'وارداتی جدید' => 'globe',
+        'وانت و پیکاپ' => 'truck-pickup',
+        'سنگین و نیمه‌سنگین' => 'truck-moving',
+        'راه‌سازی و کشاورزی' => 'tractor',
+        'اتوبوس و مینی‌بوس' => 'bus'
+    ];
+    
+    $groups = [];
+    
+    foreach ($fixedGroups as $groupName => $icon) {
+        $sql = "SELECT COUNT(*) as cnt FROM vehicles WHERE manufacturer_group = :group AND is_deleted = 0";
+        $params = [':group' => $groupName];
+        // if (!$isAdmin) {
+        //     $sql .= " AND (created_by = :user_id OR is_seed = 1)";
+        //     $params[':user_id'] = $userId;
+        // }
+        $stmt = $db->prepare($sql);
+        $stmt->execute($params);
+        $row = $stmt->fetch();
+        
+        $groups[] = [
+            'name' => $groupName,
+            'icon' => $icon,
+            'count' => $row['cnt']
+        ];
+    }
+    
+    $sql = "SELECT DISTINCT manufacturer_group FROM vehicles WHERE manufacturer_group NOT IN ('" . implode("','", array_keys($fixedGroups)) . "') AND is_deleted = 0";
+    // if (!$isAdmin) {
+    //     $sql .= " AND (created_by = $userId OR is_seed = 1)";
+    // }
+    $stmt = $db->prepare($sql);
+    $stmt->execute();
+    $otherGroups = $stmt->fetchAll();
+    
+    $otherCount = 0;
+    foreach ($otherGroups as $og) {
+        $groupName = $og['manufacturer_group'];
+        $sql = "SELECT COUNT(*) as cnt FROM vehicles WHERE manufacturer_group = :group AND is_deleted = 0";
+        $params = [':group' => $groupName];
+        if (!$isAdmin) {
+            $sql .= " AND (created_by = :user_id OR is_seed = 1)";
+            $params[':user_id'] = $userId;
+        }
+        $stmt = $db->prepare($sql);
+        $stmt->execute($params);
+        $row = $stmt->fetch();
+        $otherCount += $row['cnt'];
+    }
+    
+    if ($otherCount > 0 || !empty($otherGroups)) {
+        $groups[] = [
+            'name' => 'سایر گروه ها',
+            'icon' => 'ellipsis-h',
+            'count' => $otherCount
+        ];
+    }
+    
+    // محاسبه تعداد تصاویر برای مستندات تصویری
+    if (!$isAdmin) {
+        $sql = "SELECT COUNT(*) as cnt FROM vehicle_media vm 
+                LEFT JOIN users u ON vm.created_by = u.id 
+                WHERE vm.created_by = :user_id OR u.role = 'admin'";
+        $stmt = $db->prepare($sql);
+        $stmt->execute([':user_id' => $userId]);
+    } else {
+        $sql = "SELECT COUNT(*) as cnt FROM vehicle_media";
+        $stmt = $db->prepare($sql);
+        $stmt->execute();
+    }
+    $row = $stmt->fetch();
+    $galleryCount = $row['cnt'];
+    
+    $groups[] = [
+        'name' => 'ثبت تصاویر',
+        'icon' => 'camera',
+        'count' => 0
+    ];
+    
+    $groups[] = [
+        'name' => 'مستندات تصویری',
+        'icon' => 'images',
+        'count' => $galleryCount
+    ];
+    
+    echo json_encode(['success' => true, 'data' => $groups]);
+    exit;
+}
+if ($action === 'getGroupCars') {
+    $group = $_GET['group'] ?? '';
+    
+    if (!$group) {
+        echo json_encode(['success' => false, 'message' => 'گروه نامعتبر']);
+        exit;
+    }
+    
+    $fixedGroups = ['ایران خودرو', 'سایپا', 'کرمان موتور', 'مدیران خودرو', 'بهمن موتور', 'پارس خودرو', 'موتور سیکلت', 'وارداتی جدید', 'وانت و پیکاپ'];
+    
+    if ($group === 'سایر گروه‌ها') {
+        $placeholders = rtrim(str_repeat('?,', count($fixedGroups)), ',');
+        $sql = "SELECT v.*, u.username as created_by_username 
+                FROM vehicles v 
+                LEFT JOIN users u ON v.created_by = u.id 
+                WHERE v.manufacturer_group NOT IN ($placeholders) AND v.is_deleted = 0";
+        $params = $fixedGroups;
+    } else {
+        $sql = "SELECT v.*, u.username as created_by_username 
+                FROM vehicles v 
+                LEFT JOIN users u ON v.created_by = u.id 
+                WHERE v.manufacturer_group = ? AND v.is_deleted = 0";
+        $params = [$group];
+    }
+    
+    // if (!$isAdmin) {
+    //     $sql .= " AND (v.created_by = ? OR v.is_seed = 1)";
+    //     $params[] = $userId;
+    // }
+    
+    $sql .= " ORDER BY v.id DESC";
+    
+    $stmt = $db->prepare($sql);
+    $stmt->execute($params);
+    $cars = $stmt->fetchAll();
+    
+    echo json_encode(['success' => true, 'data' => $cars]);
+    exit;
+}
+
+if ($action === 'getVehicle') {
+    $id = $_GET['id'] ?? 0;
+    
+    $stmt = $db->prepare("SELECT * FROM vehicles WHERE id = :id AND is_deleted = 0");
+    $stmt->execute([':id' => $id]);
+    $vehicle = $stmt->fetch();
+    
+    if (!$vehicle) {
+        echo json_encode(['success' => false, 'message' => 'خودرو یافت نشد']);
+        exit;
+    }
+    
+    if (!$isAdmin && $vehicle['created_by'] != $userId && $vehicle['is_seed'] != 1) {
+        echo json_encode(['success' => false, 'message' => 'دسترسی غیرمجاز']);
+        exit;
+    }
+    
+    echo json_encode(['success' => true, 'data' => $vehicle]);
+    exit;
+}
+
+if ($action === 'saveVehicle') {
+    $id = $_POST['id'] ?? 0;
+    
+    $data = [
+        'manufacturer_group' => $_POST['manufacturer_group'] ?? '',
+        'car_name' => $_POST['car_name'] ?? '',
+        'car_model' => $_POST['car_model'] ?? '',
+        'engine_number_location' => $_POST['engine_number_location'] ?? '',
+        'engine_number_format' => $_POST['engine_number_format'] ?? '',
+        'chassis_number_location' => $_POST['chassis_number_location'] ?? '',
+        'chassis_number_format' => $_POST['chassis_number_format'] ?? '',
+        'specs_plate_location' => $_POST['specs_plate_location'] ?? '',
+        'chassis_plate_location' => $_POST['chassis_plate_location'] ?? '',
+        'label_location' => $_POST['label_location'] ?? '',
+        'vin_location' => $_POST['vin_location'] ?? '',
+        'other_notes' => $_POST['other_notes'] ?? ''
+    ];
+    
+    if (empty($data['manufacturer_group']) || empty($data['car_name'])) {
+        echo json_encode(['success' => false, 'message' => 'لطفاً گروه و نام خودرو را وارد کنید']);
+        exit;
+    }
+    
+    $now = date('Y-m-d H:i:s');
+    
+    if ($id > 0) {
+        $sql = "UPDATE vehicles SET 
+            manufacturer_group = :manufacturer_group,
+            car_name = :car_name,
+            car_model = :car_model,
+            engine_number_location = :engine_number_location,
+            engine_number_format = :engine_number_format,
+            chassis_number_location = :chassis_number_location,
+            chassis_number_format = :chassis_number_format,
+            specs_plate_location = :specs_plate_location,
+            chassis_plate_location = :chassis_plate_location,
+            label_location = :label_location,
+            vin_location = :vin_location,
+            other_notes = :other_notes,
+            updated_at = :updated_at
+            WHERE id = :id";
+        $data['id'] = $id;
+        $data['updated_at'] = $now;
+        $stmt = $db->prepare($sql);
+        $stmt->execute($data);
+        echo json_encode(['success' => true, 'message' => 'خودرو ویرایش شد']);
+    } else {
+        $data['created_by'] = $userId;
+        $data['created_by_username'] = $currentUser;
+        $data['is_seed'] = $isAdmin ? 1 : 0;
+        $data['created_at'] = $now;
+        $data['updated_at'] = $now;
+        $data['original_manufacturer_group'] = $data['manufacturer_group'];
+        $data['source_timestamp'] = date('c');
+        $data['source_user_id'] = '';
+        $data['source_user_phone'] = '';
+        $data['source_id'] = 0;
+        
+        $sql = "INSERT INTO vehicles (
+            manufacturer_group, original_manufacturer_group, car_name, car_model,
+            engine_number_location, engine_number_format, chassis_number_location,
+            chassis_number_format, specs_plate_location, chassis_plate_location,
+            label_location, vin_location, other_notes, source_timestamp,
+            source_user_id, source_user_phone, source_id, created_by,
+            created_by_username, is_seed, created_at, updated_at
+        ) VALUES (
+            :manufacturer_group, :original_manufacturer_group, :car_name, :car_model,
+            :engine_number_location, :engine_number_format, :chassis_number_location,
+            :chassis_number_format, :specs_plate_location, :chassis_plate_location,
+            :label_location, :vin_location, :other_notes, :source_timestamp,
+            :source_user_id, :source_user_phone, :source_id, :created_by,
+            :created_by_username, :is_seed, :created_at, :updated_at
+        )";
+        $stmt = $db->prepare($sql);
+        $stmt->execute($data);
+        echo json_encode(['success' => true, 'message' => 'خودرو اضافه شد']);
+    }
+    exit;
+}
+
+if ($action === 'deleteVehicle') {
+    $id = $_POST['id'] ?? 0;
+    
+    $stmt = $db->prepare("UPDATE vehicles SET is_deleted = 1, deleted_at = :deleted_at WHERE id = :id AND (created_by = :user_id OR :is_admin = 1)");
+    $stmt->execute([':id' => $id, ':user_id' => $userId, ':is_admin' => $isAdmin ? 1 : 0, ':deleted_at' => date('Y-m-d H:i:s')]);
+    
+    echo json_encode(['success' => true, 'message' => 'خودرو حذف شد']);
+    exit;
+}
+
+if ($action === 'getGallery') {
+    $sql = "SELECT vm.*, u.username as created_by_username 
+            FROM vehicle_media vm 
+            LEFT JOIN users u ON vm.created_by = u.id 
+            WHERE 1=1";
+    
+    // ✅ فیلتر بر اساس دسترسی در سمت سرور
+    // اگر کاربر لاگین است، تصاویر عمومی و تصاویر خودش را ببیند
+    if (!isAdmin() && $userId) {
+        $sql .= " AND (vm.is_public = 1 OR vm.created_by = " . intval($userId) . ")";
+    }
+    // اگر کاربر لاگین نیست، فقط تصاویر عمومی
+    else if (!$userId) {
+        $sql .= " AND vm.is_public = 1";
+    }
+    // اگر ادمین است، همه تصاویر
+    
+    $stmt = $db->prepare($sql);
+    $stmt->execute();
+    
+    $images = $stmt->fetchAll();
+    echo json_encode(['success' => true, 'data' => $images]);
+    exit;
+}
+
+if ($action === 'get_wallet') {
+    $db->exec("CREATE TABLE IF NOT EXISTS wallets (user_id INT PRIMARY KEY, balance BIGINT NOT NULL DEFAULT 0, last_monthly_charge DATETIME NULL, updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP)");
+    $db->exec("CREATE TABLE IF NOT EXISTS wallet_transactions (id INT AUTO_INCREMENT PRIMARY KEY, user_id INT NOT NULL, amount BIGINT NOT NULL, type VARCHAR(24) NOT NULL, status VARCHAR(24) NOT NULL DEFAULT 'pending', receipt MEDIUMTEXT NULL, created_at DATETIME NOT NULL, processed_at DATETIME NULL, INDEX(user_id), INDEX(status))");
+    $db->prepare("INSERT IGNORE INTO wallets (user_id, balance) VALUES (:user_id, 0)")->execute([':user_id' => $userId]);
+    $stmt = $db->prepare("SELECT balance, last_monthly_charge FROM wallets WHERE user_id = :user_id");
+    $stmt->execute([':user_id' => $userId]);
+    $wallet = $stmt->fetch(PDO::FETCH_ASSOC);
+    $lastCharge = $wallet['last_monthly_charge'] ?? null;
+    if ($lastCharge === null) {
+        $db->prepare("UPDATE wallets SET last_monthly_charge = NOW() WHERE user_id = :user_id")->execute([':user_id' => $userId]);
+    } elseif (strtotime($lastCharge . ' +30 days') <= time()) {
+        if (intval($wallet['balance']) >= 50000) {
+            $db->beginTransaction();
+            $db->prepare("UPDATE wallets SET balance = balance - 50000, last_monthly_charge = NOW() WHERE user_id = :user_id")->execute([':user_id' => $userId]);
+            $db->prepare("INSERT INTO wallet_transactions (user_id, amount, type, status, created_at, processed_at) VALUES (:user_id, -50000, 'monthly_fee', 'approved', NOW(), NOW())")->execute([':user_id' => $userId]);
+            $db->commit();
+        } else {
+            $db->prepare("UPDATE wallets SET last_monthly_charge = NOW() WHERE user_id = :user_id")->execute([':user_id' => $userId]);
+        }
+    }
+    $stmt = $db->prepare("SELECT balance FROM wallets WHERE user_id = :user_id");
+    $stmt->execute([':user_id' => $userId]);
+    $balance = intval($stmt->fetchColumn());
+    $stmt = $db->prepare("SELECT amount, type, status, created_at FROM wallet_transactions WHERE user_id = :user_id ORDER BY id DESC LIMIT 100");
+    $stmt->execute([':user_id' => $userId]);
+    echo json_encode(['success' => true, 'balance' => $balance, 'transactions' => $stmt->fetchAll(PDO::FETCH_ASSOC)]);
+    exit;
+}
+
+if ($action === 'submit_wallet_charge') {
+    $db->exec("CREATE TABLE IF NOT EXISTS wallets (user_id INT PRIMARY KEY, balance BIGINT NOT NULL DEFAULT 0, last_monthly_charge DATETIME NULL, updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP)");
+    $db->exec("CREATE TABLE IF NOT EXISTS wallet_transactions (id INT AUTO_INCREMENT PRIMARY KEY, user_id INT NOT NULL, amount BIGINT NOT NULL, type VARCHAR(24) NOT NULL, status VARCHAR(24) NOT NULL DEFAULT 'pending', receipt MEDIUMTEXT NULL, created_at DATETIME NOT NULL, processed_at DATETIME NULL, INDEX(user_id), INDEX(status))");
+    $amount = intval($_POST['amount'] ?? 0);
+    if ($amount < 150000) { echo json_encode(['success' => false, 'message' => 'حداقل مبلغ شارژ کیف پول ۱۵۰٬۰۰۰ تومان است']); exit; }
+    if (!isset($_FILES['receipt']) || $_FILES['receipt']['error'] !== UPLOAD_ERR_OK) { echo json_encode(['success' => false, 'message' => 'تصویر رسید را بارگذاری کنید']); exit; }
+    $receipt = 'data:' . ($_FILES['receipt']['type'] ?? 'image/jpeg') . ';base64,' . base64_encode(file_get_contents($_FILES['receipt']['tmp_name']));
+    $stmt = $db->prepare("INSERT INTO wallet_transactions (user_id, amount, type, status, receipt, created_at) VALUES (:user_id, :amount, 'topup', 'pending', :receipt, NOW())");
+    $stmt->execute([':user_id' => $userId, ':amount' => $amount, ':receipt' => $receipt]);
+    echo json_encode(['success' => true, 'message' => 'درخواست شارژ پس از بررسی ادمین به کیف پول اضافه می‌شود']);
+    exit;
+}
+
+if ($action === 'get_wallet_charges') {
+    if (!$isAdmin) { echo json_encode(['success' => false, 'message' => 'دسترسی غیرمجاز']); exit; }
+    $db->exec("CREATE TABLE IF NOT EXISTS wallet_transactions (id INT AUTO_INCREMENT PRIMARY KEY, user_id INT NOT NULL, amount BIGINT NOT NULL, type VARCHAR(24) NOT NULL, status VARCHAR(24) NOT NULL DEFAULT 'pending', receipt MEDIUMTEXT NULL, created_at DATETIME NOT NULL, processed_at DATETIME NULL, INDEX(user_id), INDEX(status))");
+    $stmt = $db->query("SELECT wt.*, u.username FROM wallet_transactions wt LEFT JOIN users u ON u.id=wt.user_id WHERE wt.type='topup' AND wt.status='pending' ORDER BY wt.id DESC");
+    echo json_encode(['success' => true, 'data' => $stmt->fetchAll(PDO::FETCH_ASSOC)]);
+    exit;
+}
+
+if ($action === 'approve_wallet_charge') {
+    if (!$isAdmin) { echo json_encode(['success' => false, 'message' => 'دسترسی غیرمجاز']); exit; }
+    $id = intval($_POST['id'] ?? 0);
+    $db->beginTransaction();
+    $stmt = $db->prepare("SELECT * FROM wallet_transactions WHERE id=:id AND type='topup' AND status='pending' FOR UPDATE");
+    $stmt->execute([':id' => $id]);
+    $charge = $stmt->fetch(PDO::FETCH_ASSOC);
+    if (!$charge) { $db->rollBack(); echo json_encode(['success' => false, 'message' => 'درخواست یافت نشد']); exit; }
+    $db->prepare("INSERT IGNORE INTO wallets (user_id, balance) VALUES (:user_id, 0)")->execute([':user_id' => $charge['user_id']]);
+    $db->prepare("UPDATE wallets SET balance = balance + :amount WHERE user_id = :user_id")->execute([':amount' => $charge['amount'], ':user_id' => $charge['user_id']]);
+    $db->prepare("UPDATE wallet_transactions SET status='approved', processed_at=NOW() WHERE id=:id")->execute([':id' => $id]);
+    $db->commit();
+    echo json_encode(['success' => true, 'message' => 'موجودی کیف پول شارژ شد']);
+    exit;
+}
+
+if ($action === 'updateImageVisibility') {
+    if (!$isAdmin) { echo json_encode(['success' => false, 'message' => 'دسترسی غیرمجاز']); exit; }
+    $id = intval($_POST['id'] ?? 0);
+    $isPublic = intval($_POST['is_public'] ?? 0) === 1 ? 1 : 0;
+    $stmt = $db->prepare("UPDATE vehicle_media SET is_public = :is_public WHERE id = :id");
+    $stmt->execute([':is_public' => $isPublic, ':id' => $id]);
+    echo json_encode(['success' => $stmt->rowCount() > 0, 'message' => 'وضعیت انتشار به‌روزرسانی شد']);
+    exit;
+}
+
+
+if ($action === 'deleteImage') {
+    $id = $_POST['id'] ?? 0;
+    
+    $stmt = $db->prepare("SELECT file_path FROM vehicle_media WHERE id = :id AND (created_by = :user_id OR :is_admin = 1)");
+    $stmt->execute([':id' => $id, ':user_id' => $userId, ':is_admin' => $isAdmin ? 1 : 0]);
+    $image = $stmt->fetch();
+    
+    if ($image) {
+        $filePath = __DIR__ . $image['file_path'];
+        if (file_exists($filePath)) {
+            unlink($filePath);
+        }
+        $stmt = $db->prepare("DELETE FROM vehicle_media WHERE id = :id");
+        $stmt->execute([':id' => $id]);
+        echo json_encode(['success' => true, 'message' => 'تصویر حذف شد']);
+    } else {
+        echo json_encode(['success' => false, 'message' => 'تصویر یافت نشد']);
+    }
+    exit;
+}
+
+if ($action === 'submitReceipt') {
+    if ($isAdmin) {
+        echo json_encode(['success' => false, 'message' => 'فقط کاربران عادی می‌توانند رسید ارسال کنند']);
+        exit;
+    }
+    
+    if (!isset($_FILES['receipt']) || $_FILES['receipt']['error'] !== UPLOAD_ERR_OK) {
+        echo json_encode(['success' => false, 'message' => 'لطفاً تصویر رسید را انتخاب کنید']);
+        exit;
+    }
+    
+    $months = intval($_POST['months'] ?? 1);
+    if (!in_array($months, [1, 3], true)) $months = 1;
+    $amount = intval(getSetting('monthly_subscription_price', '399000')) * $months;
+    $date = date('Y-m-d H:i:s');
+    
+    $imageData = base64_encode(file_get_contents($_FILES['receipt']['tmp_name']));
+    $receiptData = 'data:' . $_FILES['receipt']['type'] . ';base64,' . $imageData;
+    
+    $stmt = $db->prepare("INSERT INTO receipts (amount, receipt, date, user_mobile, user_name, status, created_at) VALUES (:amount, :receipt, :date, :user_mobile, :user_name, 'pending', :created_at)");
+    $stmt->execute([
+        ':amount' => $amount,
+        ':receipt' => $receiptData,
+        ':date' => $date,
+        ':user_mobile' => $currentUser,
+        ':user_name' => $currentUser,
+        ':created_at' => $date
+    ]);
+    
+    echo json_encode(['success' => true, 'message' => 'رسید با موفقیت ارسال شد']);
+    exit;
+}
+
+if ($action === 'getReceipts') {
+    if (!$isAdmin) {
+        echo json_encode(['success' => false, 'message' => 'دسترسی غیرمجاز']);
+        exit;
+    }
+    
+    $stmt = $db->prepare("SELECT * FROM receipts ORDER BY id DESC");
+    $stmt->execute();
+    $receipts = $stmt->fetchAll();
+    echo json_encode(['success' => true, 'data' => $receipts]);
+    exit;
+}
+
+if ($action === 'extendSubscription') {
+    if (!$isAdmin) {
+        echo json_encode(['success' => false, 'message' => 'دسترسی غیرمجاز']);
+        exit;
+    }
+    
+    $receiptId = $_POST['receipt_id'] ?? 0;
+    $days = intval($_POST['days'] ?? 0);
+    
+    if ($days <= 0) {
+        echo json_encode(['success' => false, 'message' => 'تعداد روز نامعتبر']);
+        exit;
+    }
+    
+    $db->beginTransaction();
+    
+    try {
+        $stmt = $db->prepare("SELECT * FROM receipts WHERE id = :id");
+        $stmt->execute([':id' => $receiptId]);
+        $receipt = $stmt->fetch();
+        
+        if (!$receipt) {
+            throw new Exception('رسید یافت نشد');
+        }
+        
+        $userMobile = $receipt['user_mobile'];
+        
+        $stmt = $db->prepare("SELECT subscription_expiry_date FROM users WHERE username = :username");
+        $stmt->execute([':username' => $userMobile]);
+        $user = $stmt->fetch();
+        
+        $now = new DateTime();
+        $now->setTime(0, 0, 0);
+        
+        if ($user['subscription_expiry_date']) {
+            $expiryDate = new DateTime($user['subscription_expiry_date']);
+            $expiryDate->setTime(0, 0, 0);
+            
+            if ($expiryDate >= $now) {
+                $newExpiryDate = clone $expiryDate;
+                $newExpiryDate->modify("+$days days");
+            } else {
+                $newExpiryDate = clone $now;
+                $newExpiryDate->modify("+$days days");
+            }
+        } else {
+            $newExpiryDate = clone $now;
+            $newExpiryDate->modify("+$days days");
+        }
+        
+        $remainingDays = $now->diff($newExpiryDate)->days;
+        
+        $stmt = $db->prepare("UPDATE users SET subscription_expiry_date = :expiry_date, subscription_status = 'active', remaining_days = :remaining_days WHERE username = :username");
+        $stmt->execute([
+            ':expiry_date' => $newExpiryDate->format('Y-m-d'),
+            ':remaining_days' => $remainingDays,
+            ':username' => $userMobile
+        ]);
+        
+        $stmt = $db->prepare("UPDATE receipts SET status = 'approved', processed_at = :processed_at WHERE id = :id");
+        $stmt->execute([':processed_at' => date('Y-m-d H:i:s'), ':id' => $receiptId]);
+        
+        $db->commit();
+        echo json_encode(['success' => true, 'message' => 'اشتراک با موفقیت تمدید شد']);
+    } catch (Exception $e) {
+        $db->rollBack();
+        echo json_encode(['success' => false, 'message' => $e->getMessage()]);
+    }
+    exit;
+}
+// ============================================
+// اکشن approve_receipt - تایید رسید و تمدید اشتراک
+// ============================================
+if ($action === 'approve_receipt') {
+    if (!$isAdmin) {
+        echo json_encode(['success' => false, 'message' => 'دسترسی غیرمجاز']);
+        exit;
+    }
+    
+    $jsonData = file_get_contents('php://input');
+    $data = json_decode($jsonData, true);
+    
+    // اگر دیتا از طریق JSON نیامد، از POST بگیر
+    if (!$data) {
+        $receiptId = isset($_POST['receipt_id']) ? intval($_POST['receipt_id']) : 0;
+        $days = isset($_POST['days']) ? intval($_POST['days']) : 30;
+    } else {
+        $receiptId = isset($data['receipt_id']) ? intval($data['receipt_id']) : 0;
+        $days = isset($data['days']) ? intval($data['days']) : 30;
+    }
+    
+    if ($receiptId <= 0) {
+        echo json_encode(['success' => false, 'message' => 'شناسه رسید نامعتبر است']);
+        exit;
+    }
+    
+    if ($days <= 0) {
+        echo json_encode(['success' => false, 'message' => 'تعداد روز نامعتبر است']);
+        exit;
+    }
+    
+    try {
+        $db->beginTransaction();
+        
+        // دریافت اطلاعات رسید
+        $stmt = $db->prepare("SELECT * FROM receipts WHERE id = :id AND status = 'pending'");
+        $stmt->execute([':id' => $receiptId]);
+        $receipt = $stmt->fetch();
+        
+        if (!$receipt) {
+            throw new Exception('رسید یافت نشد یا قبلاً تایید شده است');
+        }
+        
+        $userMobile = $receipt['user_mobile'];
+        $amount = intval($receipt['amount']);
+        
+        // دریافت تنظیمات قیمت‌ها
+        $stmt = $db->prepare("SELECT setting_value FROM settings WHERE setting_key = 'app_purchase_price' LIMIT 1");
+        $stmt->execute();
+        $row = $stmt->fetch();
+        $appPrice = $row ? intval($row['setting_value']) : 299000;
+        
+        $stmt = $db->prepare("SELECT setting_value FROM settings WHERE setting_key = 'monthly_subscription_price' LIMIT 1");
+        $stmt->execute();
+        $row = $stmt->fetch();
+        $monthlyPrice = $row ? intval($row['setting_value']) : 399000;
+        
+        // تشخیص نوع خرید
+        $isAppPurchase = false;
+        $addDays = $days; // همیشه از مقداری که ادمین وارد کرده استفاده می‌شود
+        
+        // بررسی تطابق مبلغ
+        if (abs($amount - $appPrice) < 1000) {
+            // خرید برنامه
+            $isAppPurchase = true;
+        } 
+        else if (abs($amount - $monthlyPrice) < 1000) {
+            // اشتراک ماهانه
+            $isAppPurchase = false;
+        }
+        else if (abs($amount - ($appPrice + $monthlyPrice)) < 1000 || abs($amount - ($appPrice + ($monthlyPrice * 3))) < 1000) {
+            // خرید برنامه + اشتراک ماهانه
+            $isAppPurchase = true;
+            if (abs($amount - ($appPrice + ($monthlyPrice * 3))) < 1000) $addDays = 90;
+        }
+        else if (abs($amount - ($monthlyPrice * 3)) < 1000) {
+            $addDays = 90;
+        }
+        else {
+            // مبلغ نامشخص
+            $isAppPurchase = false;
+        }
+        
+        // دریافت اطلاعات کاربر
+        $stmt = $db->prepare("SELECT * FROM users WHERE username = :username");
+        $stmt->execute([':username' => $userMobile]);
+        $user = $stmt->fetch();
+        
+        if (!$user) {
+            throw new Exception('کاربر یافت نشد');
+        }
+        
+        $now = new DateTime();
+        $now->setTime(0, 0, 0);
+        
+        // محاسبه تاریخ انقضای جدید (همیشه روزها اضافه می‌شود)
+        if ($user['subscription_expiry_date']) {
+            $expiryDate = new DateTime($user['subscription_expiry_date']);
+            $expiryDate->setTime(0, 0, 0);
+            
+            if ($expiryDate >= $now) {
+                $newExpiryDate = clone $expiryDate;
+                $newExpiryDate->modify("+$addDays days");
+            } else {
+                $newExpiryDate = clone $now;
+                $newExpiryDate->modify("+$addDays days");
+            }
+        } else {
+            $newExpiryDate = clone $now;
+            $newExpiryDate->modify("+$addDays days");
+        }
+        
+        $remainingDays = $now->diff($newExpiryDate)->days;
+        
+        // ============================================================
+        // به‌روزرسانی کاربر
+        // ============================================================
+        $sql = "UPDATE users SET 
+            subscription_expiry_date = :expiry_date,
+            subscription_status = 'active',
+            remaining_days = :remaining_days";
+        
+        $params = [
+            ':expiry_date' => $newExpiryDate->format('Y-m-d'),
+            ':remaining_days' => $remainingDays,
+            ':username' => $userMobile
+        ];
+        
+        // اگر خرید برنامه است، app_purchased و app_purchase_date را به‌روز کن
+        if ($isAppPurchase) {
+            $sql .= ", app_purchased = :app_purchased";
+            $params[':app_purchased'] = 1;
+            
+            $sql .= ", app_purchase_date = :app_purchase_date";
+            $params[':app_purchase_date'] = date('Y-m-d H:i:s');
+        }
+        
+        $sql .= " WHERE username = :username";
+        
+        $stmt = $db->prepare($sql);
+        $stmt->execute($params);
+        
+        // ============================================================
+        // به‌روزرسانی رسید
+        // ============================================================
+        $stmt = $db->prepare("UPDATE receipts SET 
+            status = 'approved', 
+            processed_at = :processed_at,
+            is_viewed = 1
+            WHERE id = :id");
+        $stmt->execute([
+            ':processed_at' => date('Y-m-d H:i:s'),
+            ':id' => $receiptId
+        ]);
+        
+        $db->commit();
+        
+        // پیام مناسب
+        if ($isAppPurchase) {
+            $message = '✅ خرید برنامه تایید شد و ' . $addDays . ' روز به اشتراک اضافه شد.';
+        } else {
+            $message = '✅ رسید اشتراک تایید شد. ' . $addDays . ' روز به اشتراک اضافه شد.';
+        }
+        
+        echo json_encode([
+            'status' => 'success',
+            'success' => true,
+            'message' => $message,
+            'data' => [
+                'is_app_purchased' => $isAppPurchase,
+                'extended_days' => $addDays,
+                'remaining_days' => $remainingDays,
+                'expiry_date' => $newExpiryDate->format('Y-m-d')
+            ]
+        ]);
+        
+    } catch (Exception $e) {
+        $db->rollBack();
+        echo json_encode([
+            'status' => 'error',
+            'success' => false,
+            'message' => 'خطا: ' . $e->getMessage()
+        ]);
+    }
+    exit;
+}
+if ($action === 'markReceiptViewed') {
+    if (!$isAdmin) {
+        echo json_encode(['success' => false, 'message' => 'دسترسی غیرمجاز']);
+        exit;
+    }
+    
+    $receiptId = $_POST['receipt_id'] ?? 0;
+    $stmt = $db->prepare("UPDATE receipts SET is_viewed = 1 WHERE id = :id");
+    $stmt->execute([':id' => $receiptId]);
+    
+    echo json_encode(['success' => true]);
+    exit;
+}
+
+if ($action === 'deleteReceipt') {
+    if (!$isAdmin) {
+        echo json_encode(['success' => false, 'message' => 'دسترسی غیرمجاز']);
+        exit;
+    }
+    
+    $id = $_POST['id'] ?? 0;
+    
+    $stmt = $db->prepare("DELETE FROM receipts WHERE id = :id");
+    $stmt->execute([':id' => $id]);
+    
+    echo json_encode(['success' => true, 'message' => 'رسید با موفقیت حذف شد']);
+    exit;
+}
+
+if ($action === 'getUsers') {
+    if (!$isAdmin) {
+        echo json_encode(['success' => false, 'message' => 'دسترسی غیرمجاز']);
+        exit;
+    }
+    
+    $users = [];
+    
+    try {
+        $stmt = $db->prepare("SELECT id, username, `name`, role, is_active, subscription_status, subscription_expiry_date, created_at FROM users ORDER BY id DESC");
+        $stmt->execute();
+        $users = $stmt->fetchAll();
+    } catch (PDOException $e) {
+        $stmt = $db->prepare("SELECT id, username, role, is_active, subscription_status, subscription_expiry_date, created_at FROM users ORDER BY id DESC");
+        $stmt->execute();
+        $tempUsers = $stmt->fetchAll();
+        foreach ($tempUsers as $user) {
+            $user['name'] = $user['username'];
+            $users[] = $user;
+        }
+    }
+    
+    $now = new DateTime();
+    $now->setTime(0, 0, 0);
+    
+    $result = [];
+    foreach ($users as $user) {
+        $remainingDays = 0;
+        if ($user['role'] !== 'admin') {
+            if ($user['subscription_expiry_date']) {
+                $expiry = new DateTime($user['subscription_expiry_date']);
+                $expiry->setTime(0, 0, 0);
+                $remainingDays = $now <= $expiry ? $now->diff($expiry)->days : 0;
+            }
+        } else {
+            $remainingDays = -1;
+        }
+        
+        $result[] = [
+            'id' => $user['id'],
+            'username' => $user['username'],
+            'name' => isset($user['name']) && $user['name'] !== '' ? $user['name'] : $user['username'],
+            'role' => $user['role'],
+            'is_active' => (int)$user['is_active'],
+            'subscription_status' => $user['subscription_status'] ?? 'active',
+            'remaining_days' => $remainingDays,
+            'subscription_expiry_date' => $user['subscription_expiry_date'] ?? null,
+            'created_at' => $user['created_at'] ?? '-'
+        ];
+    }
+    
+    echo json_encode(['success' => true, 'data' => $result]);
+    exit;
+}
+if ($action === 'addUser') {
+    if (!$isAdmin) {
+        echo json_encode(['success' => false, 'message' => 'دسترسی غیرمجاز']);
+        exit;
+    }
+    
+    $username = $_POST['username'] ?? '';
+    $name = $_POST['name'] ?? '';
+    $password = $_POST['password'] ?? '';
+    $role = $_POST['role'] ?? 'user';
+    
+    if (empty($username)) {
+        echo json_encode(['success' => false, 'message' => 'نام کاربری الزامی است']);
+        exit;
+    }
+    
+    if ($role === 'user' && !preg_match('/^09[0-9]{9}$/', $username)) {
+        echo json_encode(['success' => false, 'message' => 'شماره موبایل نامعتبر است']);
+        exit;
+    }
+    
+    if ($role === 'user' && strlen($password) != 4) {
+        echo json_encode(['success' => false, 'message' => 'رمز عبور باید ۴ رقم باشد']);
+        exit;
+    }
+    
+    if ($role === 'admin' && strlen($password) < 4) {
+        echo json_encode(['success' => false, 'message' => 'رمز عبور ادمین باید حداقل ۴ کاراکتر باشد']);
+        exit;
+    }
+    
+    $stmt = $db->prepare("SELECT id FROM users WHERE username = :username");
+    $stmt->execute([':username' => $username]);
+    if ($stmt->fetch()) {
+        echo json_encode(['success' => false, 'message' => 'این نام کاربری قبلاً ثبت شده است']);
+        exit;
+    }
+    
+    $passwordHash = password_hash($password, PASSWORD_DEFAULT);
+    $expiryDate = ($role === 'admin') ? null : date('Y-m-d', strtotime('+30 days'));
+    $remainingDays = ($role === 'admin') ? -1 : 30;
+    $createdAt = date('Y-m-d H:i:s');
+    
+    try {
+        $stmt = $db->prepare("INSERT INTO users (username, name, password_hash, role, is_active, subscription_expiry_date, remaining_days, subscription_status, created_at) VALUES (:username, :name, :password_hash, :role, 1, :expiry_date, :remaining_days, 'active', :created_at)");
+        $stmt->execute([
+            ':username' => $username,
+            ':name' => $name,
+            ':password_hash' => $passwordHash,
+            ':role' => $role,
+            ':expiry_date' => $expiryDate,
+            ':remaining_days' => $remainingDays,
+            ':created_at' => $createdAt
+        ]);
+    } catch (PDOException $e) {
+        $stmt = $db->prepare("INSERT INTO users (username, password_hash, role, is_active, subscription_expiry_date, remaining_days, subscription_status, created_at) VALUES (:username, :password_hash, :role, 1, :expiry_date, :remaining_days, 'active', :created_at)");
+        $stmt->execute([
+            ':username' => $username,
+            ':password_hash' => $passwordHash,
+            ':role' => $role,
+            ':expiry_date' => $expiryDate,
+            ':remaining_days' => $remainingDays,
+            ':created_at' => $createdAt
+        ]);
+    }
+    
+    echo json_encode(['success' => true, 'message' => 'کاربر با موفقیت اضافه شد']);
+    exit;
+}
+if ($action === 'toggleUser') {
+    if (!$isAdmin) {
+        echo json_encode(['success' => false, 'message' => 'دسترسی غیرمجاز']);
+        exit;
+    }
+    
+    $id = $_POST['id'] ?? 0;
+    $status = $_POST['status'] ?? 0;
+    
+    $stmt = $db->prepare("UPDATE users SET is_active = :status WHERE id = :id AND username != 'admin'");
+    $stmt->execute([':status' => $status, ':id' => $id]);
+    
+    echo json_encode(['success' => true]);
+    exit;
+}
+
+if ($action === 'deleteUser') {
+    if (!$isAdmin) {
+        echo json_encode(['success' => false, 'message' => 'دسترسی غیرمجاز']);
+        exit;
+    }
+    
+    $id = $_POST['id'] ?? 0;
+    
+    try {
+        $db->beginTransaction();
+        
+        $stmt = $db->prepare("SELECT username FROM users WHERE id = :id");
+        $stmt->execute([':id' => $id]);
+        $user = $stmt->fetch();
+        
+        if (!$user) {
+            throw new Exception('کاربر یافت نشد');
+        }
+        
+        $username = $user['username'];
+        
+        $stmt = $db->prepare("DELETE FROM vehicles WHERE created_by = :user_id");
+        $stmt->execute([':user_id' => $id]);
+        
+        $stmt = $db->prepare("DELETE FROM vehicle_media WHERE created_by = :user_id");
+        $stmt->execute([':user_id' => $id]);
+        
+        $stmt = $db->prepare("DELETE FROM receipts WHERE user_mobile = :username");
+        $stmt->execute([':username' => $username]);
+        
+        $stmt = $db->prepare("DELETE FROM tickets WHERE user_mobile = :username");
+        $stmt->execute([':username' => $username]);
+        
+        $stmt = $db->prepare("DELETE FROM users WHERE id = :id AND role != 'admin'");
+        $stmt->execute([':id' => $id]);
+        
+        $db->commit();
+        echo json_encode(['success' => true, 'message' => 'کاربر با موفقیت حذف شد']);
+        
+    } catch (Exception $e) {
+        $db->rollBack();
+        echo json_encode(['success' => false, 'message' => 'خطا در حذف کاربر: ' . $e->getMessage()]);
+    }
+    exit;
+}
+
+if ($action === 'resetUserPassword') {
+    if (!$isAdmin) {
+        echo json_encode(['success' => false, 'message' => 'دسترسی غیرمجاز']);
+        exit;
+    }
+    
+    $id = $_POST['id'] ?? 0;
+    $password = $_POST['password'] ?? '';
+    
+    $stmt = $db->prepare("SELECT role FROM users WHERE id = :id");
+    $stmt->execute([':id' => $id]);
+    $user = $stmt->fetch();
+    
+    if ($user && $user['role'] === 'admin' && !$isSuperAdmin) {
+        echo json_encode(['success' => false, 'message' => 'فقط ادمین اصلی می‌تواند رمز ادمین‌ها را تغییر دهد']);
+        exit;
+    }
+    
+    $minLength = ($user && $user['role'] === 'admin') ? 4 : 4;
+    if (strlen($password) < $minLength) {
+        echo json_encode(['success' => false, 'message' => 'رمز باید حداقل ' . $minLength . ' کاراکتر باشد']);
+        exit;
+    }
+    
+    $passwordHash = password_hash($password, PASSWORD_DEFAULT);
+    $stmt = $db->prepare("UPDATE users SET password_hash = :password_hash WHERE id = :id");
+    $stmt->execute([':password_hash' => $passwordHash, ':id' => $id]);
+    
+    echo json_encode(['success' => true, 'message' => 'رمز کاربر با موفقیت تغییر کرد']);
+    exit;
+}
+
+if ($action === 'getAdmins') {
+    if (!$isAdmin) {
+        echo json_encode(['success' => false, 'message' => 'دسترسی غیرمجاز']);
+        exit;
+    }
+    
+    $stmt = $db->prepare("SELECT id, username, role, is_active, created_at FROM users WHERE role = 'admin' ORDER BY id ASC");
+    $stmt->execute();
+    $admins = $stmt->fetchAll();
+    
+    echo json_encode(['success' => true, 'data' => $admins]);
+    exit;
+}
+
+if ($action === 'addAdmin') {
+    if (!$isSuperAdmin) {
+        echo json_encode(['success' => false, 'message' => 'فقط ادمین اصلی می‌تواند ادمین جدید اضافه کند']);
+        exit;
+    }
+    
+    $username = $_POST['username'] ?? '';
+    $password = $_POST['password'] ?? '';
+    
+    if (empty($username)) {
+        echo json_encode(['success' => false, 'message' => 'نام کاربری ادمین الزامی است']);
+        exit;
+    }
+    
+    if (strlen($password) < 4) {
+        echo json_encode(['success' => false, 'message' => 'رمز عبور باید حداقل ۴ کاراکتر باشد']);
+        exit;
+    }
+    
+    $stmt = $db->prepare("SELECT id FROM users WHERE username = :username");
+    $stmt->execute([':username' => $username]);
+    if ($stmt->fetch()) {
+        echo json_encode(['success' => false, 'message' => 'این نام کاربری قبلاً ثبت شده است']);
+        exit;
+    }
+    
+    $passwordHash = password_hash($password, PASSWORD_DEFAULT);
+    
+    $stmt = $db->prepare("INSERT INTO users (username, password_hash, role, is_active, remaining_days, subscription_status, created_at) VALUES (:username, :password_hash, 'admin', 1, -1, 'active', :created_at)");
+    $stmt->execute([
+        ':username' => $username,
+        ':password_hash' => $passwordHash,
+        ':created_at' => date('Y-m-d H:i:s')
+    ]);
+    
+    echo json_encode(['success' => true, 'message' => 'ادمین جدید با موفقیت اضافه شد']);
+    exit;
+}
+
+if ($action === 'toggleAdminStatus') {
+    if (!$isSuperAdmin) {
+        echo json_encode(['success' => false, 'message' => 'فقط ادمین اصلی می‌تواند وضعیت ادمین‌ها را تغییر دهد']);
+        exit;
+    }
+    
+    $id = $_POST['id'] ?? 0;
+    $status = $_POST['status'] ?? 0;
+    
+    $stmt = $db->prepare("SELECT username FROM users WHERE id = :id AND role = 'admin'");
+    $stmt->execute([':id' => $id]);
+    $admin = $stmt->fetch();
+    
+    if ($admin && $admin['username'] === 'admin') {
+        echo json_encode(['success' => false, 'message' => 'امکان غیرفعال کردن ادمین اصلی وجود ندارد']);
+        exit;
+    }
+    
+    $stmt = $db->prepare("UPDATE users SET is_active = :status WHERE id = :id AND role = 'admin'");
+    $stmt->execute([':status' => $status, ':id' => $id]);
+    
+    echo json_encode(['success' => true, 'message' => 'وضعیت ادمین با موفقیت تغییر کرد']);
+    exit;
+}
+
+if ($action === 'deleteAdmin') {
+    if (!$isSuperAdmin) {
+        echo json_encode(['success' => false, 'message' => 'فقط ادمین اصلی می‌تواند ادمین را حذف کند']);
+        exit;
+    }
+    
+    $id = $_POST['id'] ?? 0;
+    
+    $stmt = $db->prepare("SELECT username FROM users WHERE id = :id AND role = 'admin'");
+    $stmt->execute([':id' => $id]);
+    $admin = $stmt->fetch();
+    
+    if ($admin && $admin['username'] === 'admin') {
+        echo json_encode(['success' => false, 'message' => 'امکان حذف ادمین اصلی وجود ندارد']);
+        exit;
+    }
+    
+    $stmt = $db->prepare("DELETE FROM users WHERE id = :id AND role = 'admin'");
+    $stmt->execute([':id' => $id]);
+    
+    echo json_encode(['success' => true, 'message' => 'ادمین با موفقیت حذف شد']);
+    exit;
+}
+
+if ($action === 'getUnreadTicketsCount') {
+    if (!$isAdmin) {
+        echo json_encode(['success' => false, 'message' => 'دسترسی غیرمجاز']);
+        exit;
+    }
+    
+    $stmt = $db->prepare("SELECT COUNT(*) as count FROM tickets WHERE is_read = 0");
+    $stmt->execute();
+    $result = $stmt->fetch();
+    
+    echo json_encode(['success' => true, 'count' => $result['count']]);
+    exit;
+}
+
+if ($action === 'markTicketAsRead') {
+    if (!$isAdmin) {
+        echo json_encode(['success' => false, 'message' => 'دسترسی غیرمجاز']);
+        exit;
+    }
+    
+    $id = $_POST['id'] ?? 0;
+    
+    $stmt = $db->prepare("UPDATE tickets SET is_read = 1 WHERE id = :id");
+    $stmt->execute([':id' => $id]);
+    
+    echo json_encode(['success' => true]);
+    exit;
+}
+
+if ($action === 'getTickets') {
+    $isAdminView = $_GET['admin_view'] ?? false;
+    
+    if ($isAdminView && !$isAdmin) {
+        echo json_encode(['success' => false, 'message' => 'دسترسی غیرمجاز']);
+        exit;
+    }
+    
+    if ($isAdminView) {
+        $stmt = $db->prepare("SELECT * FROM tickets ORDER BY id DESC");
+        $stmt->execute();
+    } else {
+        $stmt = $db->prepare("SELECT * FROM tickets WHERE user_mobile = :user_mobile ORDER BY id DESC");
+        $stmt->execute([':user_mobile' => $currentUser]);
+    }
+    
+    $tickets = $stmt->fetchAll();
+    echo json_encode(['success' => true, 'data' => $tickets]);
+    exit;
+}
+
+if ($action === 'submitTicket') {
+    $title = $_POST['title'] ?? '';
+    $description = $_POST['description'] ?? '';
+    
+    if (empty($title) || empty($description)) {
+        echo json_encode(['success' => false, 'message' => 'عنوان و شرح تیکت الزامی است']);
+        exit;
+    }
+    
+    $date = date('Y-m-d H:i:s');
+    
+    $stmt = $db->prepare("INSERT INTO tickets (title, description, status, user_mobile, user_name, date, created_at) VALUES (:title, :description, 'open', :user_mobile, :user_name, :date, :created_at)");
+    $stmt->execute([
+        ':title' => $title,
+        ':description' => $description,
+        ':user_mobile' => $currentUser,
+        ':user_name' => $currentUser,
+        ':date' => $date,
+        ':created_at' => $date
+    ]);
+    
+    echo json_encode(['success' => true, 'message' => 'تیکت با موفقیت ارسال شد']);
+    exit;
+}
+
+if ($action === 'getTicket') {
+    $id = $_GET['id'] ?? 0;
+    
+    $stmt = $db->prepare("SELECT * FROM tickets WHERE id = :id");
+    $stmt->execute([':id' => $id]);
+    $ticket = $stmt->fetch();
+    
+    if (!$ticket) {
+        echo json_encode(['success' => false, 'message' => 'تیکت یافت نشد']);
+        exit;
+    }
+    
+    if (!$isAdmin && $ticket['user_mobile'] != $currentUser) {
+        echo json_encode(['success' => false, 'message' => 'دسترسی غیرمجاز']);
+        exit;
+    }
+    
+    $ticket['replies'] = json_decode($ticket['replies'], true) ?: [];
+    
+    echo json_encode(['success' => true, 'data' => $ticket]);
+    exit;
+}
+
+if ($action === 'replyTicket') {
+    $id = $_POST['id'] ?? 0;
+    $replyText = $_POST['reply'] ?? '';
+    
+    if (empty($replyText)) {
+        echo json_encode(['success' => false, 'message' => 'متن پاسخ را وارد کنید']);
+        exit;
+    }
+    
+    $stmt = $db->prepare("SELECT * FROM tickets WHERE id = :id");
+    $stmt->execute([':id' => $id]);
+    $ticket = $stmt->fetch();
+    
+    if (!$ticket) {
+        echo json_encode(['success' => false, 'message' => 'تیکت یافت نشد']);
+        exit;
+    }
+    
+    $replies = json_decode($ticket['replies'], true) ?: [];
+    $replies[] = [
+        'text' => $replyText,
+        'userName' => $isAdmin ? 'ادمین' : $currentUser,
+        'date' => date('Y-m-d H:i:s')
+    ];
+    
+    $newReplies = json_encode($replies);
+    $status = 'replied';
+    $isRead = $isAdmin ? 1 : 0;
+    
+    $stmt = $db->prepare("UPDATE tickets SET replies = :replies, status = :status, is_read = :is_read, updated_at = :updated_at WHERE id = :id");
+    $stmt->execute([
+        ':replies' => $newReplies,
+        ':status' => $status,
+        ':is_read' => $isRead,
+        ':updated_at' => date('Y-m-d H:i:s'),
+        ':id' => $id
+    ]);
+    
+    echo json_encode(['success' => true, 'message' => 'پاسخ با موفقیت ارسال شد']);
+    exit;
+}
+
+if ($action === 'deleteTicket') {
+    $id = $_POST['id'] ?? 0;
+    
+    if ($isAdmin) {
+        $stmt = $db->prepare("DELETE FROM tickets WHERE id = :id");
+        $stmt->execute([':id' => $id]);
+        echo json_encode(['success' => true, 'message' => 'تیکت با موفقیت حذف شد']);
+    } else {
+        $stmt = $db->prepare("DELETE FROM tickets WHERE id = :id AND user_mobile = :user_mobile");
+        $stmt->execute([':id' => $id, ':user_mobile' => $currentUser]);
+        echo json_encode(['success' => true, 'message' => 'تیکت با موفقیت حذف شد']);
+    }
+    exit;
+}
+
+if ($action === 'getUserInfo') {
+    $stmt = $db->prepare("SELECT id, username, role, is_active, remaining_days, subscription_expiry_date FROM users WHERE id = :id");
+    $stmt->execute([':id' => $userId]);
+    $user = $stmt->fetch();
+    
+    if ($user && $user['role'] !== 'admin') {
+        $remainingDays = 0;
+        $expiryDate = $user['subscription_expiry_date'] ?? null;
+        
+        if ($expiryDate) {
+            $now = new DateTime();
+            $now->setTime(0, 0, 0);
+            $expiry = new DateTime($expiryDate);
+            $expiry->setTime(0, 0, 0);
+            $remainingDays = $now <= $expiry ? $now->diff($expiry)->days : 0;
+        }
+        
+        $status = $remainingDays > 0 ? 'فعال' : 'منقضی شده';
+        
+        echo json_encode(['success' => true, 'data' => [
+            'remaining_days' => $remainingDays,
+            'status' => $status,
+            'expiry_date' => $expiryDate
+        ]]);
+    } else {
+        echo json_encode(['success' => true, 'data' => [
+            'remaining_days' => -1,
+            'status' => 'نامحدود',
+            'expiry_date' => null
+        ]]);
+    }
+    exit;
+}
+
+if ($action === 'savePrices') {
+    if (!$isAdmin) {
+        echo json_encode(['success' => false, 'message' => 'دسترسی غیرمجاز']);
+        exit;
+    }
+    
+    $monthly = $_POST['monthly'] ?? 399000;
+    $appPrice = $_POST['app_price'] ?? 299000;
+    
+    updateSetting('monthly_subscription_price', $monthly);
+    updateSetting('app_purchase_price', $appPrice);
+    
+    echo json_encode(['success' => true, 'message' => 'قیمت‌ها با موفقیت ذخیره شد']);
+    exit;
+}
+
+if ($action === 'saveCardSettings') {
+    if (!$isAdmin) {
+        echo json_encode(['success' => false, 'message' => 'دسترسی غیرمجاز']);
+        exit;
+    }
+    
+    $cardNumber = $_POST['card_number'] ?? '';
+    $cardOwner = $_POST['card_owner'] ?? '';
+    
+    updateSetting('card_number', $cardNumber);
+    updateSetting('card_owner_name', $cardOwner);
+    
+    echo json_encode(['success' => true, 'message' => 'تنظیمات کارت با موفقیت ذخیره شد']);
+    exit;
+}
+
+if ($action === 'saveAppearance') {
+    if (!$isAdmin) {
+        echo json_encode(['success' => false, 'message' => 'دسترسی غیرمجاز']);
+        exit;
+    }
+    
+    $primaryColor = $_POST['primary_color'] ?? '#6d28d9';
+    $bodyBgColor = $_POST['body_bg_color'] ?? '#f9fafb';
+    $cardBgColor = $_POST['card_bg_color'] ?? '#ffffff';
+    $cardTextColor = $_POST['card_text_color'] ?? '#111827';
+    $fontSize = $_POST['font_size'] ?? '16';
+    
+    updateSetting('primary_color', $primaryColor);
+    updateSetting('body_bg_color', $bodyBgColor);
+    updateSetting('card_bg_color', $cardBgColor);
+    updateSetting('card_text_color', $cardTextColor);
+    updateSetting('font_size_base', $fontSize);
+    
+    echo json_encode(['success' => true, 'message' => 'تنظیمات ظاهری ذخیره شد']);
+    exit;
+}
+if ($action === 'saveSidebarSettings') {
+    if (!$isAdmin) {
+        echo json_encode(['success' => false, 'message' => 'دسترسی غیرمجاز']);
+        exit;
+    }
+    
+    $sidebarBgColor = $_POST['sidebar_bg_color'] ?? '#6d28d9';
+    $sidebarTextColor = $_POST['sidebar_text_color'] ?? '#ffffff';
+    
+    updateSetting('sidebar_bg_color', $sidebarBgColor);
+    updateSetting('sidebar_text_color', $sidebarTextColor);
+    
+    echo json_encode(['success' => true, 'message' => 'تنظیمات سایدبار ذخیره شد']);
+    exit;
+}
+
+if ($action === 'saveGridSettings') {
+    if (!$isAdmin) {
+        echo json_encode(['success' => false, 'message' => 'دسترسی غیرمجاز']);
+        exit;
+    }
+    
+    updateSetting('grid_cols_mobile', $_POST['grid_cols_mobile'] ?? '2');
+    updateSetting('grid_cols_tablet', $_POST['grid_cols_tablet'] ?? '3');
+    updateSetting('grid_cols_desktop', $_POST['grid_cols_desktop'] ?? '6');
+    
+    echo json_encode(['success' => true, 'message' => 'تنظیمات ستون‌بندی ذخیره شد']);
+    exit;
+}
+
+if ($action === 'saveIconColors') {
+    if (!$isAdmin) {
+        echo json_encode(['success' => false, 'message' => 'دسترسی غیرمجاز']);
+        exit;
+    }
+    
+    updateSetting('icon_color', $_POST['icon_color'] ?? '#6d28d9');
+    updateSetting('card_icon_color', $_POST['card_icon_color'] ?? '#6d28d9');
+    
+    echo json_encode(['success' => true, 'message' => 'رنگ آیکون‌ها ذخیره شد']);
+    exit;
+}
+
+if ($action === 'saveVideoUrl') {
+    if (!$isAdmin) {
+        echo json_encode(['success' => false, 'message' => 'دسترسی غیرمجاز']);
+        exit;
+    }
+    
+    $url = $_POST['url'] ?? '';
+    updateSetting('intro_video_url', $url);
+    
+    echo json_encode(['success' => true, 'message' => 'لینک ویدئو ذخیره شد']);
+    exit;
+}
+
+if ($action === 'uploadVideo') {
+    if (!$isAdmin) {
+        echo json_encode(['success' => false, 'message' => 'دسترسی غیرمجاز']);
+        exit;
+    }
+    
+    if (!isset($_FILES['video']) || $_FILES['video']['error'] !== UPLOAD_ERR_OK) {
+        echo json_encode(['success' => false, 'message' => 'لطفاً فایل ویدئو را انتخاب کنید']);
+        exit;
+    }
+    
+    $allowedTypes = ['video/mp4', 'video/mpeg', 'video/quicktime', 'video/x-msvideo'];
+    if (!in_array($_FILES['video']['type'], $allowedTypes)) {
+        echo json_encode(['success' => false, 'message' => 'فرمت فایل مجاز نیست. فقط MP4، MOV، AVI مجاز است']);
+        exit;
+    }
+    
+    if ($_FILES['video']['size'] > 50 * 1024 * 1024) {
+        echo json_encode(['success' => false, 'message' => 'حجم فایل نباید بیشتر از 50 مگابایت باشد']);
+        exit;
+    }
+    
+    $ext = pathinfo($_FILES['video']['name'], PATHINFO_EXTENSION);
+    $filename = 'video_demo_' . date('Ymd_His') . '_' . uniqid() . '.' . $ext;
+    $uploadPath = UPLOAD_DIR . $filename;
+    $webPath = '/uploads/' . $filename;
+    
+    if (move_uploaded_file($_FILES['video']['tmp_name'], $uploadPath)) {
+        updateSetting('demo_video_path', $webPath);
+        updateSetting('demo_video_base64', '');
+        
+        echo json_encode(['success' => true, 'message' => 'ویدئو با موفقیت آپلود شد', 'path' => $webPath]);
+    } else {
+        echo json_encode(['success' => false, 'message' => 'خطا در آپلود فایل']);
+    }
+    exit;
+}
+
+if ($action === 'deleteVideo') {
+    if (!$isAdmin) {
+        echo json_encode(['success' => false, 'message' => 'دسترسی غیرمجاز']);
+        exit;
+    }
+    
+    $videoPath = getSetting('demo_video_path', '');
+    if ($videoPath && file_exists(__DIR__ . $videoPath)) {
+        unlink(__DIR__ . $videoPath);
+    }
+    
+    updateSetting('demo_video_path', '');
+    updateSetting('demo_video_base64', '');
+    
+    echo json_encode(['success' => true, 'message' => 'ویدئو با موفقیت حذف شد']);
+    exit;
+}
+
+if ($action === 'changePassword') {
+    $oldPassword = $_POST['old_password'] ?? '';
+    $newPassword = $_POST['new_password'] ?? '';
+    
+    $stmt = $db->prepare("SELECT password_hash FROM users WHERE id = :id");
+    $stmt->execute([':id' => $userId]);
+    $user = $stmt->fetch();
+    
+    if (!$user || !password_verify($oldPassword, $user['password_hash'])) {
+        echo json_encode(['success' => false, 'message' => 'رمز فعلی اشتباه است']);
+        exit;
+    }
+    
+    if (strlen($newPassword) < 4) {
+        echo json_encode(['success' => false, 'message' => 'رمز جدید باید حداقل ۴ کاراکتر باشد']);
+        exit;
+    }
+    
+    $newHash = password_hash($newPassword, PASSWORD_DEFAULT);
+    $stmt = $db->prepare("UPDATE users SET password_hash = :password_hash WHERE id = :id");
+    $stmt->execute([':password_hash' => $newHash, ':id' => $userId]);
+    
+    echo json_encode(['success' => true, 'message' => 'رمز عبور با موفقیت تغییر کرد']);
+    exit;
+}
+
+if ($action === 'changeAdminPassword') {
+    if (!$isAdmin) {
+        echo json_encode(['success' => false, 'message' => 'دسترسی غیرمجاز']);
+        exit;
+    }
+    
+    $oldPassword = $_POST['old_password'] ?? '';
+    $newPassword = $_POST['new_password'] ?? '';
+    
+    $stmt = $db->prepare("SELECT password_hash FROM users WHERE id = :id");
+    $stmt->execute([':id' => $userId]);
+    $user = $stmt->fetch();
+    
+    if (!$user || !password_verify($oldPassword, $user['password_hash'])) {
+        echo json_encode(['success' => false, 'message' => 'رمز فعلی اشتباه است']);
+        exit;
+    }
+    
+    if (strlen($newPassword) < 4) {
+        echo json_encode(['success' => false, 'message' => 'رمز جدید باید حداقل ۴ کاراکتر باشد']);
+        exit;
+    }
+    
+    $newHash = password_hash($newPassword, PASSWORD_DEFAULT);
+    $stmt = $db->prepare("UPDATE users SET password_hash = :password_hash WHERE id = :id");
+    $stmt->execute([':password_hash' => $newHash, ':id' => $userId]);
+    
+    echo json_encode(['success' => true, 'message' => 'رمز عبور مدیر با موفقیت تغییر کرد']);
+    exit;
+}
+
+if ($action === 'saveAboutUs') {
+    if (!$isAdmin) {
+        echo json_encode(['success' => false, 'message' => 'دسترسی غیرمجاز']);
+        exit;
+    }
+    
+    $aboutText = $_POST['about_text'] ?? '';
+    updateSetting('about_us_text', $aboutText);
+    
+    echo json_encode(['success' => true, 'message' => 'متن درباره ما ذخیره شد']);
+    exit;
+}
+
+if ($action === 'backup') {
+    if (!$isAdmin) {
+        echo json_encode(['success' => false, 'message' => 'دسترسی غیرمجاز']);
+        exit;
+    }
+    
+    $data = [];
+    $tables = ['users', 'vehicles', 'vehicle_media', 'receipts', 'tickets', 'settings'];
+    foreach ($tables as $table) {
+        $stmt = $db->prepare("SELECT * FROM $table");
+        $stmt->execute();
+        $data[$table] = $stmt->fetchAll();
+    }
+    
+    echo json_encode(['success' => true, 'data' => $data]);
+    exit;
+}
+
+if ($action === 'restore') {
+    if (!$isAdmin) {
+        echo json_encode(['success' => false, 'message' => 'دسترسی غیرمجاز']);
+        exit;
+    }
+    
+    $input = json_decode(file_get_contents('php://input'), true);
+    
+    if (!$input || !isset($input['data'])) {
+        echo json_encode(['success' => false, 'message' => 'فایل پشتیبان نامعتبر است']);
+        exit;
+    }
+    
+    $backupData = $input['data'];
+    
+    try {
+        $db->beginTransaction();
+        
+        $tables = ['users', 'vehicles', 'vehicle_media', 'receipts', 'tickets'];
+        foreach ($tables as $table) {
+            if (isset($backupData[$table]) && is_array($backupData[$table])) {
+                $db->exec("DELETE FROM $table");
+                
+                foreach ($backupData[$table] as $row) {
+                    $columns = array_keys($row);
+                    $placeholders = array_map(function($col) { return ':' . $col; }, $columns);
+                    
+                    $sql = "INSERT INTO $table (" . implode(', ', $columns) . ") VALUES (" . implode(', ', $placeholders) . ")";
+                    $stmt = $db->prepare($sql);
+                    
+                    foreach ($row as $key => $value) {
+                        $stmt->bindValue(':' . $key, $value);
+                    }
+                    $stmt->execute();
+                }
+            }
+        }
+        
+        if (isset($backupData['settings']) && is_array($backupData['settings'])) {
+            foreach ($backupData['settings'] as $row) {
+                if (isset($row['setting_key'])) {
+                    $stmt = $db->prepare("INSERT OR REPLACE INTO settings (id, setting_key, setting_value, setting_type, created_at, updated_at) 
+                                           VALUES (:id, :setting_key, :setting_value, :setting_type, :created_at, :updated_at)");
+                    $stmt->execute([
+                        ':id' => $row['id'] ?? null,
+                        ':setting_key' => $row['setting_key'],
+                        ':setting_value' => $row['setting_value'] ?? '',
+                        ':setting_type' => $row['setting_type'] ?? 'text',
+                        ':created_at' => $row['created_at'] ?? date('Y-m-d H:i:s'),
+                        ':updated_at' => $row['updated_at'] ?? date('Y-m-d H:i:s')
+                    ]);
+                }
+            }
+        }
+        
+        $db->commit();
+        echo json_encode(['success' => true, 'message' => 'بازیابی با موفقیت انجام شد']);
+        
+    } catch (Exception $e) {
+        $db->rollBack();
+        echo json_encode(['success' => false, 'message' => 'خطا در بازیابی: ' . $e->getMessage()]);
+    }
+    exit;
+}
+if ($action === 'getSettings') {
+    // اضافه کردن کلید کارت و صاحب کارت به لیست خواندن
+    $keys = ['monthly_subscription_price', 'app_purchase_price', 'card_number', 'card_owner_name'];
+    $settings = [];
+    
+    foreach ($keys as $key) {
+        $stmt = $db->prepare("SELECT setting_value FROM settings WHERE setting_key = :key LIMIT 1");
+        $stmt->execute([':key' => $key]);
+        $row = $stmt->fetch();
+        $settings[$key] = $row ? $row['setting_value'] : null;
+    }
+    
+    echo json_encode(['success' => true, 'data' => $settings]);
+    exit;
+}
+if ($action === 'getAllVehiclesForSearch') {
+    $sql = "SELECT id, manufacturer_group, car_name, car_model, engine_number_location, chassis_number_location FROM vehicles WHERE is_deleted = 0";
+    
+    // اگر کاربر ادمین نیست، فقط خودروهای خودش و پایه را ببینید
+    if (!$isAdmin) {
+        $sql .= " AND (created_by = $userId OR is_seed = 1)";
+    }
+    
+    $stmt = $db->prepare($sql);
+    $stmt->execute();
+    $cars = $stmt->fetchAll();
+    
+    echo json_encode(['success' => true, 'data' => $cars]);
+    exit;
+}
+if ($action === 'getAllVehiclesFull') {
+    $sql = "SELECT v.*, u.username as created_by_username 
+            FROM vehicles v 
+            LEFT JOIN users u ON v.created_by = u.id 
+            WHERE v.is_deleted = 0";
+    
+    // if (!$isAdmin) {
+    //     $sql .= " AND (v.created_by = $userId OR v.is_seed = 1)";
+    // }
+    
+    $sql .= " ORDER BY v.id DESC";
+    
+    $stmt = $db->prepare($sql);
+    $stmt->execute();
+    $cars = $stmt->fetchAll();
+    
+    echo json_encode(['success' => true, 'data' => $cars]);
+    exit;
+}
+// ####################################################################
+// ########## بخش مربوط به فرم ارزیابی خسارت ##############
+// ####################################################################
+
+if ($action === 'save_damage') {
+    $jsonData = file_get_contents('php://input');
+    $data = json_decode($jsonData, true);
+    
+    if (!$data) {
+        echo json_encode(['success' => false, 'message' => 'داده‌های ارسالی نامعتبر است']);
+        exit;
+    }
+
+    $reportId = isset($data['id']) ? intval($data['id']) : 0;
+
+    try {
+        if ($reportId > 0) {
+            $stmt = $db->prepare("UPDATE damage_reports SET 
+                case_number = :case_number, report_date = :report_date, attachment = :attachment,
+                report_text = :report_text, opinion_text = :opinion_text, expert_signature = :expert_signature,
+                expert_title = :expert_title,
+                vehicle_type = :vehicle_type, vehicle_system = :vehicle_system, vehicle_tip = :vehicle_tip,
+                police_number = :police_number, engine_no = :engine_no, chassis_no = :chassis_no,
+                color = :color, axles = :axles, model = :model,
+                damage_parts = :damage_parts, price_drop = :price_drop, pdf_base64 = :pdf_base64
+                WHERE id = :id AND user_id = :user_id");
+                
+            $stmt->execute([
+                ':case_number' => $data['case_number'], ':report_date' => $data['report_date'],
+                ':attachment' => $data['attachment'], ':report_text' => $data['report_text'],
+                ':opinion_text' => $data['opinion_text'], ':expert_signature' => $data['expert_signature'],
+                ':expert_title' => $data['expert_title'],
+                ':vehicle_type' => $data['vehicle_type'], ':vehicle_system' => $data['vehicle_system'],
+                ':vehicle_tip' => $data['vehicle_tip'], ':police_number' => $data['police_number'],
+                ':engine_no' => $data['engine_no'], ':chassis_no' => $data['chassis_no'],
+                ':color' => $data['color'], ':axles' => $data['axles'], ':model' => $data['model'],
+                ':damage_parts' => $data['damage_parts'], ':price_drop' => $data['price_drop'],
+                ':pdf_base64' => $data['pdf_base64'],
+                ':id' => $reportId, ':user_id' => $userId
+            ]);
+            $message = 'گزارش با موفقیت ویرایش شد';
+        } else {
+            $stmt = $db->prepare("INSERT INTO damage_reports (
+                user_id, case_number, report_date, attachment, report_text, opinion_text,
+                expert_signature, expert_title, vehicle_type, vehicle_system, vehicle_tip, police_number,
+                engine_no, chassis_no, color, axles, model, damage_parts, price_drop, pdf_base64
+            ) VALUES (
+                :user_id, :case_number, :report_date, :attachment, :report_text, :opinion_text,
+                :expert_signature, :expert_title, :vehicle_type, :vehicle_system, :vehicle_tip, :police_number,
+                :engine_no, :chassis_no, :color, :axles, :model, :damage_parts, :price_drop, :pdf_base64
+            )");
+            
+            $stmt->execute([
+                ':user_id' => $userId, ':case_number' => $data['case_number'],
+                ':report_date' => $data['report_date'], ':attachment' => $data['attachment'],
+                ':report_text' => $data['report_text'], ':opinion_text' => $data['opinion_text'],
+                ':expert_signature' => $data['expert_signature'], ':expert_title' => $data['expert_title'],
+                ':vehicle_type' => $data['vehicle_type'], ':vehicle_system' => $data['vehicle_system'],
+                ':vehicle_tip' => $data['vehicle_tip'], ':police_number' => $data['police_number'],
+                ':engine_no' => $data['engine_no'], ':chassis_no' => $data['chassis_no'],
+                ':color' => $data['color'], ':axles' => $data['axles'], ':model' => $data['model'],
+                ':damage_parts' => $data['damage_parts'], ':price_drop' => $data['price_drop'],
+                ':pdf_base64' => $data['pdf_base64']
+            ]);
+            $reportId = $db->lastInsertId();
+            $message = 'گزارش با موفقیت ذخیره شد';
+        }
+
+        echo json_encode(['success' => true, 'message' => $message, 'report_id' => $reportId]);
+
+    } catch (Exception $e) {
+        echo json_encode(['success' => false, 'message' => 'خطا در ذخیره گزارش: ' . $e->getMessage()]);
+    }
+    exit;
+}
+
+if ($action === 'get_damages') {
+    $stmt = $db->prepare("SELECT id, case_number, report_date, created_at, vehicle_type, damage_parts, price_drop, expert_signature 
+                          FROM damage_reports WHERE user_id = :user_id ORDER BY created_at DESC");
+    $stmt->execute([':user_id' => $userId]);
+    echo json_encode(['success' => true, 'reports' => $stmt->fetchAll(PDO::FETCH_ASSOC)]);
+    exit;
+}
+
+if ($action === 'get_damage_details') {
+    $reportId = isset($_GET['id']) ? intval($_GET['id']) : 0;
+    if ($reportId == 0) { echo json_encode(['success' => false, 'message' => 'شناسه گزارش ارسال نشده است']); exit; }
+    
+    $stmt = $db->prepare("SELECT * FROM damage_reports WHERE id = :id AND user_id = :user_id");
+    $stmt->execute([':id' => $reportId, ':user_id' => $userId]);
+    $report = $stmt->fetch(PDO::FETCH_ASSOC);
+    
+    if (!$report) { echo json_encode(['success' => false, 'message' => 'گزارش یافت نشد']); exit; }
+    echo json_encode(['success' => true, 'report' => $report]);
+    exit;
+}
+
+if ($action === 'delete_damage') {
+    $jsonData = file_get_contents('php://input');
+    $data = json_decode($jsonData, true);
+    $reportId = isset($data['id']) ? intval($data['id']) : 0;
+    
+    if ($reportId == 0) { echo json_encode(['success' => false, 'message' => 'شناسه گزارش ارسال نشده است']); exit; }
+    
+    $stmt = $db->prepare("DELETE FROM damage_reports WHERE id = :id AND user_id = :user_id");
+    $stmt->execute([':id' => $reportId, ':user_id' => $userId]);
+    
+    echo json_encode($stmt->rowCount() > 0 ? ['success' => true, 'message' => 'گزارش حذف شد'] : ['success' => false, 'message' => 'خطا در حذف']);
+    exit;
+}
+// ####################################################################
+// ########## بخش مربوط به فرم کارشناسی تصادفات ##############
+// ####################################################################
+
+if ($action === 'save_accident') {
+    $jsonData = file_get_contents('php://input');
+    $data = json_decode($jsonData, true);
+    
+    if (!$data) {
+        echo json_encode(['success' => false, 'message' => 'داده‌های ارسالی نامعتبر است']);
+        exit;
+    }
+
+    $reportId = isset($data['id']) ? intval($data['id']) : 0;
+
+    // آماده‌سازی داده‌های JSON برای ذخیره در دیتابیس
+    $guilty1 = isset($data['guilty1']) ? json_encode($data['guilty1']) : '{}';
+    $guilty2 = isset($data['guilty2']) ? json_encode($data['guilty2']) : '{}';
+    $victim1 = isset($data['victim1']) ? json_encode($data['victim1']) : '{}';
+    $victim2 = isset($data['victim2']) ? json_encode($data['victim2']) : '{}';
+    $victim3 = isset($data['victim3']) ? json_encode($data['victim3']) : '{}';
+
+    try {
+        if ($reportId > 0) {
+            $stmt = $db->prepare("UPDATE accident_reports SET 
+                case_number = :case_number, 
+                report_date = :report_date, 
+                attachment = :attachment,
+                address = :address,
+                time = :time,
+                weather = :weather,
+                report_text = :report_text,
+                brief_description = :brief_description,
+                guilty1_data = :guilty1_data,
+                guilty2_data = :guilty2_data,
+                victim1_data = :victim1_data,
+                victim2_data = :victim2_data,
+                victim3_data = :victim3_data,
+                analysis = :analysis,
+                theory = :theory,
+                expert_signature = :expert_signature,
+                expert_title = :expert_title,
+                pdf_base64 = :pdf_base64
+                WHERE id = :id AND user_id = :user_id");
+                
+            $stmt->execute([
+                ':case_number' => $data['case_number'],
+                ':report_date' => $data['report_date'],
+                ':attachment' => $data['attachment'],
+                ':address' => $data['address'],
+                ':time' => $data['time'],
+                ':weather' => $data['weather'],
+                ':report_text' => $data['report_text'],
+                ':brief_description' => isset($data['brief_description']) ? $data['brief_description'] : '',
+                ':guilty1_data' => $guilty1,
+                ':guilty2_data' => $guilty2,
+                ':victim1_data' => $victim1,
+                ':victim2_data' => $victim2,
+                ':victim3_data' => $victim3,
+                ':analysis' => $data['analysis'],
+                ':theory' => $data['theory'],
+                ':expert_signature' => $data['expert_signature'],
+                ':expert_title' => $data['expert_title'],
+                ':pdf_base64' => $data['pdf_base64'],
+                ':id' => $reportId,
+                ':user_id' => $userId
+            ]);
+            $message = 'گزارش با موفقیت ویرایش شد';
+        } else {
+            $stmt = $db->prepare("INSERT INTO accident_reports (
+                user_id, 
+                case_number, 
+                report_date, 
+                attachment,
+                address,
+                time,
+                weather,
+                report_text,
+                brief_description,
+                guilty1_data,
+                guilty2_data,
+                victim1_data,
+                victim2_data,
+                victim3_data,
+                analysis,
+                theory,
+                expert_signature,
+                expert_title,
+                pdf_base64
+            ) VALUES (
+                :user_id, 
+                :case_number, 
+                :report_date, 
+                :attachment,
+                :address,
+                :time,
+                :weather,
+                :report_text,
+                :brief_description,
+                :guilty1_data,
+                :guilty2_data,
+                :victim1_data,
+                :victim2_data,
+                :victim3_data,
+                :analysis,
+                :theory,
+                :expert_signature,
+                :expert_title,
+                :pdf_base64
+            )");
+            
+            $stmt->execute([
+                ':user_id' => $userId,
+                ':case_number' => $data['case_number'],
+                ':report_date' => $data['report_date'],
+                ':attachment' => $data['attachment'],
+                ':address' => $data['address'],
+                ':time' => $data['time'],
+                ':weather' => $data['weather'],
+                ':report_text' => $data['report_text'],
+                ':brief_description' => isset($data['brief_description']) ? $data['brief_description'] : '',
+                ':guilty1_data' => $guilty1,
+                ':guilty2_data' => $guilty2,
+                ':victim1_data' => $victim1,
+                ':victim2_data' => $victim2,
+                ':victim3_data' => $victim3,
+                ':analysis' => $data['analysis'],
+                ':theory' => $data['theory'],
+                ':expert_signature' => $data['expert_signature'],
+                ':expert_title' => $data['expert_title'],
+                ':pdf_base64' => $data['pdf_base64']
+            ]);
+            $reportId = $db->lastInsertId();
+            $message = 'گزارش با موفقیت ذخیره شد';
+        }
+
+        echo json_encode(['success' => true, 'message' => $message, 'report_id' => $reportId]);
+
+    } catch (Exception $e) {
+        echo json_encode(['success' => false, 'message' => 'خطا در ذخیره گزارش: ' . $e->getMessage()]);
+    }
+    exit;
+}
+
+if ($action === 'get_accidents') {
+    $stmt = $db->prepare("SELECT id, case_number, report_date, created_at, address, time, expert_signature 
+                          FROM accident_reports WHERE user_id = :user_id ORDER BY created_at DESC");
+    $stmt->execute([':user_id' => $userId]);
+    echo json_encode(['success' => true, 'reports' => $stmt->fetchAll(PDO::FETCH_ASSOC)]);
+    exit;
+}
+
+if ($action === 'get_accident_details') {
+    $reportId = isset($_GET['id']) ? intval($_GET['id']) : 0;
+    if ($reportId == 0) { 
+        echo json_encode(['success' => false, 'message' => 'شناسه گزارش ارسال نشده است']); 
+        exit; 
+    }
+    
+    $stmt = $db->prepare("SELECT * FROM accident_reports WHERE id = :id AND user_id = :user_id");
+    $stmt->execute([':id' => $reportId, ':user_id' => $userId]);
+    $report = $stmt->fetch(PDO::FETCH_ASSOC);
+    
+    if (!$report) { 
+        echo json_encode(['success' => false, 'message' => 'گزارش یافت نشد']); 
+        exit; 
+    }
+    
+    // تبدیل فیلدهای JSON به آرایه - با اسم جدید guilty1_data و ...
+    if (isset($report['guilty1_data'])) {
+        $report['guilty1'] = json_decode($report['guilty1_data'], true);
+    }
+    if (isset($report['guilty2_data'])) {
+        $report['guilty2'] = json_decode($report['guilty2_data'], true);
+    }
+    if (isset($report['victim1_data'])) {
+        $report['victim1'] = json_decode($report['victim1_data'], true);
+    }
+    if (isset($report['victim2_data'])) {
+        $report['victim2'] = json_decode($report['victim2_data'], true);
+    }
+    if (isset($report['victim3_data'])) {
+        $report['victim3'] = json_decode($report['victim3_data'], true);
+    }
+    
+    // حذف فیلدهای دیتای JSON خام تا تداخل نداشته باشه
+    unset($report['guilty1_data']);
+    unset($report['guilty2_data']);
+    unset($report['victim1_data']);
+    unset($report['victim2_data']);
+    unset($report['victim3_data']);
+    
+    echo json_encode(['success' => true, 'report' => $report]);
+    exit;
+}
+
+if ($action === 'delete_accident') {
+    $jsonData = file_get_contents('php://input');
+    $data = json_decode($jsonData, true);
+    $reportId = isset($data['id']) ? intval($data['id']) : 0;
+    
+    if ($reportId == 0) { 
+        echo json_encode(['success' => false, 'message' => 'شناسه گزارش ارسال نشده است']); 
+        exit; 
+    }
+    
+    $stmt = $db->prepare("DELETE FROM accident_reports WHERE id = :id AND user_id = :user_id");
+    $stmt->execute([':id' => $reportId, ':user_id' => $userId]);
+    
+    echo json_encode(
+        $stmt->rowCount() > 0 ? 
+        ['success' => true, 'message' => 'گزارش حذف شد'] : 
+        ['success' => false, 'message' => 'خطا در حذف']
+    );
+    exit;
+}
+// ####################################################################
+// ########## بخش مربوط به فرم تعیین اصالت خودرو ##############
+// ####################################################################
+
+if ($action === 'save_expertise') {
+    $jsonData = file_get_contents('php://input');
+    $data = json_decode($jsonData, true);
+    
+    if (!$data) {
+        echo json_encode(['success' => false, 'message' => 'داده‌های ارسالی نامعتبر است']);
+        exit;
+    }
+
+    $reportId = isset($data['id']) ? intval($data['id']) : 0;
+
+    try {
+        if ($reportId > 0) {
+            $stmt = $db->prepare("UPDATE expertise_reports SET 
+                report_title = :report_title, case_number = :case_number, report_date = :report_date, 
+                attachment = :attachment, report_text = :report_text, opinion_text = :opinion_text, 
+                expert_signature = :expert_signature, expert_title = :expert_title,
+                vehicle_type = :vehicle_type, vehicle_system = :vehicle_system, 
+                vehicle_tip = :vehicle_tip, police_number = :police_number, engine_no = :engine_no, 
+                chassis_no = :chassis_no, color = :color, axles = :axles, model = :model, 
+                pdf_base64 = :pdf_base64
+                WHERE id = :id AND user_id = :user_id");
+                
+            $stmt->execute([
+                ':report_title' => $data['report_title'], ':case_number' => $data['case_number'], 
+                ':report_date' => $data['report_date'], ':attachment' => $data['attachment'], 
+                ':report_text' => $data['report_text'], ':opinion_text' => $data['opinion_text'], 
+                ':expert_signature' => $data['expert_signature'], ':expert_title' => $data['expert_title'],
+                ':vehicle_type' => $data['vehicle_type'], ':vehicle_system' => $data['vehicle_system'], 
+                ':vehicle_tip' => $data['vehicle_tip'], ':police_number' => $data['police_number'], 
+                ':engine_no' => $data['engine_no'], ':chassis_no' => $data['chassis_no'], 
+                ':color' => $data['color'], ':axles' => $data['axles'], ':model' => $data['model'], 
+                ':pdf_base64' => $data['pdf_base64'],
+                ':id' => $reportId, ':user_id' => $userId
+            ]);
+            $message = 'گزارش اصالت با موفقیت ویرایش شد';
+        } else {
+            $stmt = $db->prepare("INSERT INTO expertise_reports (
+                user_id, report_title, case_number, report_date, attachment, report_text, opinion_text,
+                expert_signature, expert_title, vehicle_type, vehicle_system, vehicle_tip, police_number,
+                engine_no, chassis_no, color, axles, model, pdf_base64
+            ) VALUES (
+                :user_id, :report_title, :case_number, :report_date, :attachment, :report_text, :opinion_text,
+                :expert_signature, :expert_title, :vehicle_type, :vehicle_system, :vehicle_tip, :police_number,
+                :engine_no, :chassis_no, :color, :axles, :model, :pdf_base64
+            )");
+            
+            $stmt->execute([
+                ':user_id' => $userId, ':report_title' => $data['report_title'], 
+                ':case_number' => $data['case_number'], ':report_date' => $data['report_date'], 
+                ':attachment' => $data['attachment'], ':report_text' => $data['report_text'], 
+                ':opinion_text' => $data['opinion_text'], ':expert_signature' => $data['expert_signature'], 
+                ':expert_title' => $data['expert_title'],
+                ':vehicle_type' => $data['vehicle_type'], ':vehicle_system' => $data['vehicle_system'], 
+                ':vehicle_tip' => $data['vehicle_tip'], ':police_number' => $data['police_number'], 
+                ':engine_no' => $data['engine_no'], ':chassis_no' => $data['chassis_no'], 
+                ':color' => $data['color'], ':axles' => $data['axles'], ':model' => $data['model'], 
+                ':pdf_base64' => $data['pdf_base64']
+            ]);
+            $reportId = $db->lastInsertId();
+            $message = 'گزارش اصالت با موفقیت ذخیره شد';
+        }
+
+        echo json_encode(['success' => true, 'message' => $message, 'report_id' => $reportId]);
+
+    } catch (Exception $e) {
+        echo json_encode(['success' => false, 'message' => 'خطا در ذخیره گزارش: ' . $e->getMessage()]);
+    }
+    exit;
+}
+
+if ($action === 'get_expertises') {
+    $stmt = $db->prepare("SELECT id, report_title, case_number, report_date, created_at, vehicle_type, expert_signature 
+                          FROM expertise_reports WHERE user_id = :user_id ORDER BY created_at DESC");
+    $stmt->execute([':user_id' => $userId]);
+    echo json_encode(['success' => true, 'reports' => $stmt->fetchAll(PDO::FETCH_ASSOC)]);
+    exit;
+}
+
+if ($action === 'get_expertise_details') {
+    $reportId = isset($_GET['id']) ? intval($_GET['id']) : 0;
+    if ($reportId == 0) { echo json_encode(['success' => false, 'message' => 'شناسه گزارش ارسال نشده است']); exit; }
+    
+    $stmt = $db->prepare("SELECT * FROM expertise_reports WHERE id = :id AND user_id = :user_id");
+    $stmt->execute([':id' => $reportId, ':user_id' => $userId]);
+    $report = $stmt->fetch(PDO::FETCH_ASSOC);
+    
+    if (!$report) { echo json_encode(['success' => false, 'message' => 'گزارش یافت نشد']); exit; }
+    echo json_encode(['success' => true, 'report' => $report]);
+    exit;
+}
+
+if ($action === 'delete_expertise') {
+    $jsonData = file_get_contents('php://input');
+    $data = json_decode($jsonData, true);
+    $reportId = isset($data['id']) ? intval($data['id']) : 0;
+    
+    if ($reportId == 0) { echo json_encode(['success' => false, 'message' => 'شناسه گزارش ارسال نشده است']); exit; }
+    
+    $stmt = $db->prepare("DELETE FROM expertise_reports WHERE id = :id AND user_id = :user_id");
+    $stmt->execute([':id' => $reportId, ':user_id' => $userId]);
+    
+    echo json_encode($stmt->rowCount() > 0 ? ['success' => true, 'message' => 'گزارش حذف شد'] : ['success' => false, 'message' => 'خطا در حذف']);
+    exit;
+}
+// ####################################################################
+// ########## بخش مربوط به فرم کارشناسی تصادفات ##############
+// ####################################################################
+
+if ($action === 'save_accident') {
+    $jsonData = file_get_contents('php://input');
+    $data = json_decode($jsonData, true);
+    
+    if (!$data) {
+        echo json_encode(['success' => false, 'message' => 'داده‌های ارسالی نامعتبر است']);
+        exit;
+    }
+
+    $reportId = isset($data['id']) ? intval($data['id']) : 0;
+
+    // تبدیل آبجکت‌های تودرتو به رشته JSON برای ذخیره در دیتابیس
+    $guilty1 = isset($data['guilty1']) ? json_encode($data['guilty1']) : null;
+    $guilty2 = isset($data['guilty2']) ? json_encode($data['guilty2']) : null;
+    $victim1 = isset($data['victim1']) ? json_encode($data['victim1']) : null;
+    $victim2 = isset($data['victim2']) ? json_encode($data['victim2']) : null;
+    $victim3 = isset($data['victim3']) ? json_encode($data['victim3']) : null;
+    
+    // دریافت report_text - اگر وجود نداشته باشد null می‌شود
+    $reportText = isset($data['report_text']) ? $data['report_text'] : null;
+
+    try {
+        if ($reportId > 0) {
+            // به روز رسانی گزارش - با report_text
+            $stmt = $db->prepare("UPDATE accident_reports SET 
+                case_number = :case_number, 
+                report_date = :report_date, 
+                attachment = :attachment, 
+                address = :address, 
+                time = :time, 
+                weather = :weather, 
+                report_text = :report_text, 
+                guilty1_data = :guilty1, 
+                guilty2_data = :guilty2, 
+                victim1_data = :victim1, 
+                victim2_data = :victim2, 
+                victim3_data = :victim3, 
+                analysis = :analysis, 
+                theory = :theory, 
+                expert_signature = :expert_signature, 
+                pdf_base64 = :pdf_base64
+                WHERE id = :id AND user_id = :user_id");
+                
+            $stmt->execute([
+                ':case_number' => $data['case_number'], 
+                ':report_date' => $data['report_date'], 
+                ':attachment' => $data['attachment'], 
+                ':address' => $data['address'], 
+                ':time' => $data['time'], 
+                ':weather' => $data['weather'], 
+                ':report_text' => $reportText,
+                ':guilty1' => $guilty1, 
+                ':guilty2' => $guilty2, 
+                ':victim1' => $victim1, 
+                ':victim2' => $victim2, 
+                ':victim3' => $victim3, 
+                ':analysis' => $data['analysis'], 
+                ':theory' => $data['theory'], 
+                ':expert_signature' => $data['expert_signature'], 
+                ':pdf_base64' => $data['pdf_base64'],
+                ':id' => $reportId, 
+                ':user_id' => $userId
+            ]);
+            $message = 'گزارش تصادفات با موفقیت ویرایش شد';
+        } else {
+            // ذخیره گزارش جدید - با report_text
+            $stmt = $db->prepare("INSERT INTO accident_reports (
+                user_id, 
+                case_number, 
+                report_date, 
+                attachment, 
+                address, 
+                time, 
+                weather, 
+                report_text, 
+                guilty1_data, 
+                guilty2_data, 
+                victim1_data, 
+                victim2_data, 
+                victim3_data, 
+                analysis, 
+                theory, 
+                expert_signature, 
+                pdf_base64
+            ) VALUES (
+                :user_id, 
+                :case_number, 
+                :report_date, 
+                :attachment, 
+                :address, 
+                :time, 
+                :weather, 
+                :report_text, 
+                :guilty1, 
+                :guilty2, 
+                :victim1, 
+                :victim2, 
+                :victim3, 
+                :analysis, 
+                :theory, 
+                :expert_signature, 
+                :pdf_base64
+            )");
+            
+            $stmt->execute([
+                ':user_id' => $userId, 
+                ':case_number' => $data['case_number'], 
+                ':report_date' => $data['report_date'], 
+                ':attachment' => $data['attachment'], 
+                ':address' => $data['address'], 
+                ':time' => $data['time'], 
+                ':weather' => $data['weather'], 
+                ':report_text' => $reportText,
+                ':guilty1' => $guilty1, 
+                ':guilty2' => $guilty2, 
+                ':victim1' => $victim1, 
+                ':victim2' => $victim2, 
+                ':victim3' => $victim3, 
+                ':analysis' => $data['analysis'], 
+                ':theory' => $data['theory'], 
+                ':expert_signature' => $data['expert_signature'], 
+                ':pdf_base64' => $data['pdf_base64']
+            ]);
+            $reportId = $db->lastInsertId();
+            $message = 'گزارش تصادفات با موفقیت ذخیره شد';
+        }
+
+        echo json_encode(['success' => true, 'message' => $message, 'report_id' => $reportId]);
+
+    } catch (Exception $e) {
+        echo json_encode(['success' => false, 'message' => 'خطا در ذخیره گزارش: ' . $e->getMessage()]);
+    }
+    exit;
+}
+
+if ($action === 'get_accidents') {
+    $stmt = $db->prepare("SELECT id, case_number, report_date, created_at, address, expert_signature 
+                          FROM accident_reports WHERE user_id = :user_id ORDER BY created_at DESC");
+    $stmt->execute([':user_id' => $userId]);
+    echo json_encode(['success' => true, 'reports' => $stmt->fetchAll(PDO::FETCH_ASSOC)]);
+    exit;
+}
+
+if ($action === 'get_accident_details') {
+    $reportId = isset($_GET['id']) ? intval($_GET['id']) : 0;
+    if ($reportId == 0) { 
+        echo json_encode(['success' => false, 'message' => 'شناسه گزارش ارسال نشده است']); 
+        exit; 
+    }
+    
+    $stmt = $db->prepare("SELECT * FROM accident_reports WHERE id = :id AND user_id = :user_id");
+    $stmt->execute([':id' => $reportId, ':user_id' => $userId]);
+    $report = $stmt->fetch(PDO::FETCH_ASSOC);
+    
+    if (!$report) { 
+        echo json_encode(['success' => false, 'message' => 'گزارش یافت نشد']); 
+        exit; 
+    }
+    
+    // تبدیل مجدد فیلدهای JSON به آرایه برای استفاده در اپلیکیشن
+    $report['guilty1'] = json_decode($report['guilty1_data'], true) ?? [];
+    $report['guilty2'] = json_decode($report['guilty2_data'], true) ?? [];
+    $report['victim1'] = json_decode($report['victim1_data'], true) ?? [];
+    $report['victim2'] = json_decode($report['victim2_data'], true) ?? [];
+    $report['victim3'] = json_decode($report['victim3_data'], true) ?? [];
+    
+    // report_text قبلاً در SELECT * وجود دارد
+    
+    echo json_encode(['success' => true, 'report' => $report]);
+    exit;
+}
+
+if ($action === 'delete_accident') {
+    $jsonData = file_get_contents('php://input');
+    $data = json_decode($jsonData, true);
+    $reportId = isset($data['id']) ? intval($data['id']) : 0;
+    
+    if ($reportId == 0) { 
+        echo json_encode(['success' => false, 'message' => 'شناسه گزارش ارسال نشده است']); 
+        exit; 
+    }
+    
+    $stmt = $db->prepare("DELETE FROM accident_reports WHERE id = :id AND user_id = :user_id");
+    $stmt->execute([':id' => $reportId, ':user_id' => $userId]);
+    
+    echo json_encode(
+        $stmt->rowCount() > 0 
+        ? ['success' => true, 'message' => 'گزارش حذف شد'] 
+        : ['success' => false, 'message' => 'خطا در حذف']
+    );
+    exit;
+}
+// ####################################################################
+// ########## دریافت تمام گزارش‌های کاربر برای بایگانی ##############
+// ####################################################################
+
+if ($action === 'get_all_user_reports') {
+    $finalData = [];
+
+    // 1. دریافت گزارش‌های خسارت (تمام فیلدها)
+    $stmt = $db->prepare("SELECT * FROM damage_reports WHERE user_id = :user_id ORDER BY created_at DESC");
+    $stmt->execute([':user_id' => $userId]);
+    $damages = $stmt->fetchAll(PDO::FETCH_ASSOC);
+    foreach ($damages as $d) {
+        $d['type'] = 'خسارت';
+        // حذف فایل PDF از لیست برای سبک شدن بار سرور (فرم خودش دوباره می‌سازد)
+        unset($d['pdf_base64']); 
+        $finalData[] = $d;
+    }
+
+    // 2. دریافت گزارش‌های اصالت (تمام فیلدها)
+    $stmt = $db->prepare("SELECT * FROM expertise_reports WHERE user_id = :user_id ORDER BY created_at DESC");
+    $stmt->execute([':user_id' => $userId]);
+    $expertises = $stmt->fetchAll(PDO::FETCH_ASSOC);
+    foreach ($expertises as $e) {
+        $e['type'] = 'اصالت';
+        unset($e['pdf_base64']);
+        $finalData[] = $e;
+    }
+
+    // 3. دریافت گزارش‌های تصادفات (تمام فیلدها + تبدیل جیسون‌ها)
+    $stmt = $db->prepare("SELECT * FROM accident_reports WHERE user_id = :user_id ORDER BY created_at DESC");
+    $stmt->execute([':user_id' => $userId]);
+    $accidents = $stmt->fetchAll(PDO::FETCH_ASSOC);
+    foreach ($accidents as $a) {
+        $a['type'] = 'تصادفات';
+        // برگرداندن آبجکت‌های تودرتو به حالت آرایه برای فرم فلاتر
+        $a['guilty1'] = json_decode($a['guilty1_data'], true) ?? [];
+        $a['guilty2'] = json_decode($a['guilty2_data'], true) ?? [];
+        $a['victim1'] = json_decode($a['victim1_data'], true) ?? [];
+        $a['victim2'] = json_decode($a['victim2_data'], true) ?? [];
+        $a['victim3'] = json_decode($a['victim3_data'], true) ?? [];
+        unset($a['pdf_base64']);
+        unset($a['guilty1_data'], $a['guilty2_data'], $a['victim3_data'], $a['victim1_data'], $a['victim2_data']); // پاکسازی فیلدهای اضافه دیتابیس
+        $finalData[] = $a;
+    }
+
+    // مرتب‌سازی نهایی بر اساس تاریخ ایجاد (نزولی - جدیدترین اول)
+    usort($finalData, function($a, $b) {
+        return strtotime($b['created_at']) - strtotime($a['created_at']);
+    });
+
+    echo json_encode(['success' => true, 'data' => $finalData]);
+    exit;
+}
+// ============================================================
+// ✅ کد جدید uploadImage با پشتیبانی از is_public
+// ============================================================
+if ($action === 'uploadImage') {
+    $vehicleName = $_POST['vehicle_name'] ?? '';
+    $description = $_POST['description'] ?? '';
+    $isPublic = $isAdmin ? 1 : 0;
+    
+    if (empty($vehicleName) || !isset($_FILES['image']) || $_FILES['image']['error'] !== UPLOAD_ERR_OK) {
+        echo json_encode(['success' => false, 'message' => 'لطفاً نام خودرو و تصویر را انتخاب کنید']);
+        exit;
+    }
+    
+    // ✅ تشخیص mime_type از فایل
+    $finfo = finfo_open(FILEINFO_MIME_TYPE);
+    $mimeType = finfo_file($finfo, $_FILES['image']['tmp_name']);
+    finfo_close($finfo);
+    
+    // ✅ لیست فرمت‌های مجاز
+    $allowedTypes = ['image/jpeg', 'image/png', 'image/gif', 'image/webp'];
+    
+    // ✅ اگر mime_type برابر image/jpg بود، به image/jpeg تبدیل کنید
+    if ($mimeType === 'image/jpg') {
+        $mimeType = 'image/jpeg';
+    }
+    
+    // ✅ بررسی فرمت
+    if (!in_array($mimeType, $allowedTypes)) {
+        echo json_encode(['success' => false, 'message' => 'فرمت فایل مجاز نیست. فقط JPEG، PNG، GIF، WEBP مجاز است']);
+        exit;
+    }
+    
+    // ✅ محدودیت تعداد تصاویر برای کاربران عادی (250 تصویر)
+    if (!$isAdmin) {
+        $stmt = $db->prepare("SELECT COUNT(*) as count FROM vehicle_media WHERE created_by = :user_id");
+        $stmt->execute([':user_id' => $userId]);
+        $result = $stmt->fetch();
+        
+        if ($result['count'] >= 250) {
+            echo json_encode(['success' => false, 'message' => 'شما به حداکثر تعداد مجاز تصاویر (250 تصویر) رسیده‌اید']);
+            exit;
+        }
+    }
+    
+    // ✅ محدودیت حجم 250 کیلوبایت
+    $maxFileSize = 250 * 1024; // 250 KB
+    if ($_FILES['image']['size'] > $maxFileSize) {
+        echo json_encode(['success' => false, 'message' => 'حجم تصویر بیشتر از 250 کیلوبایت است']);
+        exit;
+    }
+    
+    // ✅ ذخیره فایل
+    $ext = pathinfo($_FILES['image']['name'], PATHINFO_EXTENSION);
+    $filename = date('Ymd_His') . '_' . uniqid() . '.' . $ext;
+    $uploadFile = VEHICLE_MEDIA_DIR . $filename;
+    $webPath = '/uploads/vehicle_media/' . $filename;
+    
+    if (move_uploaded_file($_FILES['image']['tmp_name'], $uploadFile)) {
+        $stmt = $db->prepare("INSERT INTO vehicle_media (
+            vehicle_name, description, file_path, original_name, 
+            mime_type, file_size, created_by, created_at, is_public
+        ) VALUES (
+            :vehicle_name, :description, :file_path, :original_name, 
+            :mime_type, :file_size, :created_by, :created_at, :is_public
+        )");
+        $stmt->execute([
+            ':vehicle_name' => $vehicleName,
+            ':description' => $description,
+            ':file_path' => $webPath,
+            ':original_name' => $_FILES['image']['name'],
+            ':mime_type' => $mimeType,
+            ':file_size' => $_FILES['image']['size'],
+            ':created_by' => $userId,
+            ':created_at' => date('Y-m-d H:i:s'),
+            ':is_public' => $isPublic
+        ]);
+        echo json_encode(['success' => true, 'message' => 'تصویر با موفقیت آپلود شد']);
+    } else {
+        echo json_encode(['success' => false, 'message' => 'خطا در آپلود تصویر']);
+    }
+    exit;
+}
+// ============================================================
+// ذخیره خودروی تایید نشده (پشتیبانی از GET و POST) با is_public
+// ============================================================
+if ($action === 'save_unverified_car') {
+    // دریافت داده‌ها از GET یا POST
+    if ($_SERVER['REQUEST_METHOD'] === 'GET') {
+        $inspectionDate = isset($_GET['inspection_date']) ? trim($_GET['inspection_date']) : '';
+        $location = isset($_GET['location']) ? trim($_GET['location']) : '';
+        $carName = isset($_GET['car_name']) ? trim($_GET['car_name']) : '';
+        $carModel = isset($_GET['car_model']) ? trim($_GET['car_model']) : '';
+        $carColor = isset($_GET['car_color']) ? trim($_GET['car_color']) : '';
+        $policeNumber = isset($_GET['police_number']) ? trim($_GET['police_number']) : '';
+        $engineNumber = isset($_GET['engine_number']) ? trim($_GET['engine_number']) : '';
+        $chassisNumber = isset($_GET['chassis_number']) ? trim($_GET['chassis_number']) : '';
+        $expertName = isset($_GET['expert_name']) ? trim($_GET['expert_name']) : '';
+        $expertPhone = isset($_GET['expert_phone']) ? trim($_GET['expert_phone']) : '';
+        $description = isset($_GET['description']) ? trim($_GET['description']) : '';
+        $id = isset($_GET['id']) ? intval($_GET['id']) : 0;
+        // ✅ دریافت is_public
+        $isPublic = $isAdmin ? 1 : 0;
+    } else {
+        $input = json_decode(file_get_contents('php://input'), true);
+        if ($input) {
+            $inspectionDate = isset($input['inspection_date']) ? trim($input['inspection_date']) : '';
+            $location = isset($input['location']) ? trim($input['location']) : '';
+            $carName = isset($input['car_name']) ? trim($input['car_name']) : '';
+            $carModel = isset($input['car_model']) ? trim($input['car_model']) : '';
+            $carColor = isset($input['car_color']) ? trim($input['car_color']) : '';
+            $policeNumber = isset($input['police_number']) ? trim($input['police_number']) : '';
+            $engineNumber = isset($input['engine_number']) ? trim($input['engine_number']) : '';
+            $chassisNumber = isset($input['chassis_number']) ? trim($input['chassis_number']) : '';
+            $expertName = isset($input['expert_name']) ? trim($input['expert_name']) : '';
+            $expertPhone = isset($input['expert_phone']) ? trim($input['expert_phone']) : '';
+            $description = isset($input['description']) ? trim($input['description']) : '';
+            $id = isset($input['id']) ? intval($input['id']) : 0;
+            $isPublic = $isAdmin ? 1 : 0;
+        } else {
+            $inspectionDate = isset($_POST['inspection_date']) ? trim($_POST['inspection_date']) : '';
+            $location = isset($_POST['location']) ? trim($_POST['location']) : '';
+            $carName = isset($_POST['car_name']) ? trim($_POST['car_name']) : '';
+            $carModel = isset($_POST['car_model']) ? trim($_POST['car_model']) : '';
+            $carColor = isset($_POST['car_color']) ? trim($_POST['car_color']) : '';
+            $policeNumber = isset($_POST['police_number']) ? trim($_POST['police_number']) : '';
+            $engineNumber = isset($_POST['engine_number']) ? trim($_POST['engine_number']) : '';
+            $chassisNumber = isset($_POST['chassis_number']) ? trim($_POST['chassis_number']) : '';
+            $expertName = isset($_POST['expert_name']) ? trim($_POST['expert_name']) : '';
+            $expertPhone = isset($_POST['expert_phone']) ? trim($_POST['expert_phone']) : '';
+            $description = isset($_POST['description']) ? trim($_POST['description']) : '';
+            $id = isset($_POST['id']) ? intval($_POST['id']) : 0;
+            $isPublic = $isAdmin ? 1 : 0;
+        }
+    }
+    
+    // اعتبارسنجی
+    if (empty($carName)) {
+        echo json_encode(['success' => false, 'message' => 'لطفاً نام خودرو را وارد کنید']);
+        exit;
+    }
+    
+    if (empty($location)) {
+        echo json_encode(['success' => false, 'message' => 'لطفاً محل بازدید را وارد کنید']);
+        exit;
+    }
+    
+    $now = date('Y-m-d H:i:s');
+    
+    try {
+        if ($id > 0) {
+            // ویرایش - ✅ اضافه کردن is_public
+            $sql = "UPDATE unverified_cars SET 
+                inspection_date = :inspection_date,
+                location = :location,
+                car_name = :car_name,
+                car_model = :car_model,
+                car_color = :car_color,
+                police_number = :police_number,
+                engine_number = :engine_number,
+                chassis_number = :chassis_number,
+                expert_name = :expert_name,
+                expert_phone = :expert_phone,
+                description = :description,
+                is_public = :is_public,
+                updated_at = :updated_at
+                WHERE id = :id AND created_by = :user_id";
+            
+            $stmt = $db->prepare($sql);
+            $stmt->execute([
+                ':inspection_date' => $inspectionDate,
+                ':location' => $location,
+                ':car_name' => $carName,
+                ':car_model' => $carModel,
+                ':car_color' => $carColor,
+                ':police_number' => $policeNumber,
+                ':engine_number' => $engineNumber,
+                ':chassis_number' => $chassisNumber,
+                ':expert_name' => $expertName,
+                ':expert_phone' => $expertPhone,
+                ':description' => $description,
+                ':is_public' => $isAdmin ? 1 : 0,
+                ':updated_at' => $now,
+                ':id' => $id,
+                ':user_id' => $userId
+            ]);
+            
+            if ($stmt->rowCount() > 0) {
+                echo json_encode(['success' => true, 'message' => 'اطلاعات با موفقیت ویرایش شد']);
+            } else {
+                echo json_encode(['success' => false, 'message' => 'خطا در ویرایش یا شما دسترسی ندارید']);
+            }
+        } else {
+            // ثبت جدید - ✅ اضافه کردن is_public
+            $sql = "INSERT INTO unverified_cars (
+                inspection_date, location, car_name, car_model, car_color,
+                police_number, engine_number, chassis_number, expert_name, expert_phone,
+                description, created_by, created_by_username, created_at, updated_at, is_verified, is_public
+            ) VALUES (
+                :inspection_date, :location, :car_name, :car_model, :car_color,
+                :police_number, :engine_number, :chassis_number, :expert_name, :expert_phone,
+                :description, :created_by, :created_by_username, :created_at, :updated_at, :is_verified, :is_public
+            )";
+            
+            $stmt = $db->prepare($sql);
+            $stmt->execute([
+                ':inspection_date' => $inspectionDate,
+                ':location' => $location,
+                ':car_name' => $carName,
+                ':car_model' => $carModel,
+                ':car_color' => $carColor,
+                ':police_number' => $policeNumber,
+                ':engine_number' => $engineNumber,
+                ':chassis_number' => $chassisNumber,
+                ':expert_name' => $expertName,
+                ':expert_phone' => $expertPhone,
+                ':description' => $description,
+                ':created_by' => $userId,
+                ':created_by_username' => $currentUser,
+                ':created_at' => $now,
+                ':updated_at' => $now,
+                ':is_verified' => 0,
+                ':is_public' => $isAdmin ? 1 : 0
+            ]);
+            
+            $newId = $db->lastInsertId();
+            echo json_encode(['success' => true, 'message' => 'خودرو با موفقیت ثبت شد', 'id' => $newId]);
+        }
+    } catch (PDOException $e) {
+        echo json_encode(['success' => false, 'message' => 'خطا در ذخیره اطلاعات: ' . $e->getMessage()]);
+    }
+    exit;
+}
+
+// ============================================================
+// دریافت لیست خودروهای تایید نشده
+// ============================================================
+if ($action === 'getUnverifiedCars') {
+    if ($isAdmin) {
+        $stmt = $db->prepare("SELECT * FROM unverified_cars WHERE is_verified = 0 ORDER BY id DESC");
+        $stmt->execute();
+    } else {
+        $stmt = $db->prepare("SELECT * FROM unverified_cars WHERE is_verified = 0 AND created_by = :user_id ORDER BY id DESC");
+        $stmt->execute([':user_id' => $userId]);
+    }
+    $cars = $stmt->fetchAll(PDO::FETCH_ASSOC);
+    foreach ($cars as &$car) { unset($car['expert_phone']); }
+    unset($car);
+    
+    echo json_encode(['success' => true, 'data' => $cars]);
+    exit;
+}
+
+// ============================================================
+// حذف خودروی تایید نشده (فقط کاربر ثبت کننده یا ادمین)
+// ============================================================
+if ($action === 'deleteUnverifiedCar') {
+    $id = isset($_POST['id']) ? intval($_POST['id']) : 0;
+    
+    if ($id <= 0) {
+        echo json_encode(['success' => false, 'message' => 'شناسه خودرو نامعتبر است']);
+        exit;
+    }
+    
+    try {
+        if ($isAdmin) {
+            // ادمین می‌تواند هر خودرویی را حذف کند
+            $sql = "DELETE FROM unverified_cars WHERE id = :id";
+            $stmt = $db->prepare($sql);
+            $stmt->execute([':id' => $id]);
+        } else {
+            // کاربر عادی فقط می‌تواند خودروهای خودش را حذف کند
+            $sql = "DELETE FROM unverified_cars WHERE id = :id AND created_by = :user_id";
+            $stmt = $db->prepare($sql);
+            $stmt->execute([':id' => $id, ':user_id' => $userId]);
+        }
+        
+        if ($stmt->rowCount() > 0) {
+            echo json_encode(['success' => true, 'message' => 'خودرو با موفقیت حذف شد']);
+        } else {
+            echo json_encode(['success' => false, 'message' => 'خطا در حذف خودرو یا شما دسترسی ندارید']);
+        }
+    } catch (PDOException $e) {
+        echo json_encode(['success' => false, 'message' => 'خطا در حذف: ' . $e->getMessage()]);
+    }
+    exit;
+}
+
+// ============================================================
+// ########## بخش دانستنی‌ها - تکمیل شده ##############
+// ============================================================
+
+if ($action === 'delete_knowledge') {
+    // پشتیبانی از هر دو روش JSON و POST
+    $id = 0;
+    
+    // ابتدا بررسی کن آیا داده از طریق JSON آمده
+    $jsonData = file_get_contents('php://input');
+    $data = json_decode($jsonData, true);
+    
+    if ($data && isset($data['id'])) {
+        $id = intval($data['id']);
+    } else {
+        // اگر از طریق POST ساده آمده
+        $id = isset($_POST['id']) ? intval($_POST['id']) : 0;
+    }
+    
+    if ($id <= 0) {
+        echo json_encode(['success' => false, 'message' => 'شناسه نامعتبر است']);
+        exit;
+    }
+    
+    try {
+        if ($isAdmin) {
+            $stmt = $db->prepare("DELETE FROM knowledge WHERE id = :id");
+            $stmt->execute([':id' => $id]);
+        } else {
+            $stmt = $db->prepare("DELETE FROM knowledge WHERE id = :id AND user_id = :user_id");
+            $stmt->execute([':id' => $id, ':user_id' => $userId]);
+        }
+        
+        if ($stmt->rowCount() > 0) {
+            echo json_encode(['success' => true, 'message' => 'دانستنی با موفقیت حذف شد']);
+        } else {
+            echo json_encode(['success' => false, 'message' => 'خطا در حذف یا شما دسترسی ندارید']);
+        }
+    } catch (PDOException $e) {
+        echo json_encode(['success' => false, 'message' => 'خطا در حذف: ' . $e->getMessage()]);
+    }
+    exit;
+}
+
+if ($action === 'get_knowledge_list') {
+    $page = isset($_GET['page']) ? intval($_GET['page']) : 1;
+    $limit = isset($_GET['limit']) ? intval($_GET['limit']) : 20;
+    $offset = ($page - 1) * $limit;
+    $category = isset($_GET['category']) ? trim($_GET['category']) : '';
+    $search = isset($_GET['search']) ? trim($_GET['search']) : '';
+    $filter = isset($_GET['filter']) ? trim($_GET['filter']) : '';
+    
+    try {
+        $whereClause = "";
+        $params = [];
+        
+        // ساخت شرط WHERE
+        $conditions = [];
+        
+        // فیلتر مقالات من
+        if ($filter === 'my' && $userId) {
+            $conditions[] = "k.user_id = " . intval($userId);
+        }
+        
+        // شرط دسته‌بندی
+        if (!empty($category) && $category !== 'همه') {
+            $conditions[] = "k.category = '" . addslashes($category) . "'";
+        }
+        
+        // شرط جستجو
+        if (!empty($search)) {
+            $searchEscaped = addslashes($search);
+            $conditions[] = "(k.title LIKE '%$searchEscaped%' OR k.content LIKE '%$searchEscaped%' OR k.tags LIKE '%$searchEscaped%')";
+        }
+        
+        // پیش‌نویس‌های کاربر فقط برای خودش و مدیران قابل مشاهده‌اند.
+        if ($isAdmin) {
+            // مدیر همه وضعیت‌ها را می‌بیند.
+        } else {
+            $conditions[] = "(k.status = 'approved' OR k.user_id = " . intval($userId) . ")";
+        }
+        
+        if (!empty($conditions)) {
+            $whereClause = "WHERE " . implode(" AND ", $conditions);
+        }
+        
+        // ============================================================
+        // ✅ دریافت تعداد کل
+        // ============================================================
+        $countSql = "SELECT COUNT(*) as total FROM knowledge k $whereClause";
+        $stmt = $db->prepare($countSql);
+        $stmt->execute();
+        $total = $stmt->fetch()['total'];
+        
+        // ============================================================
+        // ✅ دریافت داده‌ها با استفاده از prepared statement برای limit و offset
+        // ============================================================
+        $sql = "SELECT k.*, 
+                (SELECT COUNT(*) FROM knowledge_likes WHERE knowledge_id = k.id) as like_count,
+                (SELECT COUNT(*) FROM knowledge_views WHERE knowledge_id = k.id) as view_count,
+                (SELECT COUNT(*) FROM knowledge_likes WHERE knowledge_id = k.id AND user_id = :user_id_param) as user_liked
+                FROM knowledge k
+                $whereClause
+                ORDER BY k.created_at DESC
+                LIMIT :limit OFFSET :offset";
+        
+        $stmt = $db->prepare($sql);
+        $stmt->bindValue(':user_id_param', $userId, PDO::PARAM_INT);
+        $stmt->bindValue(':limit', $limit, PDO::PARAM_INT);
+        $stmt->bindValue(':offset', $offset, PDO::PARAM_INT);
+        $stmt->execute();
+        
+        $knowledge = $stmt->fetchAll(PDO::FETCH_ASSOC);
+        
+        echo json_encode([
+            'success' => true,
+            'data' => $knowledge,
+            'total' => $total,
+            'page' => $page,
+            'limit' => $limit,
+            'total_pages' => ceil($total / $limit)
+        ]);
+        
+    } catch (PDOException $e) {
+        echo json_encode(['success' => false, 'message' => 'خطا در دریافت اطلاعات: ' . $e->getMessage()]);
+    }
+    exit;
+}
+
+// دریافت دسته‌بندی‌ها
+if ($action === 'get_knowledge_categories') {
+    try {
+        $stmt = $db->prepare("SELECT DISTINCT category FROM knowledge WHERE status = 'approved' ORDER BY category");
+        $stmt->execute();
+        $categories = $stmt->fetchAll(PDO::FETCH_COLUMN);
+        
+        $defaultCategories = ['عمومی', 'آموزشی', 'فنی', 'قوانین', 'اخبار', 'بیمه', 'خرید و فروش', 'تعمیرات', 'ایمنی', 'تکنولوژی'];
+        $allCategories = array_unique(array_merge($defaultCategories, $categories));
+        sort($allCategories);
+        
+        echo json_encode(['success' => true, 'data' => $allCategories]);
+    } catch (Exception $e) {
+        $defaultCategories = ['عمومی', 'آموزشی', 'فنی', 'قوانین', 'اخبار', 'بیمه', 'خرید و فروش', 'تعمیرات', 'ایمنی', 'تکنولوژی'];
+        echo json_encode(['success' => true, 'data' => $defaultCategories]);
+    }
+    exit;
+}
+
+// ذخیره دانستنی (با پشتیبانی از فیلدهای جدید)
+if ($action === 'save_knowledge') {
+    $jsonData = file_get_contents('php://input');
+    $data = json_decode($jsonData, true);
+    
+    if (!$data) {
+        echo json_encode(['success' => false, 'message' => 'داده‌های ارسالی نامعتبر است']);
+        exit;
+    }
+
+    $knowledgeId = isset($data['id']) ? intval($data['id']) : 0;
+    $title = trim($data['title'] ?? '');
+    $content = trim($data['content'] ?? '');
+    $category = trim($data['category'] ?? 'عمومی');
+    $tags = trim($data['tags'] ?? '');
+    $imageUrl = trim($data['image_url'] ?? '');
+    $userDisplayName = trim($data['user_display_name'] ?? '');
+    $hideName = isset($data['hide_name']) ? intval($data['hide_name']) : 0;
+
+    if (empty($title)) {
+        echo json_encode(['success' => false, 'message' => 'لطفاً عنوان دانستنی را وارد کنید']);
+        exit;
+    }
+    if (empty($content)) {
+        echo json_encode(['success' => false, 'message' => 'لطفاً متن دانستنی را وارد کنید']);
+        exit;
+    }
+
+    $now = date('Y-m-d H:i:s');
+    $userName = $currentUser ?? 'کاربر';
+    
+    // تعیین نام نمایشی
+    if (!empty($userDisplayName) && $hideName == 0) {
+        $displayName = $userDisplayName;
+    } else if ($hideName == 1) {
+        $displayName = 'کاربر ناشناس';
+    } else {
+        $displayName = $userName;
+    }
+
+    try {
+        if ($knowledgeId > 0) {
+            // ویرایش
+            $stmt = $db->prepare("UPDATE knowledge SET 
+                title = :title, 
+                content = :content, 
+                category = :category, 
+                tags = :tags, 
+                image_url = :image_url,
+                user_display_name = :user_display_name,
+                hide_name = :hide_name,
+                updated_at = :updated_at,
+                status = :status
+                WHERE id = :id AND user_id = :user_id");
+                
+            $stmt->execute([
+                ':title' => $title,
+                ':content' => $content,
+                ':category' => $category,
+                ':tags' => $tags,
+                ':image_url' => $imageUrl,
+                ':user_display_name' => $displayName,
+                ':hide_name' => $hideName,
+                ':updated_at' => $now,
+                ':status' => $isAdmin ? 'approved' : 'pending',
+                ':id' => $knowledgeId,
+                ':user_id' => $userId
+            ]);
+            
+            if ($stmt->rowCount() > 0) {
+                echo json_encode(['success' => true, 'message' => 'دانستنی با موفقیت ویرایش شد']);
+            } else {
+                echo json_encode(['success' => false, 'message' => 'خطا در ویرایش یا شما دسترسی ندارید']);
+            }
+        } else {
+            // ثبت جدید
+            $stmt = $db->prepare("INSERT INTO knowledge (
+                user_id, user_name, user_display_name, hide_name, title, content, category, tags, image_url, status, created_at, updated_at
+            ) VALUES (
+                :user_id, :user_name, :user_display_name, :hide_name, :title, :content, :category, :tags, :image_url, :status, :created_at, :updated_at
+            )");
+            
+            $stmt->execute([
+                ':user_id' => $userId,
+                ':user_name' => $userName,
+                ':user_display_name' => $displayName,
+                ':hide_name' => $hideName,
+                ':title' => $title,
+                ':content' => $content,
+                ':category' => $category,
+                ':tags' => $tags,
+                ':image_url' => $imageUrl,
+                ':status' => $isAdmin ? 'approved' : 'pending',
+                ':created_at' => $now,
+                ':updated_at' => $now
+            ]);
+            
+            $newId = $db->lastInsertId();
+            echo json_encode(['success' => true, 'message' => 'دانستنی با موفقیت ثبت شد', 'id' => $newId]);
+        }
+    } catch (PDOException $e) {
+        echo json_encode(['success' => false, 'message' => 'خطا در ذخیره اطلاعات: ' . $e->getMessage()]);
+    }
+    exit;
+}
+
+if ($action === 'update_knowledge_status') {
+    if (!$isAdmin) { echo json_encode(['success' => false, 'message' => 'دسترسی غیرمجاز']); exit; }
+    $id = intval($_POST['id'] ?? 0);
+    $status = ($_POST['status'] ?? '') === 'approved' ? 'approved' : 'pending';
+    $stmt = $db->prepare("UPDATE knowledge SET status = :status, updated_at = :updated_at WHERE id = :id");
+    $stmt->execute([':status' => $status, ':updated_at' => date('Y-m-d H:i:s'), ':id' => $id]);
+    echo json_encode(['success' => $stmt->rowCount() > 0, 'message' => 'وضعیت انتشار به‌روزرسانی شد']);
+    exit;
+}
+
+// لایک کردن دانستنی
+if ($action === 'like_knowledge') {
+    $jsonData = file_get_contents('php://input');
+    $data = json_decode($jsonData, true);
+    $id = isset($data['id']) ? intval($data['id']) : 0;
+    
+    if ($id <= 0) {
+        echo json_encode(['success' => false, 'message' => 'شناسه نامعتبر است']);
+        exit;
+    }
+    
+    try {
+        $stmt = $db->prepare("SELECT id FROM knowledge_likes WHERE knowledge_id = :knowledge_id AND user_id = :user_id");
+        $stmt->execute([':knowledge_id' => $id, ':user_id' => $userId]);
+        $existing = $stmt->fetch();
+        
+        if ($existing) {
+            $stmt = $db->prepare("DELETE FROM knowledge_likes WHERE knowledge_id = :knowledge_id AND user_id = :user_id");
+            $stmt->execute([':knowledge_id' => $id, ':user_id' => $userId]);
+            $liked = false;
+            $message = 'لایک برداشته شد';
+        } else {
+            $stmt = $db->prepare("INSERT INTO knowledge_likes (knowledge_id, user_id) VALUES (:knowledge_id, :user_id)");
+            $stmt->execute([':knowledge_id' => $id, ':user_id' => $userId]);
+            $liked = true;
+            $message = 'لایک اضافه شد';
+        }
+        
+        $stmt = $db->prepare("SELECT COUNT(*) as count FROM knowledge_likes WHERE knowledge_id = :knowledge_id");
+        $stmt->execute([':knowledge_id' => $id]);
+        $likeCount = $stmt->fetch()['count'];
+        
+        echo json_encode([
+            'success' => true,
+            'message' => $message,
+            'liked' => $liked,
+            'like_count' => $likeCount
+        ]);
+        
+    } catch (PDOException $e) {
+        echo json_encode(['success' => false, 'message' => 'خطا: ' . $e->getMessage()]);
+    }
+    exit;
+}
+
+// دریافت جزئیات دانستنی
+if ($action === 'get_knowledge_detail') {
+    $id = isset($_GET['id']) ? intval($_GET['id']) : 0;
+    
+    if ($id <= 0) {
+        echo json_encode(['success' => false, 'message' => 'شناسه نامعتبر است']);
+        exit;
+    }
+    
+    try {
+        // ثبت بازدید
+        $ip = $_SERVER['REMOTE_ADDR'] ?? null;
+        if ($userId) {
+            $checkStmt = $db->prepare("SELECT id FROM knowledge_views WHERE knowledge_id = :knowledge_id AND user_id = :user_id");
+            $checkStmt->execute([':knowledge_id' => $id, ':user_id' => $userId]);
+            if (!$checkStmt->fetch()) {
+                $stmt = $db->prepare("INSERT INTO knowledge_views (knowledge_id, user_id, ip_address) VALUES (:knowledge_id, :user_id, :ip_address)");
+                $stmt->execute([':knowledge_id' => $id, ':user_id' => $userId, ':ip_address' => $ip]);
+            }
+        }
+        
+        $stmt = $db->prepare("SELECT k.*, 
+                (SELECT COUNT(*) FROM knowledge_likes WHERE knowledge_id = k.id) as like_count,
+                (SELECT COUNT(*) FROM knowledge_views WHERE knowledge_id = k.id) as view_count,
+                (SELECT COUNT(*) FROM knowledge_likes WHERE knowledge_id = k.id AND user_id = :user_id_param) as user_liked
+                FROM knowledge k
+                WHERE k.id = :id AND (k.status = 'approved' OR k.user_id = :owner_id OR :is_admin = 1)");
+        $stmt->execute([':id' => $id, ':user_id_param' => $userId, ':owner_id' => $userId, ':is_admin' => $isAdmin ? 1 : 0]);
+        $knowledge = $stmt->fetch(PDO::FETCH_ASSOC);
+        
+        if (!$knowledge) {
+            echo json_encode(['success' => false, 'message' => 'دانستنی یافت نشد']);
+            exit;
+        }
+        
+        echo json_encode(['success' => true, 'data' => $knowledge]);
+        
+    } catch (PDOException $e) {
+        echo json_encode(['success' => false, 'message' => 'خطا در دریافت اطلاعات: ' . $e->getMessage()]);
+    }
+    exit;
+}
+// ============================================================
+// دریافت لیست خودروهای تایید نشده
+// ============================================================
+if ($action === 'getUnverifiedCars') {
+    // فقط ادمین می‌تواند این لیست را ببیند
+    if (!$isAdmin) {
+        echo json_encode(['success' => false, 'message' => 'دسترسی غیرمجاز']);
+        exit;
+    }
+    
+    try {
+        // ✅ نمایش همه خودروها برای ادمین
+        $sql = "SELECT * FROM unverified_cars WHERE is_verified = 0 ORDER BY id DESC";
+        $stmt = $db->prepare($sql);
+        $stmt->execute();
+        $cars = $stmt->fetchAll(PDO::FETCH_ASSOC);
+        
+        echo json_encode(['success' => true, 'data' => $cars]);
+    } catch (PDOException $e) {
+        echo json_encode(['success' => false, 'message' => 'خطا در دریافت اطلاعات: ' . $e->getMessage()]);
+    }
+    exit;
+}
+// ============================================================
+// تغییر وضعیت نمایش خودروی تایید نشده (فقط ادمین)
+// ============================================================
+if ($action === 'updateCarVisibility') {
+    if (!$isAdmin) {
+        echo json_encode(['success' => false, 'message' => 'دسترسی غیرمجاز']);
+        exit;
+    }
+    
+    $id = isset($_POST['id']) ? intval($_POST['id']) : 0;
+    $isPublic = isset($_POST['is_public']) ? intval($_POST['is_public']) : 1;
+    
+    if ($id <= 0) {
+        echo json_encode(['success' => false, 'message' => 'شناسه خودرو نامعتبر است']);
+        exit;
+    }
+    
+    try {
+        $stmt = $db->prepare("UPDATE unverified_cars SET is_public = :is_public, updated_at = :updated_at WHERE id = :id");
+        $stmt->execute([
+            ':is_public' => $isPublic,
+            ':updated_at' => date('Y-m-d H:i:s'),
+            ':id' => $id
+        ]);
+        
+        if ($stmt->rowCount() > 0) {
+            echo json_encode(['success' => true, 'message' => 'وضعیت نمایش با موفقیت تغییر کرد']);
+        } else {
+            echo json_encode(['success' => false, 'message' => 'خودرو یافت نشد']);
+        }
+    } catch (PDOException $e) {
+        echo json_encode(['success' => false, 'message' => 'خطا در تغییر وضعیت: ' . $e->getMessage()]);
+    }
+    exit;
+}
+echo json_encode(['success' => false, 'message' => 'اکشن نامعتبر']);
+exit;
+?>

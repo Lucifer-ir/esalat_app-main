@@ -31,6 +31,7 @@ class _SubscriptionScreenState extends State<SubscriptionScreen> {
   
   int _monthlyPriceValue = 0;
   int _appPriceValue = 0;
+  int _subscriptionMonths = 1;
   
   File? _receiptImage;
   final ImagePicker _picker = ImagePicker();
@@ -198,7 +199,7 @@ class _SubscriptionScreenState extends State<SubscriptionScreen> {
   }
 
   String _getTotalPrice() {
-    int total = _monthlyPriceValue;
+    int total = _monthlyPriceValue * _subscriptionMonths;
     if (!_isAppPurchased) {
       total += _appPriceValue;
     }
@@ -252,12 +253,14 @@ class _SubscriptionScreenState extends State<SubscriptionScreen> {
         fields = {
           'vehicle_name': 'خرید برنامه + تمدید اشتراک',
           'description': 'خرید برنامه و تمدید اشتراک توسط $phone',
+          'months': _subscriptionMonths.toString(),
         };
       } else {
         url = '$_apiUrl?action=submitReceipt';
         fields = {
-          'vehicle_name': 'اشتراک ماهانه',
-          'description': 'تمدید اشتراک توسط $phone',
+          'vehicle_name': _subscriptionMonths == 3 ? 'اشتراک سه ماهه' : 'اشتراک ماهانه',
+          'description': 'تمدید اشتراک ${_subscriptionMonths} ماهه توسط $phone',
+          'months': _subscriptionMonths.toString(),
         };
       }
 
@@ -403,13 +406,25 @@ class _SubscriptionScreenState extends State<SubscriptionScreen> {
                             ),
                             const SizedBox(height: 8),
                             Text(
-                              _monthlyPrice, 
+                              _formatPrice((_monthlyPriceValue * _subscriptionMonths).toString()), 
                               style: const TextStyle(
                                 fontFamily: 'Peyda', 
                                 color: Colors.white, 
                                 fontWeight: FontWeight.w800, 
                                 fontSize: 24
                               )
+                            ),
+                            const SizedBox(height: 12),
+                            DropdownButton<int>(
+                              value: _subscriptionMonths,
+                              dropdownColor: AppColors.primary,
+                              style: const TextStyle(fontFamily: 'Peyda', color: Colors.white),
+                              underline: const SizedBox.shrink(),
+                              items: const [
+                                DropdownMenuItem(value: 1, child: Text('اشتراک یک ماهه')),
+                                DropdownMenuItem(value: 3, child: Text('اشتراک سه ماهه')),
+                              ],
+                              onChanged: (value) { if (value != null) setState(() => _subscriptionMonths = value); },
                             ),
                             
                             if (!_isAppPurchased && _appPrice != 'تنظیم نشده' && _appPrice != '...') ...[

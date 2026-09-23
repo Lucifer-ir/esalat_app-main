@@ -64,3 +64,4 @@ flutter:
   assets:
     - assets/animation/
     - assets/fonts/
+    - assets/car_sale_contract.html

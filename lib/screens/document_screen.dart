@@ -9,7 +9,6 @@ import 'package:cached_network_image/cached_network_image.dart';
 import 'package:shimmer/shimmer.dart';
 import 'package:url_launcher/url_launcher.dart';
 import 'package:image_picker/image_picker.dart';
-import 'package:share_plus/share_plus.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:dio/dio.dart';
 import '../core/app_theme.dart';
@@ -916,13 +915,6 @@ class _DocumentScreenState extends State<DocumentScreen> {
                     spacing: 6,
                     runSpacing: 6,
                     children: [
-                      _buildActionButton(
-                        label: 'اشتراک',
-                        icon: Icons.share_outlined,
-                        color: const Color(0xFF2457A8),
-                        isDark: isDark,
-                        onTap: () => _shareDocument(doc),
-                      ),
                       if (fullImageUrl.isNotEmpty)
                         _buildActionButton(
                           label: 'مشاهده',

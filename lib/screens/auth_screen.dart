@@ -67,7 +67,7 @@ class _AuthScreenState extends State<AuthScreen> {
         if (success && mounted) {
           Navigator.pushReplacement(
             context,
-            MaterialPageRoute(builder: (_) => HomeScreen(themeNotifier: themeNotifier)),
+            MaterialPageRoute(settings: const RouteSettings(name: '/home'), builder: (_) => HomeScreen(themeNotifier: themeNotifier)),
           );
           return;
         } else {
@@ -361,7 +361,7 @@ class _AuthFormScreenState extends State<AuthFormScreen> {
           if (mounted) {
             Navigator.pushAndRemoveUntil(
               context,
-              MaterialPageRoute(builder: (_) => HomeScreen(themeNotifier: themeNotifier)),
+              MaterialPageRoute(settings: const RouteSettings(name: '/home'), builder: (_) => HomeScreen(themeNotifier: themeNotifier)),
               (route) => false,
             );
           }

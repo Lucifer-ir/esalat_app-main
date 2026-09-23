@@ -370,6 +370,11 @@ class ContactUsScreen extends StatelessWidget {
           icon: Icons.email_outlined,
           content: 'پشتیبانی از طریق ایمیل نیز امکان‌پذیر است:\nsupport@esalatcar.ir',
         ),
+        InfoSection(
+          heading: 'حقوق مادی و معنوی',
+          icon: Icons.gavel,
+          content: 'تمام حقوق مادی و معنوی مطالب و قالب این اپلیکیشن نزد طراح و سازنده محفوظ و هرگونه کپی برداری از مطالب و قالب آن بر اساس قوانین جاری کشور پیگرد قانونی دارد',
+        ),
       ],
     );
   }
@@ -432,11 +437,6 @@ class FAQScreen extends StatelessWidget {
           heading: 'چگونه می‌توانم خودرو جدید ثبت کنم؟',
           icon: Icons.add_circle_outline,
           content: 'از صفحه اصلی اپلیکیشن روی دکمه "ثبت خودرو جدید" بزنید و اطلاعات خودرو را وارد کنید. پس از تایید، خودرو به لیست خودروهای شما اضافه می‌شود.',
-        ),
-        InfoSection(
-          heading: 'چرا کد تایید برای من ارسال نمی‌شود؟',
-          icon: Icons.sms_failed,
-          content: 'لطفاً مطمئن شوید شماره موبایل را به درستی وارد کرده‌اید و گوشی شما آنتن شبکه موبایل دارد. همچنین پیامک‌های تبلیغاتی گوشی خود را غیرمسدود کنید.',
         ),
         InfoSection(
           heading: 'آیا استفاده از برنامه رایگان است؟',

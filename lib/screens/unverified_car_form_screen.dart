@@ -35,7 +35,6 @@ class _UnverifiedCarFormScreenState extends State<UnverifiedCarFormScreen> {
   String _engineNumber = '';
   String _chassisNumber = '';
   String _expertName = '';
-  String _expertPhone = '';
   String _description = '';
   
   bool _isPublic = true;
@@ -48,7 +47,6 @@ class _UnverifiedCarFormScreenState extends State<UnverifiedCarFormScreen> {
   final TextEditingController _engineNumberController = TextEditingController();
   final TextEditingController _chassisNumberController = TextEditingController();
   final TextEditingController _expertNameController = TextEditingController();
-  final TextEditingController _expertPhoneController = TextEditingController();
   final TextEditingController _descriptionController = TextEditingController();
 
   @override
@@ -89,7 +87,6 @@ class _UnverifiedCarFormScreenState extends State<UnverifiedCarFormScreen> {
     _engineNumber = data['engine_number'] ?? '';
     _chassisNumber = data['chassis_number'] ?? '';
     _expertName = data['expert_name'] ?? '';
-    _expertPhone = data['expert_phone'] ?? '';
     _description = data['description'] ?? '';
     _isPublic = data['is_public'] == 1 || data['is_public'] == true || data['is_public'] == '1';
 
@@ -101,7 +98,6 @@ class _UnverifiedCarFormScreenState extends State<UnverifiedCarFormScreen> {
     _engineNumberController.text = _engineNumber;
     _chassisNumberController.text = _chassisNumber;
     _expertNameController.text = _expertName;
-    _expertPhoneController.text = _expertPhone;
     _descriptionController.text = _description;
   }
 
@@ -393,7 +389,6 @@ class _UnverifiedCarFormScreenState extends State<UnverifiedCarFormScreen> {
         'engine_number': _engineNumber,
         'chassis_number': _chassisNumber,
         'expert_name': _expertName,
-        'expert_phone': _expertPhone,
         'description': _description,
         'is_public': _isPublic ? '1' : '0',
       };
@@ -560,17 +555,6 @@ class _UnverifiedCarFormScreenState extends State<UnverifiedCarFormScreen> {
                 isDark: isDark,
                 onChanged: (val) => _expertName = val,
                 validator: _validateExpertName,
-              ),
-              const SizedBox(height: 16),
-              _buildTextField(
-                controller: _expertPhoneController,
-                label: 'شماره موبایل کارشناس',
-                hint: 'مثال: ۰۹۱۲۳۴۵۶۷۸۹',
-                icon: Icons.phone,
-                isDark: isDark,
-                onChanged: (val) => _expertPhone = val,
-                validator: _validateExpertPhone,
-                keyboardType: TextInputType.phone,
               ),
               const SizedBox(height: 16),
               _buildTextField(
@@ -858,7 +842,6 @@ class _UnverifiedCarFormScreenState extends State<UnverifiedCarFormScreen> {
     _engineNumberController.dispose();
     _chassisNumberController.dispose();
     _expertNameController.dispose();
-    _expertPhoneController.dispose();
     _descriptionController.dispose();
     super.dispose();
   }

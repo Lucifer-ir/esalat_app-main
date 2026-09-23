@@ -44,7 +44,6 @@ class _UnverifiedCarsScreenState extends State<UnverifiedCarsScreen> {
     'engine_number': 'شماره موتور',
     'chassis_number': 'شماره شاسی',
     'expert_name': 'نام کارشناس',
-    'expert_phone': 'شماره کارشناس',
     'description': 'توضیحات',
     'created_by_username': 'ثبت شده توسط',
   };
@@ -52,7 +51,7 @@ class _UnverifiedCarsScreenState extends State<UnverifiedCarsScreen> {
   final List<String> _displayFields = [
     'inspection_date', 'location', 'car_name', 'car_model', 'car_color',
     'police_number', 'engine_number', 'chassis_number', 
-    'expert_name', 'expert_phone', 'description',
+    'expert_name', 'description',
   ];
 
   final String _apiUrl = 'https://esalatcar.ir/api.php';
@@ -849,19 +848,6 @@ class _UnverifiedCarsScreenState extends State<UnverifiedCarsScreen> {
                                   }
                                 });
                               },
-                            ),
-                          _buildActionChip(
-                            label: 'اشتراک',
-                            icon: Icons.share_outlined,
-                            color: const Color(0xFF2457A8),
-                            onTap: () => Share.share(_buildShareText(car)),
-                          ),
-                          if (isAdmin)
-                            _buildActionChip(
-                              label: isPublic ? 'محرمانه کن' : 'عمومی کن',
-                              icon: isPublic ? Icons.lock_outline : Icons.public,
-                              color: isPublic ? Colors.orange : Colors.green,
-                              onTap: () => _toggleVisibility(car),
                             ),
                           if (canDelete)
                             _buildActionChip(

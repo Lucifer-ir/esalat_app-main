@@ -74,45 +74,27 @@ class _WalletScreenState extends State<WalletScreen> {
 
   Future<void> _loadData() async {
     SharedPreferences prefs = await SharedPreferences.getInstance();
-    
-    int balance = prefs.getInt('walletBalance') ?? 0;
-    
     String? cardNumber = prefs.getString('card_number');
     String? ownerName = prefs.getString('card_owner_name');
-    
-    setState(() {
-      _balance = balance;
-      _transactions = _loadTransactions(prefs);
-      if (cardNumber != null) _cardNumber = cardNumber;
-      if (ownerName != null) _ownerName = ownerName;
-    });
-  }
-
-  List<Transaction> _loadTransactions(SharedPreferences prefs) {
-    List<Transaction> transactions = [];
-    List<String>? transactionData = prefs.getStringList('transactions');
-    if (transactionData != null) {
-      for (String data in transactionData) {
-        List<String> parts = data.split('|');
-        if (parts.length == 4) {
-          transactions.add(Transaction(
-            amount: int.parse(parts[0]),
-            date: parts[1],
-            type: parts[2],
-            status: parts[3],
-          ));
-        }
+    if (cardNumber != null) _cardNumber = cardNumber;
+    if (ownerName != null) _ownerName = ownerName;
+    try {
+      final response = await http.get(Uri.parse('$_apiUrl?action=get_wallet'), headers: {
+        if (prefs.getString('PHPSESSID') != null) 'Cookie': 'PHPSESSID=${prefs.getString('PHPSESSID')}',
+      });
+      final data = jsonDecode(response.body);
+      if (response.statusCode == 200 && data['success'] == true && mounted) {
+        setState(() {
+          _balance = int.tryParse(data['balance'].toString()) ?? 0;
+          _transactions = (data['transactions'] as List<dynamic>? ?? []).map((row) => Transaction(
+            amount: int.tryParse(row['amount'].toString()) ?? 0,
+            date: row['created_at']?.toString() ?? '',
+            type: row['type']?.toString() == 'topup' ? 'charge' : 'monthly_fee',
+            status: row['status']?.toString() ?? 'pending',
+          )).toList();
+        });
       }
-    }
-    return transactions;
-  }
-
-  Future<void> _saveTransaction(int amount, String type, String status) async {
-    SharedPreferences prefs = await SharedPreferences.getInstance();
-    List<String>? transactions = prefs.getStringList('transactions') ?? [];
-    String date = DateTime.now().toString();
-    transactions.add('$amount|$date|$type|$status');
-    await prefs.setStringList('transactions', transactions);
+    } catch (e) { debugPrint('Error loading wallet: $e'); }
   }
 
   Future<void> _pickImage() async {
@@ -132,8 +114,8 @@ class _WalletScreenState extends State<WalletScreen> {
     }
 
     int amount = int.tryParse(_amountController.text) ?? 0;
-    if (amount <= 0) {
-      _showSnackBar('مبلغ وارد شده معتبر نیست', Colors.red);
+    if (amount < 150000) {
+      _showSnackBar('حداقل مبلغ شارژ کیف پول ۱۵۰٬۰۰۰ تومان است', Colors.red);
       return;
     }
 
@@ -149,16 +131,13 @@ class _WalletScreenState extends State<WalletScreen> {
     try {
       SharedPreferences prefs = await SharedPreferences.getInstance();
       String? sessionId = prefs.getString('PHPSESSID');
-      String? phone = prefs.getString('userPhone') ?? '';
-
-      var request = http.MultipartRequest('POST', Uri.parse('$_apiUrl?action=submitReceipt'));
+      var request = http.MultipartRequest('POST', Uri.parse('$_apiUrl?action=submit_wallet_charge'));
       
       if (sessionId != null) {
         request.headers['Cookie'] = 'PHPSESSID=$sessionId';
       }
 
-      request.fields['vehicle_name'] = 'شارژ کیف پول'; 
-      request.fields['description'] = 'شارژ کیف پول به مبلغ $amount تومان توسط $phone';
+      request.fields['amount'] = amount.toString();
 
       var stream = _receiptImage!.openRead();
       var length = await _receiptImage!.length();
@@ -170,20 +149,13 @@ class _WalletScreenState extends State<WalletScreen> {
       final data = jsonDecode(responseData);
 
       if (data['success'] == true) {
-        int currentBalance = prefs.getInt('walletBalance') ?? 0;
-        int newBalance = currentBalance + amount;
-        await prefs.setInt('walletBalance', newBalance);
-        await _saveTransaction(amount, 'charge', 'success');
-
         setState(() {
-          _balance = newBalance;
           _isLoading = false;
           _amountController.clear();
           _receiptImage = null;
         });
-
-        _showSnackBar('کیف پول با موفقیت شارژ شد', Colors.green);
-        Navigator.pop(context, true);
+        _showSnackBar(data['message'] ?? 'درخواست شارژ برای بررسی ارسال شد', Colors.green);
+        await _loadData();
       } else {
         _showSnackBar(data['message'] ?? 'خطا در ارسال رسید', Colors.red);
         setState(() {
@@ -494,6 +466,7 @@ class _WalletScreenState extends State<WalletScreen> {
             ),
             decoration: InputDecoration(
               labelText: 'مبلغ (تومان)',
+              helperText: 'حداقل شارژ: ۱۵۰٬۰۰۰ تومان',
               labelStyle: TextStyle(
                 fontFamily: 'Peyda',
                 color: isDark ? Colors.white60 : AppColors.textSecondary,
@@ -796,9 +769,10 @@ class _WalletScreenState extends State<WalletScreen> {
   }
 
   Widget _buildTransactionItem(Transaction transaction, bool isDark) {
-    Color statusColor = transaction.status == 'success' ? Colors.green : Colors.red;
-    IconData statusIcon = transaction.status == 'success' ? Icons.check_circle : Icons.cancel;
-    String typeText = transaction.type == 'charge' ? 'شارژ کیف پول' : 'برداشت';
+    Color statusColor = transaction.status == 'approved' ? Colors.green : (transaction.status == 'pending' ? Colors.orange : Colors.red);
+    IconData statusIcon = transaction.status == 'approved' ? Icons.check_circle : (transaction.status == 'pending' ? Icons.hourglass_top : Icons.cancel);
+    String typeText = transaction.type == 'charge' ? 'شارژ کیف پول' : 'شارژ ماهانه';
+    String statusText = transaction.status == 'approved' ? 'تأیید شد' : (transaction.status == 'pending' ? 'در انتظار تأیید' : 'رد شد');
 
     return Padding(
       padding: const EdgeInsets.symmetric(vertical: 6),
@@ -840,6 +814,7 @@ class _WalletScreenState extends State<WalletScreen> {
                       color: isDark ? Colors.white60 : AppColors.textSecondary,
                     ),
                   ),
+                  Text(statusText, style: TextStyle(fontFamily: 'Peyda', fontSize: 10, color: statusColor)),
                 ],
               ),
             ],
@@ -858,7 +833,7 @@ class _WalletScreenState extends State<WalletScreen> {
                   fontFamily: 'Peyda',
                   fontSize: 12,
                   fontWeight: FontWeight.w700,
-                  color: transaction.type == 'charge' ? Colors.green : Colors.red,
+                color: transaction.type == 'charge' ? Colors.green : Colors.red,
                 ),
               ),
             ],

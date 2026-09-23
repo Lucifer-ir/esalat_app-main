@@ -15,8 +15,9 @@ import 'home_screen.dart';
 class DamageFormScreen extends StatefulWidget {
   final Map<String, dynamic>? editData;
   final bool viewOnly;
+  final String reportTitle;
 
-  const DamageFormScreen({Key? key, this.editData, this.viewOnly = false}) : super(key: key);
+  const DamageFormScreen({Key? key, this.editData, this.viewOnly = false, this.reportTitle = 'ارزیابی خسارت'}) : super(key: key);
 
   @override
   State<DamageFormScreen> createState() => _DamageFormScreenState();
@@ -220,7 +221,7 @@ class _DamageFormScreenState extends State<DamageFormScreen> {
                   // عنوان
                   pw.Center(
                     child: pw.Text(
-                      'گزارش ارزیابی خسارت',
+                      'گزارش ${widget.reportTitle}',
                       style: pw.TextStyle(
                         font: titrFont,
                         fontSize: 14,
@@ -630,7 +631,7 @@ class _DamageFormScreenState extends State<DamageFormScreen> {
         backgroundColor: isDark ? const Color(0xFF1E1E1E) : Colors.white,
         elevation: 0,
         title: Text(
-          widget.viewOnly ? 'مشاهده ارزیابی خسارت' : (_isEditing ? 'ویرایش ارزیابی خسارت' : 'ارزیابی خسارت'),
+          widget.viewOnly ? 'مشاهده ${widget.reportTitle}' : (_isEditing ? 'ویرایش ${widget.reportTitle}' : widget.reportTitle),
           style: const TextStyle(fontFamily: 'Peyda', fontWeight: FontWeight.w700, fontSize: 16),
         ),
         centerTitle: true,
@@ -658,7 +659,7 @@ class _DamageFormScreenState extends State<DamageFormScreen> {
                 children: [
                   const Center(child: Text('بسمه تعالی', style: TextStyle(fontFamily: 'B Titr', fontSize: 16, color: AppColors.primary, fontWeight: FontWeight.bold))),
                   const SizedBox(height: 8),
-                  const Center(child: Text('ارزیابی خسارت', style: TextStyle(fontFamily: 'B Titr', fontSize: 14, color: AppColors.primary, fontWeight: FontWeight.bold))),
+                  Center(child: Text(widget.reportTitle, style: const TextStyle(fontFamily: 'B Titr', fontSize: 14, color: AppColors.primary, fontWeight: FontWeight.bold))),
                   const SizedBox(height: 16),
                   _buildCard('اطلاعات پرونده', [
                     _buildFormField(controller: _caseNumber, label: 'شماره پرونده'),
