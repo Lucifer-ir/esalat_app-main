@@ -114,11 +114,16 @@ class _ContractScreenState extends State<ContractScreen> {
       _signatures[key] = SignatureController(penStrokeWidth: 2, penColor: const Color(0xff1a237e));
     }
     if (widget.initialData != null) {
-      for (final entry in _fields.entries) { entry.value.text = widget.initialData![entry.key]?.toString() ?? ''; }
+      for (final entry in _fields.entries) {
+        entry.value.text = widget.initialData![entry.key]?.toString() ?? '';
+      }
       _serverId = widget.serverId;
       _editingId = widget.initialData!['id']?.toString();
-      _images.addAll((widget.initialData!['images'] as List? ?? []).map((e) => base64Decode(e.toString())));
-      final savedSignatures = Map<String, dynamic>.from(widget.initialData!['signatures'] as Map? ?? {});
+      final imagesList = widget.initialData!['images'] as List? ?? [];
+      for (final img in imagesList) {
+        final decoded = _decodeBase64(img.toString());
+        if (decoded != null) _images.add(decoded);
+      }
     }
   }
 
@@ -131,6 +136,7 @@ class _ContractScreenState extends State<ContractScreen> {
 
   bool _isLong(String id) => const {'sellerAddress','buyerAddress','paymentMethod','waiveOptions','additionalTerms','costsText','otherNotes'}.contains(id);
   bool _isNumeric(String id) => const {'sellerNationalId','buyerNationalId','sellerPhone','buyerPhone','witness1NationalId','witness2NationalId','witness1Phone','witness2Phone','totalPriceNum','depositNum','remainNum','ownerBankCard','penaltyDelay','penaltyCancel'}.contains(id);
+  
   String? _validate(String id, String? value, bool required) {
     final v = (value ?? '').trim();
     if (required && v.isEmpty) return 'این فیلد الزامی است';
@@ -198,8 +204,11 @@ class _ContractScreenState extends State<ContractScreen> {
 
   Future<Uint8List?> _signaturePng(SignatureController controller) async {
     if (controller.isEmpty) return null;
-    final png = await controller.toPngBytes();
-    return png;
+    try {
+      return await controller.toPngBytes();
+    } catch (_) {
+      return null;
+    }
   }
 
   Uint8List? _decodeBase64(String value) {
@@ -214,56 +223,131 @@ class _ContractScreenState extends State<ContractScreen> {
     }
   }
 
+  /// Safely get signatures map from a row.
+  Map<String, dynamic> _safeSignatures(Map<String, dynamic> row) {
+    try {
+      final s = row['signatures'];
+      if (s is Map) return Map<String, dynamic>.from(s);
+    } catch (_) {}
+    return <String, dynamic>{};
+  }
+
   Future<void> _print(Map<String, dynamic> row, {bool share = true}) async {
-    final rows = <List<String>>[];
-    for (final group in _groups) {
-      rows.add([group.$1, '']);
-      for (final (id, label, _) in group.$2) { rows.add([label, row[id]?.toString() ?? '']); }
-    }
-    final doc = pw.Document(theme: pw.ThemeData.withFont(base: pw.Font.helvetica()));
-    final fontData = await rootBundle.load('assets/fonts/Peyda-Regular.ttf');
-    final font = pw.Font.ttf(fontData);
-    final signatures = Map<String, dynamic>.from(row['signatures'] as Map? ?? {});
-    doc.addPage(pw.MultiPage(pageFormat: PdfPageFormat.a4, margin: const pw.EdgeInsets.all(16), build: (_) => [
-      pw.Container(
-        decoration: pw.BoxDecoration(border: pw.Border.all(color: PdfColors.black, width: 2), borderRadius: pw.BorderRadius.circular(6)),
-        padding: const pw.EdgeInsets.all(18),
-        child: pw.Directionality(textDirection: pw.TextDirection.rtl, child: pw.Column(crossAxisAlignment: pw.CrossAxisAlignment.stretch, children: [
-        pw.Text('بسمه تعالی', textAlign: pw.TextAlign.center, style: pw.TextStyle(font: font)),
-        pw.SizedBox(height: 8),
-        pw.Text('مبایعه‌نامه خودرو', textAlign: pw.TextAlign.center, style: pw.TextStyle(font: font, fontSize: 18)),
-        pw.Text('شماره قرارداد: ${row['contractNumber'] ?? '—'}', style: pw.TextStyle(font: font)),
-        pw.SizedBox(height: 8),
-        pw.Table(border: pw.TableBorder.all(color: PdfColor(0.6, 0.6, 0.6)), children: [
-          for (final item in rows) pw.TableRow(children: [
-            pw.Padding(padding: const pw.EdgeInsets.all(5), child: pw.Text(item[0], style: pw.TextStyle(font: font))),
-            pw.Padding(padding: const pw.EdgeInsets.all(5), child: pw.Text(item[1], style: pw.TextStyle(font: font))),
-          ]),
-        ]),
-        for (final imageData in (row['images'] as List? ?? []))
-          if (_decodeBase64(imageData.toString()) case final image?) ...[
-            pw.SizedBox(height: 8),
-            pw.Image(pw.MemoryImage(image), height: 100, fit: pw.BoxFit.contain),
-          ],
-        pw.SizedBox(height: 16),
-        pw.Row(mainAxisAlignment: pw.MainAxisAlignment.spaceAround, children: [
-          for (final key in ['seller', 'buyer', 'witness1', 'witness2'])
-            pw.Column(children: [
-              pw.Text(const {'seller':'امضای فروشنده','buyer':'امضای خریدار','witness1':'امضای شاهد اول','witness2':'امضای شاهد دوم'}[key]!, style: pw.TextStyle(font: font)),
-              if (_decodeBase64((signatures[key] ?? '').toString()) case final signature?)
-                pw.Image(pw.MemoryImage(signature), width: 90, height: 42)
-              else
-                pw.SizedBox(width: 90, height: 42),
-            ]),
-        ]),
-      ])),
-      ),
-    ]));
-    final bytes = await doc.save();
-    if (share) {
-      await Printing.sharePdf(bytes: bytes, filename: 'sale_contract_${row['contractNumber'] ?? row['id']}.pdf');
-    } else {
-      await Printing.layoutPdf(onLayout: (_) async => bytes);
+    try {
+      final rows = <List<String>>[];
+      for (final group in _groups) {
+        rows.add([group.$1, '']);
+        for (final (id, label, _) in group.$2) {
+          rows.add([label, row[id]?.toString() ?? '']);
+        }
+      }
+
+      final fontData = await rootBundle.load('assets/fonts/Peyda-Regular.ttf');
+      final font = pw.Font.ttf(fontData);
+
+      final doc = pw.Document();
+      final signatures = _safeSignatures(row);
+
+      doc.addPage(pw.MultiPage(
+        pageFormat: PdfPageFormat.a4,
+        margin: const pw.EdgeInsets.all(16),
+        build: (_) => [
+          pw.Container(
+            decoration: pw.BoxDecoration(
+              border: pw.Border.all(color: PdfColors.black, width: 2),
+              borderRadius: pw.BorderRadius.circular(6),
+            ),
+            padding: const pw.EdgeInsets.all(18),
+            child: pw.Directionality(
+              textDirection: pw.TextDirection.rtl,
+              child: pw.Column(
+                crossAxisAlignment: pw.CrossAxisAlignment.stretch,
+                children: [
+                  pw.Text('بسمه تعالی', textAlign: pw.TextAlign.center, style: pw.TextStyle(font: font)),
+                  pw.SizedBox(height: 8),
+                  pw.Text('مبایعه‌نامه خودرو', textAlign: pw.TextAlign.center, style: pw.TextStyle(font: font, fontSize: 18)),
+                  pw.Text('شماره قرارداد: ${row['contractNumber'] ?? '—'}', style: pw.TextStyle(font: font)),
+                  pw.SizedBox(height: 8),
+                  pw.Table(
+                    border: pw.TableBorder.all(color: PdfColor(0.6, 0.6, 0.6)),
+                    children: [
+                      for (final item in rows)
+                        pw.TableRow(children: [
+                          pw.Padding(
+                            padding: const pw.EdgeInsets.all(5),
+                            child: pw.Text(item[0], style: pw.TextStyle(font: font)),
+                          ),
+                          pw.Padding(
+                            padding: const pw.EdgeInsets.all(5),
+                            child: pw.Text(item[1], style: pw.TextStyle(font: font)),
+                          ),
+                        ]),
+                    ],
+                  ),
+                  // Images
+                  ...() {
+                    final imageWidgets = <pw.Widget>[];
+                    final imagesList = row['images'] as List? ?? [];
+                    for (final imageData in imagesList) {
+                      final decoded = _decodeBase64(imageData.toString());
+                      if (decoded != null) {
+                        imageWidgets.add(pw.SizedBox(height: 8));
+                        imageWidgets.add(pw.Image(pw.MemoryImage(decoded), height: 100, fit: pw.BoxFit.contain));
+                      }
+                    }
+                    return imageWidgets;
+                  }(),
+                  pw.SizedBox(height: 16),
+                  pw.Row(
+                    mainAxisAlignment: pw.MainAxisAlignment.spaceAround,
+                    children: [
+                      for (final key in ['seller', 'buyer', 'witness1', 'witness2'])
+                        pw.Column(children: [
+                          pw.Text(
+                            const {
+                              'seller': 'امضای فروشنده',
+                              'buyer': 'امضای خریدار',
+                              'witness1': 'امضای شاهد اول',
+                              'witness2': 'امضای شاهد دوم',
+                            }[key]!,
+                            style: pw.TextStyle(font: font),
+                          ),
+                          () {
+                            final sigStr = (signatures[key] ?? '').toString();
+                            if (sigStr.isEmpty) {
+                              return pw.SizedBox(width: 90, height: 42);
+                            }
+                            final decoded = _decodeBase64(sigStr);
+                            if (decoded == null) {
+                              return pw.SizedBox(width: 90, height: 42);
+                            }
+                            return pw.Image(pw.MemoryImage(decoded), width: 90, height: 42);
+                          }(),
+                        ]),
+                    ],
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ],
+      ));
+
+      final bytes = await doc.save();
+      if (share) {
+        await Printing.sharePdf(
+          bytes: bytes,
+          filename: 'sale_contract_${row['contractNumber'] ?? row['id']}.pdf',
+        );
+      } else {
+        await Printing.layoutPdf(onLayout: (_) async => bytes);
+      }
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('خطا در تولید PDF: $e')),
+        );
+      }
     }
   }
 
@@ -287,85 +371,223 @@ class _ContractScreenState extends State<ContractScreen> {
     color: Theme.of(context).brightness == Brightness.dark ? const Color(0xFF1E293B) : Colors.white,
     margin: const EdgeInsets.only(bottom: 12),
     shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-    child: Padding(padding: const EdgeInsets.all(12), child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-      Text(title, style: TextStyle(fontFamily: 'Peyda', fontSize: 16, fontWeight: FontWeight.bold, color: Theme.of(context).colorScheme.primary)),
-      const SizedBox(height: 10), ...children,
-    ])),
+    child: Padding(
+      padding: const EdgeInsets.all(12),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Text(
+            title,
+            style: TextStyle(
+              fontFamily: 'Peyda',
+              fontSize: 16,
+              fontWeight: FontWeight.bold,
+              color: Theme.of(context).colorScheme.primary,
+            ),
+          ),
+          const SizedBox(height: 10),
+          ...children,
+        ],
+      ),
+    ),
   );
 
   @override
   Widget build(BuildContext context) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
     return Scaffold(
-    backgroundColor: isDark ? const Color(0xFF0F172A) : const Color(0xFFF5F7FA),
-    appBar: AppBar(backgroundColor: isDark ? const Color(0xFF1E1E1E) : Colors.white, elevation: 0, centerTitle: true, title: const Text('مبایعه‌نامه خودرو', style: TextStyle(fontFamily: 'Peyda', fontWeight: FontWeight.w700)), actions: [IconButton(onPressed: _saving ? null : _saveAndGeneratePdf, icon: const Icon(Icons.picture_as_pdf, color: Colors.red), tooltip: widget.viewOnly ? 'مشاهده PDF' : 'ذخیره و خروجی PDF')]),
-    body: Stack(children: [Form(key: _formKey, child: ListView(padding: const EdgeInsets.all(14), children: [
-      const Text('بسمه تعالی\nفرم مبایعه‌نامه خودرو', textAlign: TextAlign.center, style: TextStyle(fontFamily: 'Peyda', fontSize: 20, fontWeight: FontWeight.bold)),
-      const SizedBox(height: 12),
-      for (final group in _groups) _section(group.$1, [for (final (id, label, required) in group.$2)
-        Padding(padding: const EdgeInsets.only(bottom: 9), child: TextFormField(readOnly: widget.viewOnly, controller: _fields[id], textDirection: TextDirection.rtl,
-          keyboardType: _isNumeric(id) ? TextInputType.number : TextInputType.text, maxLines: _isLong(id) ? 3 : 1,
-          decoration: InputDecoration(labelText: required ? '$label *' : label, border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)), filled: true),
-          validator: (value) => _validate(id, value, required),
-        ))]),
-      if (!widget.viewOnly) _section('پیوست تصاویر اسناد خودرو (حداکثر ۵ تصویر، هرکدام ۲۵۰ کیلوبایت)', [
-        OutlinedButton.icon(onPressed: _images.length >= 5 ? null : _addImages, icon: const Icon(Icons.add_photo_alternate_outlined), label: Text('افزودن تصویر (${_images.length}/۵)')),
-        if (_images.isNotEmpty) Wrap(spacing: 6, children: [for (var i = 0; i < _images.length; i++) InputChip(label: Text('تصویر ${i + 1} (${(_images[i].length / 1024).round()}KB)'), onDeleted: () => setState(() => _images.removeAt(i)))])
-      ]),
-      _section('امضای الکترونیکی', [for (final entry in _signatures.entries) Padding(padding: const EdgeInsets.only(bottom: 12), child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-        Text(const {'seller':'فروشنده','buyer':'خریدار','witness1':'شاهد اول','witness2':'شاهد دوم'}[entry.key]!),
-        const SizedBox(height: 5), if (!widget.viewOnly) Container(height: 130, decoration: BoxDecoration(color: Colors.white, border: Border.all(color: Colors.blueGrey), borderRadius: BorderRadius.circular(8)), child: Signature(controller: entry.value, backgroundColor: Colors.white)),
-          if ((widget.initialData?['signatures'] is Map) && ((widget.initialData!['signatures'] as Map)[entry.key]?.toString().isNotEmpty ?? false))
-            Container(height: 90, alignment: Alignment.centerRight, padding: const EdgeInsets.all(8), color: Colors.white, child: Image.memory(base64Decode((widget.initialData!['signatures'] as Map)[entry.key].toString().replaceFirst(RegExp(r'^data:image/[^;]+;base64,'), '')), height: 72, fit: BoxFit.contain)),
-        if (!widget.viewOnly) Align(alignment: Alignment.centerLeft, child: TextButton.icon(onPressed: entry.value.clear, icon: const Icon(Icons.delete_outline), label: const Text('پاک کردن امضا'))),
-      ]))]),
-      const SizedBox(height: 84),
-    ])), if (_saving) const Positioned.fill(child: ColoredBox(color: Color(0x33000000), child: Center(child: CircularProgressIndicator()))),
-          if (!widget.viewOnly) Positioned(
-        bottom: 16,
-        left: 16,
-        right: 16,
-        child: SizedBox(
-          height: 50,
-          child: ElevatedButton.icon(
+      backgroundColor: isDark ? const Color(0xFF0F172A) : const Color(0xFFF5F7FA),
+      appBar: AppBar(
+        backgroundColor: isDark ? const Color(0xFF1E1E1E) : Colors.white,
+        elevation: 0,
+        centerTitle: true,
+        title: const Text(
+          'مبایعه‌نامه خودرو',
+          style: TextStyle(fontFamily: 'Peyda', fontWeight: FontWeight.w700),
+        ),
+        actions: [
+          IconButton(
             onPressed: _saving ? null : _saveAndGeneratePdf,
-            style: ElevatedButton.styleFrom(
-              backgroundColor: Theme.of(context).colorScheme.primary,
-              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-              elevation: 4,
-            ),
-            icon: const Icon(Icons.picture_as_pdf, color: Colors.white),
-            label: const Text(
-              'ذخیره و خروجی PDF',
-              style: TextStyle(fontFamily: 'Peyda', color: Colors.white, fontWeight: FontWeight.w700, fontSize: 16),
-            ),
+            icon: const Icon(Icons.picture_as_pdf, color: Colors.red),
+            tooltip: widget.viewOnly ? 'مشاهده PDF' : 'ذخیره و خروجی PDF',
+          ),
+        ],
+      ),
+      body: Stack(children: [
+        Form(
+          key: _formKey,
+          child: ListView(
+            padding: const EdgeInsets.all(14),
+            children: [
+              const Text(
+                'بسمه تعالی\nفرم مبایعه‌نامه خودرو',
+                textAlign: TextAlign.center,
+                style: TextStyle(fontFamily: 'Peyda', fontSize: 20, fontWeight: FontWeight.bold),
+              ),
+              const SizedBox(height: 12),
+              for (final group in _groups)
+                _section(group.$1, [
+                  for (final (id, label, required) in group.$2)
+                    Padding(
+                      padding: const EdgeInsets.only(bottom: 9),
+                      child: TextFormField(
+                        readOnly: widget.viewOnly,
+                        controller: _fields[id],
+                        textDirection: TextDirection.rtl,
+                        keyboardType: _isNumeric(id) ? TextInputType.number : TextInputType.text,
+                        maxLines: _isLong(id) ? 3 : 1,
+                        decoration: InputDecoration(
+                          labelText: required ? '$label *' : label,
+                          border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
+                          filled: true,
+                        ),
+                        validator: (value) => _validate(id, value, required),
+                      ),
+                    ),
+                ]),
+              if (!widget.viewOnly)
+                _section('پیوست تصاویر اسناد خودرو (حداکثر ۵ تصویر، هرکدام ۲۵۰ کیلوبایت)', [
+                  OutlinedButton.icon(
+                    onPressed: _images.length >= 5 ? null : _addImages,
+                    icon: const Icon(Icons.add_photo_alternate_outlined),
+                    label: Text('افزودن تصویر (${_images.length}/۵)'),
+                  ),
+                  if (_images.isNotEmpty)
+                    Wrap(
+                      spacing: 6,
+                      children: [
+                        for (var i = 0; i < _images.length; i++)
+                          InputChip(
+                            label: Text('تصویر ${i + 1} (${(_images[i].length / 1024).round()}KB)'),
+                            onDeleted: () => setState(() => _images.removeAt(i)),
+                          ),
+                      ],
+                    ),
+                ]),
+              _section('امضای الکترونیکی', [
+                for (final entry in _signatures.entries)
+                  Padding(
+                    padding: const EdgeInsets.only(bottom: 12),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        Text(
+                          const {
+                            'seller': 'فروشنده',
+                            'buyer': 'خریدار',
+                            'witness1': 'شاهد اول',
+                            'witness2': 'شاهد دوم',
+                          }[entry.key]!,
+                        ),
+                        const SizedBox(height: 5),
+                        if (!widget.viewOnly)
+                          Container(
+                            height: 130,
+                            decoration: BoxDecoration(
+                              color: Colors.white,
+                              border: Border.all(color: Colors.blueGrey),
+                              borderRadius: BorderRadius.circular(8),
+                            ),
+                            child: Signature(
+                              controller: entry.value,
+                              backgroundColor: Colors.white,
+                            ),
+                          ),
+                        if (widget.initialData?['signatures'] is Map)
+                          Builder(builder: (_) {
+                            final sigMap = widget.initialData!['signatures'] as Map;
+                            final sigVal = sigMap[entry.key]?.toString() ?? '';
+                            if (sigVal.isEmpty) return const SizedBox.shrink();
+                            final decoded = _decodeBase64(sigVal);
+                            if (decoded == null) return const SizedBox.shrink();
+                            return Container(
+                              height: 90,
+                              alignment: Alignment.centerRight,
+                              padding: const EdgeInsets.all(8),
+                              color: Colors.white,
+                              child: Image.memory(decoded, height: 72, fit: BoxFit.contain),
+                            );
+                          }),
+                        if (!widget.viewOnly)
+                          Align(
+                            alignment: Alignment.centerLeft,
+                            child: TextButton.icon(
+                              onPressed: entry.value.clear,
+                              icon: const Icon(Icons.delete_outline),
+                              label: const Text('پاک کردن امضا'),
+                            ),
+                          ),
+                      ],
+                    ),
+                  ),
+              ]),
+              const SizedBox(height: 84),
+            ],
           ),
         ),
-      ),
-    ]));
+        if (_saving)
+          const Positioned.fill(
+            child: ColoredBox(
+              color: Color(0x33000000),
+              child: Center(child: CircularProgressIndicator()),
+            ),
+          ),
+        if (!widget.viewOnly)
+          Positioned(
+            bottom: 16,
+            left: 16,
+            right: 16,
+            child: SizedBox(
+              height: 50,
+              child: ElevatedButton.icon(
+                onPressed: _saving ? null : _saveAndGeneratePdf,
+                style: ElevatedButton.styleFrom(
+                  backgroundColor: Theme.of(context).colorScheme.primary,
+                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                  elevation: 4,
+                ),
+                icon: const Icon(Icons.picture_as_pdf, color: Colors.white),
+                label: const Text(
+                  'ذخیره و خروجی PDF',
+                  style: TextStyle(
+                    fontFamily: 'Peyda',
+                    color: Colors.white,
+                    fontWeight: FontWeight.w700,
+                    fontSize: 16,
+                  ),
+                ),
+              ),
+            ),
+          ),
+      ]),
+    );
   }
 
   Future<void> _saveAndGeneratePdf() async {
     if (widget.viewOnly) {
-      if (widget.initialData != null) await _print(widget.initialData!, share: false);
+      if (widget.initialData != null) {
+        await _print(widget.initialData!, share: false);
+      }
       return;
     }
     if (!_formKey.currentState!.validate()) return;
     final saved = await _save();
     if (!saved) return;
     if (!mounted) return;
-    {
-      final record = widget.viewOnly && widget.initialData != null
-          ? Map<String, dynamic>.from(widget.initialData!)
-          : _record(id: _editingId ?? '', createdAt: DateTime.now().toIso8601String());
-      for (final entry in _signatures.entries) {
-        final image = await _signaturePng(entry.value);
-        if (image != null) (record['signatures'] as Map<String, dynamic>)[entry.key] = base64Encode(image);
+
+    final record = _record(id: _editingId ?? '', createdAt: DateTime.now().toIso8601String());
+    for (final entry in _signatures.entries) {
+      final image = await _signaturePng(entry.value);
+      if (image != null) {
+        (record['signatures'] as Map<String, dynamic>)[entry.key] = base64Encode(image);
       }
-      await _print(record, share: false);
     }
+    await _print(record, share: false);
+
     if (mounted) {
-      Navigator.of(context).pushReplacement(MaterialPageRoute(builder: (_) => const ArchiveScreen()));
+      Navigator.of(context).pushReplacement(
+        MaterialPageRoute(builder: (_) => const ArchiveScreen()),
+      );
     }
   }
 }
