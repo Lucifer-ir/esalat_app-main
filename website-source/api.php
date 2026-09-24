@@ -1919,46 +1919,132 @@ if ($action === 'get_sale_contract_details' || $action === 'get_color_inspection
 if ($action === 'save_sale_contract') {
     $data = json_decode(file_get_contents('php://input'), true);
     if (!is_array($data)) { echo json_encode(['success' => false, 'message' => 'داده‌های قرارداد نامعتبر است']); exit; }
+    
     foreach (['sellerName', 'buyerName', 'carType', 'totalPriceNum'] as $required) {
-        if (empty(trim((string)($data[$required] ?? '')))) { echo json_encode(['success' => false, 'message' => 'فیلدهای اصلی قرارداد کامل نیست']); exit; }
-    }
-    $images = $data['images'] ?? [];
-    if (!is_array($images) || count($images) > 5) { echo json_encode(['success' => false, 'message' => 'حداکثر پنج تصویر مجاز است']); exit; }
-    foreach ($images as $image) {
-        if (!is_string($image) || strlen($image) > 350000 || !preg_match('#^data:image/(jpeg|png|webp);base64,#', $image)) {
-            echo json_encode(['success' => false, 'message' => 'تصویر نامعتبر یا بزرگ‌تر از حد مجاز است']); exit;
+        if (empty(trim((string)($data[$required] ?? '')))) { 
+            echo json_encode(['success' => false, 'message' => 'فیلدهای اصلی قرارداد کامل نیست', 'missing' => $required]); 
+            exit; 
         }
     }
+    
+    // ✅ بررسی تصاویر پیوست
+    $images = $data['images'] ?? [];
+    if (!is_array($images)) { echo json_encode(['success' => false, 'message' => 'آرایه تصاویر نامعتبر است']); exit; }
+    if (count($images) > 5) { echo json_encode(['success' => false, 'message' => 'حداکثر پنج تصویر مجاز است']); exit; }
+    
+    foreach ($images as $idx => $image) {
+        if (!is_string($image)) {
+            echo json_encode(['success' => false, 'message' => "تصویر شماره " . ($idx+1) . " نامعتبر است"]); exit;
+        }
+        // ✅ چک طول بر اساس بایت واقعی (بعد از حذف پیشوند)
+        $cleanImage = preg_replace('#^data:image/[^;]+;base64,#', '', $image);
+        $decodedSize = strlen(base64_decode($cleanImage));
+        if ($decodedSize > 300000) { // 300KB واقعی
+            echo json_encode(['success' => false, 'message' => "حجم تصویر شماره " . ($idx+1) . " بیش از حد مجاز است (" . round($decodedSize/1024) . "KB)"]); exit;
+        }
+        if (!preg_match('#^data:image/(jpeg|jpg|png|webp);base64,#i', $image)) {
+            echo json_encode(['success' => false, 'message' => "فرمت تصویر شماره " . ($idx+1) . " نامعتبر است"]); exit;
+        }
+    }
+    
+    // ✅ بررسی امضاها (با محدودیت بالاتر و چک دقیق‌تر)
     $signatures = $data['signatures'] ?? [];
     if (!is_array($signatures)) { echo json_encode(['success' => false, 'message' => 'امضاها نامعتبر است']); exit; }
-    foreach ($signatures as $signature) {
-        if (!is_string($signature) || strlen($signature) > 300000 || (!preg_match('#^data:image/(jpeg|png|webp);base64,#', $signature) && !preg_match('#^[A-Za-z0-9+/]+={0,2}$#', $signature))) {
-            echo json_encode(['success'=>false, 'message'=>'امضای دیجیتال نامعتبر یا بیش از حد بزرگ است']); exit;
+    
+    foreach ($signatures as $key => $signature) {
+        if (!is_string($signature)) {
+            echo json_encode(['success' => false, 'message' => "امضای '$key' نامعتبر است"]); exit;
+        }
+        
+        // ✅ چک طول رشته (حد ۵۰۰KB برای رشته base64)
+        if (strlen($signature) > 500000) {
+            echo json_encode([
+                'success' => false, 
+                'message' => "امضای '$key' بیش از حد بزرگ است (" . round(strlen($signature)/1024) . "KB)",
+                'signature_key' => $key,
+                'signature_length' => strlen($signature)
+            ]); 
+            exit;
+        }
+        
+        // ✅ چک محتوا: یا با پیشوند data:image هست، یا base64 خام
+        $hasPrefix = preg_match('#^data:image/(jpeg|jpg|png|webp);base64,#i', $signature);
+        $isRawBase64 = preg_match('#^[A-Za-z0-9+/]+={0,2}$#', $signature);
+        
+        if (!$hasPrefix && !$isRawBase64) {
+            echo json_encode([
+                'success' => false, 
+                'message' => "امضای '$key' فرمت نامعتبر دارد",
+                'signature_key' => $key,
+                'signature_preview' => substr($signature, 0, 50)
+            ]); 
+            exit;
         }
     }
+    
+    // ✅ بررسی حجم کل قرارداد
     $json = json_encode($data, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
-    if ($json === false || strlen($json) > 1800000) { echo json_encode(['success' => false, 'message' => 'حجم اطلاعات قرارداد بیش از حد مجاز است']); exit; }
+    if ($json === false) {
+        echo json_encode(['success' => false, 'message' => 'خطا در تبدیل داده به JSON: ' . json_last_error_msg()]); 
+        exit;
+    }
+    if (strlen($json) > 3000000) { // 3MB
+        echo json_encode([
+            'success' => false, 
+            'message' => 'حجم اطلاعات قرارداد بیش از حد مجاز است (' . round(strlen($json)/1024) . 'KB)'
+        ]); 
+        exit;
+    }
+    
     $id = (int)($data['id'] ?? 0);
+    
     try {
         if ($id > 0) {
+            // ویرایش
             $data['id'] = $id;
             $json = json_encode($data, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
             $stmt = $db->prepare('UPDATE sale_contracts SET contract_number=:contract_number,seller_name=:seller_name,buyer_name=:buyer_name,car_type=:car_type,car_plate=:car_plate,contract_data=:contract_data,updated_at=NOW() WHERE id=:id AND user_id=:user_id');
-            $stmt->execute([':contract_number'=>$data['contractNumber'] ?? '', ':seller_name'=>$data['sellerName'], ':buyer_name'=>$data['buyerName'], ':car_type'=>$data['carType'], ':car_plate'=>$data['carPlate'] ?? '', ':contract_data'=>$json, ':id'=>$id, ':user_id'=>$userId]);
+            $stmt->execute([
+                ':contract_number'=>$data['contractNumber'] ?? '', 
+                ':seller_name'=>$data['sellerName'], 
+                ':buyer_name'=>$data['buyerName'], 
+                ':car_type'=>$data['carType'], 
+                ':car_plate'=>$data['carPlate'] ?? '', 
+                ':contract_data'=>$json, 
+                ':id'=>$id, 
+                ':user_id'=>$userId
+            ]);
             if ($stmt->rowCount() === 0) {
                 $check = $db->prepare('SELECT id FROM sale_contracts WHERE id=:id AND user_id=:user_id');
                 $check->execute([':id'=>$id, ':user_id'=>$userId]);
-                if (!$check->fetchColumn()) { echo json_encode(['success'=>false, 'message'=>'قرارداد یافت نشد']); exit; }
+                if (!$check->fetchColumn()) { 
+                    echo json_encode(['success'=>false, 'message'=>'قرارداد یافت نشد']); 
+                    exit; 
+                }
             }
+            echo json_encode(['success'=>true, 'message'=>'مبایعه‌نامه ویرایش شد', 'contract_id'=>$id], JSON_UNESCAPED_UNICODE);
         } else {
+            // ثبت جدید
             $stmt = $db->prepare('INSERT INTO sale_contracts (user_id,contract_number,seller_name,buyer_name,car_type,car_plate,contract_data,created_at,updated_at) VALUES (:user_id,:contract_number,:seller_name,:buyer_name,:car_type,:car_plate,:contract_data,NOW(),NOW())');
-            $stmt->execute([':user_id'=>$userId, ':contract_number'=>$data['contractNumber'] ?? '', ':seller_name'=>$data['sellerName'], ':buyer_name'=>$data['buyerName'], ':car_type'=>$data['carType'], ':car_plate'=>$data['carPlate'] ?? '', ':contract_data'=>$json]);
+            $stmt->execute([
+                ':user_id'=>$userId, 
+                ':contract_number'=>$data['contractNumber'] ?? '', 
+                ':seller_name'=>$data['sellerName'], 
+                ':buyer_name'=>$data['buyerName'], 
+                ':car_type'=>$data['carType'], 
+                ':car_plate'=>$data['carPlate'] ?? '', 
+                ':contract_data'=>$json
+            ]);
             $id = (int)$db->lastInsertId();
+            echo json_encode(['success'=>true, 'message'=>'مبایعه‌نامه ذخیره شد', 'contract_id'=>$id], JSON_UNESCAPED_UNICODE);
         }
-        echo json_encode(['success'=>true, 'message'=>'مبایعه‌نامه ذخیره شد', 'contract_id'=>$id], JSON_UNESCAPED_UNICODE);
     } catch (PDOException $e) {
         error_log('save_sale_contract failed: '.$e->getMessage());
-        echo json_encode(['success'=>false, 'message'=>'ذخیره مبایعه‌نامه انجام نشد']);
+        echo json_encode([
+            'success'=>false, 
+            'message'=>'ذخیره مبایعه‌نامه انجام نشد',
+            'debug' => $e->getMessage()
+        ]);
     }
     exit;
 }
@@ -2620,63 +2706,182 @@ if ($action === 'get_all_user_reports') {
     exit;
 }
 // ============================================================
-// ✅ کد جدید uploadImage با پشتیبانی از is_public
+// ✅ کد جدید uploadImage با تشخیص چندلایه‌ای MIME
 // ============================================================
 if ($action === 'uploadImage') {
     $vehicleName = $_POST['vehicle_name'] ?? '';
     $description = $_POST['description'] ?? '';
-    $isPublic = $isAdmin ? 1 : 0;
+    $isPublic = $isAdmin ? 1 : (isset($_POST['is_public']) && intval($_POST['is_public']) === 1 ? 1 : 0);
     
-    if (empty($vehicleName) || !isset($_FILES['image']) || $_FILES['image']['error'] !== UPLOAD_ERR_OK) {
-        echo json_encode(['success' => false, 'message' => 'لطفاً نام خودرو و تصویر را انتخاب کنید']);
+    // ✅ بررسی وجود فایل
+    if (!isset($_FILES['image'])) {
+        echo json_encode(['success' => false, 'message' => 'فایلی ارسال نشده است', 'debug' => 'no_file_key']);
         exit;
     }
     
-    // ✅ تشخیص mime_type از فایل
-    $finfo = finfo_open(FILEINFO_MIME_TYPE);
-    $mimeType = finfo_file($finfo, $_FILES['image']['tmp_name']);
-    finfo_close($finfo);
+    if ($_FILES['image']['error'] !== UPLOAD_ERR_OK) {
+        $errMap = [
+            UPLOAD_ERR_INI_SIZE => 'حجم فایل بیش از حد مجاز سرور',
+            UPLOAD_ERR_FORM_SIZE => 'حجم فایل بیش از حد مجاز فرم',
+            UPLOAD_ERR_PARTIAL => 'آپلود ناقص',
+            UPLOAD_ERR_NO_FILE => 'فایلی انتخاب نشده',
+            UPLOAD_ERR_NO_TMP_DIR => 'پوشه موقت وجود ندارد',
+            UPLOAD_ERR_CANT_WRITE => 'خطا در نوشتن فایل',
+            UPLOAD_ERR_EXTENSION => 'آپلود توسط افزونه متوقف شد',
+        ];
+        $errCode = $_FILES['image']['error'];
+        echo json_encode([
+            'success' => false,
+            'message' => $errMap[$errCode] ?? 'خطای ناشناخته در آپلود',
+            'error_code' => $errCode
+        ]);
+        exit;
+    }
     
-    // ✅ لیست فرمت‌های مجاز
+    if (empty($vehicleName)) {
+        echo json_encode(['success' => false, 'message' => 'لطفاً نام خودرو را وارد کنید']);
+        exit;
+    }
+    
+    $tmpFile = $_FILES['image']['tmp_name'];
+    $fileSize = $_FILES['image']['size'];
+    $origName = $_FILES['image']['name'];
+    
+    // ✅ محدودیت حجم 250KB
+    $maxFileSize = 250 * 1024;
+    if ($fileSize > $maxFileSize) {
+        echo json_encode([
+            'success' => false,
+            'message' => 'حجم تصویر بیشتر از 250 کیلوبایت است (حجم فعلی: ' . round($fileSize / 1024, 1) . ' KB)'
+        ]);
+        exit;
+    }
+    
+    // ============================================================
+    // ✅ تشخیص MIME با چند روش (به ترتیب اولویت)
+    // ============================================================
+    $mimeType = '';
+    $detectionMethod = '';
+    
+    // روش ۱: getimagesize (قابل اعتمادترین برای تصاویر)
+    $imageInfo = @getimagesize($tmpFile);
+    if ($imageInfo !== false && isset($imageInfo['mime'])) {
+        $mimeType = $imageInfo['mime'];
+        $detectionMethod = 'getimagesize';
+    }
+    
+    // روش ۲: بررسی هدر فایل به صورت دستی
+    if (empty($mimeType) || $mimeType === 'application/octet-stream') {
+        $fh = @fopen($tmpFile, 'rb');
+        if ($fh) {
+            $header = fread($fh, 16);
+            fclose($fh);
+            if (strlen($header) >= 3 && substr($header, 0, 3) === "\xFF\xD8\xFF") {
+                $mimeType = 'image/jpeg';
+                $detectionMethod = 'header_jpeg';
+            } elseif (strlen($header) >= 8 && substr($header, 0, 8) === "\x89PNG\r\n\x1a\n") {
+                $mimeType = 'image/png';
+                $detectionMethod = 'header_png';
+            } elseif (strlen($header) >= 4 && substr($header, 0, 4) === "GIF8") {
+                $mimeType = 'image/gif';
+                $detectionMethod = 'header_gif';
+            } elseif (strlen($header) >= 12 && substr($header, 0, 4) === "RIFF" && substr($header, 8, 4) === "WEBP") {
+                $mimeType = 'image/webp';
+                $detectionMethod = 'header_webp';
+            }
+        }
+    }
+    
+    // روش ۳: finfo (آخرین راه‌حل)
+    if (empty($mimeType) || $mimeType === 'application/octet-stream') {
+        if (function_exists('finfo_open')) {
+            $finfo = finfo_open(FILEINFO_MIME_TYPE);
+            if ($finfo) {
+                $detected = finfo_file($finfo, $tmpFile);
+                finfo_close($finfo);
+                if ($detected && $detected !== 'application/octet-stream') {
+                    $mimeType = $detected;
+                    $detectionMethod = 'finfo';
+                }
+            }
+        }
+    }
+    
+    // نرمال‌سازی MIME
+    $normalizeMap = [
+        'image/jpg' => 'image/jpeg',
+        'image/pjpeg' => 'image/jpeg',
+        'image/x-png' => 'image/png',
+        'image/x-citrix-jpeg' => 'image/jpeg',
+        'image/x-citrix-png' => 'image/png',
+    ];
+    if (isset($normalizeMap[$mimeType])) {
+        $mimeType = $normalizeMap[$mimeType];
+    }
+    
     $allowedTypes = ['image/jpeg', 'image/png', 'image/gif', 'image/webp'];
     
-    // ✅ اگر mime_type برابر image/jpg بود، به image/jpeg تبدیل کنید
-    if ($mimeType === 'image/jpg') {
-        $mimeType = 'image/jpeg';
-    }
-    
-    // ✅ بررسی فرمت
     if (!in_array($mimeType, $allowedTypes)) {
-        echo json_encode(['success' => false, 'message' => 'فرمت فایل مجاز نیست. فقط JPEG، PNG، GIF، WEBP مجاز است']);
+        echo json_encode([
+            'success' => false,
+            'message' => 'فرمت فایل مجاز نیست. فرمت شناسایی‌شده: ' . ($mimeType ?: 'نامشخص'),
+            'debug' => [
+                'detected_mime' => $mimeType,
+                'method' => $detectionMethod,
+                'original_name' => $origName,
+                'file_size' => $fileSize,
+                'first_bytes' => bin2hex(substr(@file_get_contents($tmpFile, false, null, 0, 16), 0, 16)),
+            ]
+        ]);
         exit;
     }
     
-    // ✅ محدودیت تعداد تصاویر برای کاربران عادی (250 تصویر)
+    // ✅ محدودیت تعداد تصاویر برای کاربران عادی
     if (!$isAdmin) {
         $stmt = $db->prepare("SELECT COUNT(*) as count FROM vehicle_media WHERE created_by = :user_id");
         $stmt->execute([':user_id' => $userId]);
         $result = $stmt->fetch();
-        
         if ($result['count'] >= 250) {
             echo json_encode(['success' => false, 'message' => 'شما به حداکثر تعداد مجاز تصاویر (250 تصویر) رسیده‌اید']);
             exit;
         }
     }
     
-    // ✅ محدودیت حجم 250 کیلوبایت
-    $maxFileSize = 250 * 1024; // 250 KB
-    if ($_FILES['image']['size'] > $maxFileSize) {
-        echo json_encode(['success' => false, 'message' => 'حجم تصویر بیشتر از 250 کیلوبایت است']);
+    // ✅ پسوند فایل بر اساس MIME تشخیص داده‌شده (نه نام اصلی)
+    $extMap = [
+        'image/jpeg' => 'jpg',
+        'image/png' => 'png',
+        'image/gif' => 'gif',
+        'image/webp' => 'webp',
+    ];
+    $ext = $extMap[$mimeType] ?? 'jpg';
+    $filename = date('Ymd_His') . '_' . uniqid() . '.' . $ext;
+    
+    // ✅ بررسی وجود پوشه
+    if (!defined('VEHICLE_MEDIA_DIR')) {
+        echo json_encode(['success' => false, 'message' => 'پوشه آپلود تعریف نشده است']);
         exit;
     }
     
-    // ✅ ذخیره فایل
-    $ext = pathinfo($_FILES['image']['name'], PATHINFO_EXTENSION);
-    $filename = date('Ymd_His') . '_' . uniqid() . '.' . $ext;
+    if (!is_dir(VEHICLE_MEDIA_DIR)) {
+        if (!@mkdir(VEHICLE_MEDIA_DIR, 0755, true)) {
+            echo json_encode(['success' => false, 'message' => 'خطا در ایجاد پوشه آپلود']);
+            exit;
+        }
+    }
+    
     $uploadFile = VEHICLE_MEDIA_DIR . $filename;
     $webPath = '/uploads/vehicle_media/' . $filename;
     
-    if (move_uploaded_file($_FILES['image']['tmp_name'], $uploadFile)) {
+    if (!move_uploaded_file($tmpFile, $uploadFile)) {
+        echo json_encode(['success' => false, 'message' => 'خطا در ذخیره فایل روی سرور']);
+        exit;
+    }
+    
+    // ✅ اطمینان از دسترسی خواندن فایل
+    @chmod($uploadFile, 0644);
+    
+    try {
         $stmt = $db->prepare("INSERT INTO vehicle_media (
             vehicle_name, description, file_path, original_name, 
             mime_type, file_size, created_by, created_at, is_public
@@ -2688,16 +2893,29 @@ if ($action === 'uploadImage') {
             ':vehicle_name' => $vehicleName,
             ':description' => $description,
             ':file_path' => $webPath,
-            ':original_name' => $_FILES['image']['name'],
+            ':original_name' => $origName,
             ':mime_type' => $mimeType,
-            ':file_size' => $_FILES['image']['size'],
+            ':file_size' => $fileSize,
             ':created_by' => $userId,
             ':created_at' => date('Y-m-d H:i:s'),
             ':is_public' => $isPublic
         ]);
-        echo json_encode(['success' => true, 'message' => 'تصویر با موفقیت آپلود شد']);
-    } else {
-        echo json_encode(['success' => false, 'message' => 'خطا در آپلود تصویر']);
+        
+        echo json_encode([
+            'success' => true,
+            'message' => 'تصویر با موفقیت آپلود شد',
+            'file_path' => $webPath,
+            'mime_type' => $mimeType
+        ]);
+    } catch (PDOException $e) {
+        // اگه خطای دیتابیس خورد، فایل رو پاک کن
+        @unlink($uploadFile);
+        error_log('uploadImage DB error: ' . $e->getMessage());
+        echo json_encode([
+            'success' => false,
+            'message' => 'خطا در ذخیره اطلاعات در دیتابیس',
+            'debug' => $e->getMessage()
+        ]);
     }
     exit;
 }
