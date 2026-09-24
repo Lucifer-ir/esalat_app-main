@@ -202,6 +202,10 @@ class _ContractScreenState extends State<ContractScreen> {
     return png;
   }
 
+  Uint8List _decodeBase64(String value) {
+    return base64Decode(value.replaceFirst(RegExp(r'^data:[^;]+;base64,'), ''));
+  }
+
   Future<void> _print(Map<String, dynamic> row, {bool share = true}) async {
     final rows = <List<String>>[];
     for (final group in _groups) {
@@ -227,7 +231,7 @@ class _ContractScreenState extends State<ContractScreen> {
         ]),
         for (final imageData in (row['images'] as List? ?? [])) ...[
           pw.SizedBox(height: 8),
-          pw.Image(pw.MemoryImage(base64Decode(imageData.toString())), height: 100, fit: pw.BoxFit.contain),
+          pw.Image(pw.MemoryImage(_decodeBase64(imageData.toString())), height: 100, fit: pw.BoxFit.contain),
         ],
         pw.SizedBox(height: 16),
         pw.Row(mainAxisAlignment: pw.MainAxisAlignment.spaceAround, children: [
@@ -235,7 +239,7 @@ class _ContractScreenState extends State<ContractScreen> {
             pw.Column(children: [
               pw.Text(const {'seller':'امضای فروشنده','buyer':'امضای خریدار','witness1':'امضای شاهد اول','witness2':'امضای شاهد دوم'}[key]!, style: pw.TextStyle(font: font)),
               if ((signatures[key] ?? '').toString().isNotEmpty)
-                pw.Image(pw.MemoryImage(base64Decode(signatures[key].toString())), width: 90, height: 42)
+                pw.Image(pw.MemoryImage(_decodeBase64(signatures[key].toString())), width: 90, height: 42)
               else pw.SizedBox(width: 90, height: 42),
             ]),
         ]),
