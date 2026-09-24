@@ -1015,6 +1015,32 @@ function getArchive() {
   }
 }
 
+const CONTRACT_API = 'api.php';
+async function apiContract(action, payload = {}) {
+  const response = await fetch(`${CONTRACT_API}?action=${encodeURIComponent(action)}`, {
+    method: action === 'get_sale_contracts' ? 'GET' : 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    credentials: 'same-origin',
+    body: action === 'get_sale_contracts' ? undefined : JSON.stringify(payload)
+  });
+  const result = await response.json();
+  if (!response.ok || result.success !== true) throw new Error(result.message || 'خطا در ارتباط با سرور');
+  return result;
+}
+
+async function loadServerArchive() {
+  try {
+    const result = await apiContract('get_sale_contracts');
+    if (Array.isArray(result.contracts)) {
+      const server = result.contracts.map(item => ({...item, server_id: String(item.id), id: String(item.local_id || item.id)}));
+      const local = getArchive().filter(item => !server.some(remote => String(remote.id) === String(item.id)));
+      setArchive([...server, ...local]);
+    }
+  } catch (error) {
+    console.warn('بارگذاری بایگانی سرور انجام نشد:', error.message);
+  }
+}
+
 function setArchive(arr) {
   try {
     localStorage.setItem(STORAGE_KEY, JSON.stringify(arr));
@@ -1427,7 +1453,7 @@ function getFormData() {
     'paymentMethod',
     'notaryNumber','notaryDate','notaryTime',
     'deliveryTime','deliveryDate','carDocuments',
-    'penaltyDelay','penaltyCancel','waiveOptions',
+    'penaltyDelay','penaltyCancel','waiveOptions','additionalTerms',
     'witness1Name','witness1NationalId','witness1Phone',
     'witness2Name','witness2NationalId','witness2Phone',
     'costsText','otherNotes'
@@ -1458,7 +1484,7 @@ function fillForm(data) {
     'paymentMethod',
     'notaryNumber','notaryDate','notaryTime',
     'deliveryTime','deliveryDate','carDocuments',
-    'penaltyDelay','penaltyCancel','waiveOptions',
+    'penaltyDelay','penaltyCancel','waiveOptions','additionalTerms',
     'witness1Name','witness1NationalId','witness1Phone',
     'witness2Name','witness2NationalId','witness2Phone',
     'costsText','otherNotes'
@@ -1559,7 +1585,7 @@ function cleanupTextareasAfterPrint(rootContainer) {
 }
 
 /* ==================== ذخیره فرم ==================== */
-function saveForm() {
+async function saveForm() {
   if (!validateForm()) {
     alert('❌ لطفاً خطاهای فرم را برطرف کنید.\n\nفیلدهای الزامی ماده‌های ۱، ۲ و ۳ باید کامل و با فرمت صحیح پر شوند.');
     return;
@@ -1567,15 +1593,20 @@ function saveForm() {
 
   const data = getFormData();
   let archive = getArchive();
+  const editingItem = window.currentEditId ? archive.find(item => String(item.id) === String(window.currentEditId)) : null;
+  data.server_id = editingItem?.server_id || null;
+  data.local_id = data.id;
+  const oldEditId = window.currentEditId;
 
   if (window.currentEditId) {
-    const idx = archive.findIndex(item => item.id === window.currentEditId);
+    const idx = archive.findIndex(item => String(item.id) === String(window.currentEditId));
     if (idx !== -1) {
       archive[idx] = data;
     } else {
       archive.push(data);
     }
     window.currentEditId = null;
+    window.currentServerId = null;
   } else {
     archive.push(data);
   }
@@ -1584,6 +1615,18 @@ function saveForm() {
 
   const success = setArchive(archive);
   if (!success) return;
+
+  try {
+    const result = await apiContract('save_sale_contract', { ...data, id: editingItem?.server_id || 0 });
+    data.server_id = String(result.contract_id || data.server_id || '');
+    const savedIndex = archive.findIndex(item => String(item.id) === String(oldEditId || data.id));
+    if (savedIndex >= 0) archive[savedIndex] = data;
+    else archive[0] = data;
+    setArchive(archive);
+  } catch (error) {
+    alert(`ذخیره محلی انجام شد، اما ثبت در سایت انجام نشد: ${error.message}`);
+    return;
+  }
 
   alert('✅ مبایعه‌نامه با موفقیت ذخیره شد.');
 
@@ -1669,7 +1712,7 @@ function renderArchive() {
 /* ==================== نمایش مستندات تصویری ==================== */
 function showDocuments(id) {
   const archive = getArchive();
-  const item = archive.find(i => i.id === id);
+  const item = archive.find(i => String(i.id) === String(id));
   if (!item) return;
 
   const content = document.getElementById('docsContent');
@@ -1702,9 +1745,10 @@ function closeDocs() {
 /* ==================== ویرایش ==================== */
 function editItem(id) {
   const archive = getArchive();
-  const item = archive.find(i => i.id === id);
+  const item = archive.find(i => String(i.id) === String(id));
   if (!item) return;
   fillForm(item);
+  window.currentServerId = item.server_id || null;
   closeArchive();
   document.getElementById('formContainer').style.display = 'block';
   document.getElementById('printHeader').style.display = 'block';
@@ -1712,10 +1756,13 @@ function editItem(id) {
 }
 
 /* ==================== حذف ==================== */
-function deleteItem(id) {
+async function deleteItem(id) {
   if (!confirm('آیا از حذف این مورد مطمئن هستید؟')) return;
+  const existing = getArchive().find(item => String(item.id) === String(id));
+  try { if (existing?.server_id) await apiContract('delete_sale_contract', { id: existing.server_id }); }
+  catch (error) { alert(`حذف در سایت انجام نشد: ${error.message}`); return; }
   let archive = getArchive();
-  archive = archive.filter(i => i.id !== id);
+  archive = archive.filter(i => String(i.id) !== String(id));
   setArchive(archive);
   renderArchive();
 }
@@ -1821,6 +1868,7 @@ window.addEventListener('load', () => {
   ['sigSeller','sigBuyer','sigWitness1','sigWitness2'].forEach(setupSignature);
   document.getElementById('printDate').textContent = 'تاریخ: ' + new Date().toLocaleDateString('fa-IR');
   attachValidationEvents();
+  loadServerArchive().then(renderArchive);
 });
 
 /* ==================== بستن مودال‌ها ==================== */

@@ -63,6 +63,7 @@ $mobilePassThroughActions = [
     'get_damages',
     'get_damage_details',
     'delete_damage',
+    'get_sale_contracts', 'save_sale_contract', 'delete_sale_contract',
     'get_expertises',
     'get_expertise_details',
     'delete_expertise',
@@ -1880,6 +1881,77 @@ if ($action === 'delete_damage') {
     $stmt->execute([':id' => $reportId, ':user_id' => $userId]);
     
     echo json_encode($stmt->rowCount() > 0 ? ['success' => true, 'message' => 'گزارش حذف شد'] : ['success' => false, 'message' => 'خطا در حذف']);
+    exit;
+}
+
+// Vehicle sale contract archive. Records are always scoped to the authenticated user.
+if ($action === 'get_sale_contracts') {
+    $stmt = $db->prepare('SELECT id, contract_number, seller_name, buyer_name, car_type, car_plate, contract_data, created_at, updated_at FROM sale_contracts WHERE user_id = :user_id ORDER BY updated_at DESC');
+    $stmt->execute([':user_id' => $userId]);
+    $contracts = [];
+    foreach ($stmt->fetchAll(PDO::FETCH_ASSOC) as $row) {
+        $payload = json_decode($row['contract_data'], true);
+        if (is_array($payload)) {
+            $payload['local_id'] = (string)($payload['local_id'] ?? '');
+            $payload['id'] = (string)$row['id'];
+            $payload['created_at'] = $row['created_at'];
+            $contracts[] = $payload;
+        }
+    }
+    echo json_encode(['success' => true, 'contracts' => $contracts], JSON_UNESCAPED_UNICODE);
+    exit;
+}
+
+if ($action === 'save_sale_contract') {
+    $data = json_decode(file_get_contents('php://input'), true);
+    if (!is_array($data)) { echo json_encode(['success' => false, 'message' => 'داده‌های قرارداد نامعتبر است']); exit; }
+    foreach (['sellerName', 'buyerName', 'carType', 'totalPriceNum'] as $required) {
+        if (empty(trim((string)($data[$required] ?? '')))) { echo json_encode(['success' => false, 'message' => 'فیلدهای اصلی قرارداد کامل نیست']); exit; }
+    }
+    $images = $data['images'] ?? [];
+    if (!is_array($images) || count($images) > 5) { echo json_encode(['success' => false, 'message' => 'حداکثر پنج تصویر مجاز است']); exit; }
+    foreach ($images as $image) {
+        if (!is_string($image) || strlen($image) > 350000 || !preg_match('#^data:image/(jpeg|png|webp);base64,#', $image)) {
+            echo json_encode(['success' => false, 'message' => 'تصویر نامعتبر یا بزرگ‌تر از حد مجاز است']); exit;
+        }
+    }
+    $signatures = $data['signatures'] ?? [];
+    if (!is_array($signatures)) { echo json_encode(['success' => false, 'message' => 'امضاها نامعتبر است']); exit; }
+    $data['local_id'] = (string)($data['local_id'] ?? $data['id'] ?? '');
+    $json = json_encode($data, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
+    if ($json === false || strlen($json) > 1800000) { echo json_encode(['success' => false, 'message' => 'حجم اطلاعات قرارداد بیش از حد مجاز است']); exit; }
+    $id = (int)($data['id'] ?? 0);
+    try {
+        if ($id > 0) {
+            $data['id'] = $id;
+            $json = json_encode($data, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
+            $stmt = $db->prepare('UPDATE sale_contracts SET contract_number=:contract_number,seller_name=:seller_name,buyer_name=:buyer_name,car_type=:car_type,car_plate=:car_plate,contract_data=:contract_data,updated_at=NOW() WHERE id=:id AND user_id=:user_id');
+            $stmt->execute([':contract_number'=>$data['contractNumber'] ?? '', ':seller_name'=>$data['sellerName'], ':buyer_name'=>$data['buyerName'], ':car_type'=>$data['carType'], ':car_plate'=>$data['carPlate'] ?? '', ':contract_data'=>$json, ':id'=>$id, ':user_id'=>$userId]);
+            if ($stmt->rowCount() === 0) {
+                $check = $db->prepare('SELECT id FROM sale_contracts WHERE id=:id AND user_id=:user_id');
+                $check->execute([':id'=>$id, ':user_id'=>$userId]);
+                if (!$check->fetchColumn()) { echo json_encode(['success'=>false, 'message'=>'قرارداد یافت نشد']); exit; }
+            }
+        } else {
+            $stmt = $db->prepare('INSERT INTO sale_contracts (user_id,contract_number,seller_name,buyer_name,car_type,car_plate,contract_data,created_at,updated_at) VALUES (:user_id,:contract_number,:seller_name,:buyer_name,:car_type,:car_plate,:contract_data,NOW(),NOW())');
+            $stmt->execute([':user_id'=>$userId, ':contract_number'=>$data['contractNumber'] ?? '', ':seller_name'=>$data['sellerName'], ':buyer_name'=>$data['buyerName'], ':car_type'=>$data['carType'], ':car_plate'=>$data['carPlate'] ?? '', ':contract_data'=>$json]);
+            $id = (int)$db->lastInsertId();
+        }
+        echo json_encode(['success'=>true, 'message'=>'مبایعه‌نامه ذخیره شد', 'contract_id'=>$id], JSON_UNESCAPED_UNICODE);
+    } catch (PDOException $e) {
+        error_log('save_sale_contract failed: '.$e->getMessage());
+        echo json_encode(['success'=>false, 'message'=>'ذخیره مبایعه‌نامه انجام نشد']);
+    }
+    exit;
+}
+
+if ($action === 'delete_sale_contract') {
+    $data = json_decode(file_get_contents('php://input'), true);
+    $id = (int)($data['id'] ?? 0);
+    if ($id <= 0) { echo json_encode(['success'=>false, 'message'=>'شناسه قرارداد نامعتبر است']); exit; }
+    $stmt = $db->prepare('DELETE FROM sale_contracts WHERE id=:id AND user_id=:user_id');
+    $stmt->execute([':id'=>$id, ':user_id'=>$userId]);
+    echo json_encode($stmt->rowCount() ? ['success'=>true, 'message'=>'قرارداد حذف شد'] : ['success'=>false, 'message'=>'قرارداد یافت نشد']);
     exit;
 }
 // ####################################################################

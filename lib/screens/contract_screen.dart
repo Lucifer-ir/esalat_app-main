@@ -1,9 +1,15 @@
 import 'dart:convert';
+import 'dart:ui' show ImageByteFormat;
+import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
+import 'package:image_picker/image_picker.dart';
+import 'package:pdf/widgets.dart' as pw;
+import 'package:printing/printing.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:signature/signature.dart';
 
-/// Native Flutter electronic vehicle sale contract.
+/// Native sale contract form with electronic signatures and local archive.
 class ContractScreen extends StatefulWidget {
   const ContractScreen({super.key});
 
@@ -12,207 +18,296 @@ class ContractScreen extends StatefulWidget {
 }
 
 class _ContractScreenState extends State<ContractScreen> {
+  static const _archiveKey = 'native_contract_archive';
   final _formKey = GlobalKey<FormState>();
   final Map<String, TextEditingController> _fields = {};
-  final List<(String, List<String>)> _sections = [
-    (
-      'مشخصات فروشنده',
-      [
-        'نام و نام خانوادگی فروشنده',
-        'نام پدر فروشنده',
-        'کد ملی فروشنده',
-        'شماره شناسنامه فروشنده',
-        'محل صدور شناسنامه فروشنده',
-        'تاریخ تولد فروشنده',
-        'نشانی فروشنده',
-        'تلفن فروشنده',
-      ],
-    ),
-    (
-      'مشخصات خریدار',
-      [
-        'نام و نام خانوادگی خریدار',
-        'نام پدر خریدار',
-        'کد ملی خریدار',
-        'شماره شناسنامه خریدار',
-        'محل صدور شناسنامه خریدار',
-        'تاریخ تولد خریدار',
-        'نشانی خریدار',
-        'تلفن خریدار',
-      ],
-    ),
-    (
-      'مشخصات خودرو',
-      [
-        'نوع خودرو',
-        'تیپ و مدل',
-        'شماره پلاک',
-        'رنگ',
-        'سال ساخت',
-        'شماره شاسی',
-        'شماره موتور',
-        'شماره سند/برگ سبز',
-      ],
-    ),
-    (
-      'مبلغ و شرایط پرداخت',
-      [
-        'مبلغ کل (تومان)',
-        'مبلغ پیش‌پرداخت (تومان)',
-        'مانده مبلغ (تومان)',
-        'روش و زمان پرداخت',
-        'شماره کارت/حساب فروشنده',
-        'مهلت و زمان تحویل خودرو',
-        'وجه التزام تأخیر (تومان در روز)',
-        'شرایط فسخ و انصراف',
-        'هزینه‌های نقل و انتقال',
-      ],
-    ),
-    (
-      'شاهدان و توضیحات',
-      [
-        'نام و نام خانوادگی شاهد اول',
-        'کد ملی شاهد اول',
-        'تلفن شاهد اول',
-        'نام و نام خانوادگی شاهد دوم',
-        'کد ملی شاهد دوم',
-        'تلفن شاهد دوم',
-        'توضیحات و شروط تکمیلی',
-      ],
-    ),
-  ];
+  final Map<String, SignatureController> _signatures = {};
+  final List<Uint8List> _images = [];
   bool _saving = false;
+  bool _loadingArchive = true;
+  String? _editingId;
+
+  static const _groups = <(String, List<(String, String, bool)>)>[
+    ('مشخصات قرارداد', [
+      ('contractTime', 'ساعت تنظیم قرارداد', false),
+      ('contractNumber', 'شماره قرارداد', false),
+    ]),
+    ('ماده یک: مشخصات طرفین — فروشنده', [
+      ('sellerName', 'نام و نام خانوادگی', true), ('sellerFather', 'فرزند', true),
+      ('sellerNationalId', 'شماره ملی (۱۰ رقم)', true), ('sellerBirthCert', 'شماره شناسنامه', true),
+      ('sellerIssuePlace', 'صادره', true), ('sellerBirthDate', 'تاریخ تولد', true),
+      ('sellerAddress', 'آدرس', true), ('sellerPhone', 'شماره تلفن', true),
+    ]),
+    ('ماده یک: مشخصات طرفین — خریدار', [
+      ('buyerName', 'نام و نام خانوادگی', true), ('buyerFather', 'فرزند', true),
+      ('buyerNationalId', 'شماره ملی (۱۰ رقم)', true), ('buyerBirthCert', 'شماره شناسنامه', true),
+      ('buyerIssuePlace', 'صادره', true), ('buyerBirthDate', 'تاریخ تولد', true),
+      ('buyerAddress', 'آدرس', true), ('buyerPhone', 'تلفن تماس', true),
+    ]),
+    ('ماده دو: موضوع و مشخصات مورد معامله', [
+      ('carDang', 'تعداد دانگ', true), ('carType', 'نوع وسیله نقلیه', true),
+      ('carPlate', 'شماره انتظامی خودرو', true), ('carColor', 'نوع رنگ', true),
+      ('carModel', 'مدل خودرو (سال شمسی)', true), ('carChassis', 'شماره شاسی', true),
+      ('carEngine', 'شماره موتور', true),
+    ]),
+    ('ماده سه: ثمن مورد معامله', [
+      ('totalPriceNum', 'مبلغ کل به عدد (تومان)', true), ('totalPriceWord', 'مبلغ کل به حروف', true),
+      ('depositNum', 'مبلغ بیعانه به عدد (تومان)', true), ('depositWord', 'مبلغ بیعانه به حروف', true),
+      ('remainNum', 'مبلغ باقیمانده به عدد (تومان)', true), ('remainWord', 'مبلغ باقیمانده به حروف', true),
+      ('ownerBankCard', 'شماره کارت بانکی مالک (۱۶ رقم)', true),
+    ]),
+    ('مدارک و مستندات خودرو', [
+      ('carDocuments', 'مدارک خودرو', false),
+    ]),
+    ('ماده چهار: نحوه پرداخت ثمن', [
+      ('paymentMethod', 'نحوه و زمان پرداخت ثمن', false),
+    ]),
+    ('ماده پنج: شرایط مورد توافق طرفین', [
+      ('notaryNumber', 'شماره دفترخانه', false), ('notaryDate', 'تاریخ مراجعه به دفترخانه', false),
+      ('notaryTime', 'ساعت مراجعه به دفترخانه', false), ('deliveryTime', 'ساعت تحویل خودرو', false),
+      ('deliveryDate', 'تاریخ تحویل خودرو', false),
+      ('penaltyDelay', 'وجه التزام تأخیر روزانه (تومان)', false),
+      ('penaltyCancel', 'وجه التزام فسخ غیرقانونی (تومان)', false),
+      ('waiveOptions', 'اسقاط خیارات', false),
+      ('additionalTerms', 'سایر شرایط و تعهدات', false),
+    ]),
+    ('ماده شش: هزینه‌های نقل و انتقال', [
+      ('costsText', 'هزینه‌ها و مسئولیت‌های نقل و انتقال', false),
+    ]),
+    ('ماده هفت: مشخصات شهود', [
+      ('witness1Name', 'نام شاهد اول', false), ('witness1NationalId', 'کد ملی شاهد اول', false),
+      ('witness1Phone', 'تلفن شاهد اول', false), ('witness2Name', 'نام شاهد دوم', false),
+      ('witness2NationalId', 'کد ملی شاهد دوم', false), ('witness2Phone', 'تلفن شاهد دوم', false),
+    ]),
+    ('ماده هشت: سایر توضیحات', [
+      ('otherNotes', 'توضیحات و شروط تکمیلی', false),
+    ]),
+  ];
 
   @override
   void initState() {
     super.initState();
-    for (final section in _sections) {
-      for (final label in section.$2) {
-        _fields[label] = TextEditingController();
+    for (final group in _groups) {
+      for (final (id, label, _) in group.$2) {
+        _fields[id] = TextEditingController();
       }
     }
+    _fields['waiveOptions']!.text =
+        'کلیه خیارات قانونی به استثنای خیار تدلیس و تقلب از سوی طرفین اسقاط گردید';
+    _fields['costsText']!.text =
+        '۱- هزینه نقل و انتقال دارایی و مالیات برعهده فروشنده است\n'
+        '۲- هزینه عوارض شهرداری، آزادراهی و طرح ترافیک بر عهده فروشنده است\n'
+        '۳- هزینه تنظیم وکالت تعویض پلاک برعهده فروشنده است\n'
+        '۴- جرایم راهنمایی و رانندگی تا زمان تحویل برعهده فروشنده است\n'
+        '۵- هزینه اخذ و تعویض پلاک برعهده خریدار است';
+    _fields['otherNotes']!.text =
+        'مورد معامله به رویت خریدار رسیده و از کم و کیف آن آگاه گردیده است. این قرارداد در هشت ماده تنظیم و در صحت و سلامت روحی و روانی طرفین امضا گردید.';
+    _fields['additionalTerms']!.text =
+        'تا زمان تسویه کامل ثمن، خریدار حق واگذاری، انتقال، فروش، رهن یا اجاره خودرو را ندارد. فروشنده موظف است خودرو را در زمان توافق‌شده تحویل دهد.';
+    for (final key in ['seller', 'buyer', 'witness1', 'witness2']) {
+      _signatures[key] = SignatureController(penStrokeWidth: 2, penColor: const Color(0xff1a237e));
+    }
+    _openArchive();
   }
 
   @override
   void dispose() {
-    for (final c in _fields.values) {
-      c.dispose();
-    }
+    for (final c in _fields.values) { c.dispose(); }
+    for (final c in _signatures.values) { c.dispose(); }
     super.dispose();
+  }
+
+  bool _isLong(String id) => const {'sellerAddress','buyerAddress','paymentMethod','waiveOptions','additionalTerms','costsText','otherNotes'}.contains(id);
+  bool _isNumeric(String id) => const {'sellerNationalId','buyerNationalId','sellerPhone','buyerPhone','witness1NationalId','witness2NationalId','witness1Phone','witness2Phone','totalPriceNum','depositNum','remainNum','ownerBankCard','penaltyDelay','penaltyCancel'}.contains(id);
+  String? _validate(String id, String? value, bool required) {
+    final v = (value ?? '').trim();
+    if (required && v.isEmpty) return 'این فیلد الزامی است';
+    if (v.isEmpty) return null;
+    if (id.endsWith('NationalId') && !RegExp(r'^\d{10}$').hasMatch(v)) return 'کد ملی باید ۱۰ رقم باشد';
+    if ((id == 'sellerPhone' || id == 'buyerPhone' || id.endsWith('Phone')) && !RegExp(r'^09\d{9}$').hasMatch(v)) return 'شماره تماس باید ۱۱ رقم و با ۰۹ شروع شود';
+    if (id == 'ownerBankCard' && v.replaceAll('-', '').length != 16) return 'شماره کارت باید ۱۶ رقم باشد';
+    return null;
+  }
+
+  Map<String, dynamic> _record({required String id, required String createdAt}) => {
+    'id': id, 'created_at': createdAt,
+    for (final entry in _fields.entries) entry.key: entry.value.text.trim(),
+    'signatures': <String, String>{},
+    'images': _images.map(base64Encode).toList(),
+  };
+
+  Future<List<Map<String, dynamic>>> _readArchive() async {
+    final prefs = await SharedPreferences.getInstance();
+    final data = jsonDecode(prefs.getString(_archiveKey) ?? '[]') as List;
+    return data.map((e) => Map<String, dynamic>.from(e as Map)).toList();
   }
 
   Future<void> _save() async {
     if (!_formKey.currentState!.validate()) return;
+    if (_signatures['seller']!.isEmpty || _signatures['buyer']!.isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('امضای فروشنده و خریدار الزامی است.')));
+      return;
+    }
     setState(() => _saving = true);
     try {
+      final rows = await _readArchive();
+      final id = _editingId ?? DateTime.now().microsecondsSinceEpoch.toString();
+      final now = DateTime.now().toIso8601String();
+      final record = _record(id: id, createdAt: now);
+      for (final entry in _signatures.entries) {
+        final image = await _signaturePng(entry.value);
+        if (image != null) (record['signatures'] as Map<String, String>)[entry.key] = base64Encode(image);
+      }
+      final existingIndex = rows.indexWhere((r) => r['id'].toString() == id);
+      if (existingIndex >= 0) {
+        record['server_id'] = rows[existingIndex]['server_id'];
+      }
+      final index = existingIndex;
+      if (index < 0) { rows.insert(0, record); } else { rows[index] = record; }
       final prefs = await SharedPreferences.getInstance();
-      final rows = (jsonDecode(
-        prefs.getString('native_contract_archive') ?? '[]',
-      ) as List).cast<Map<String, dynamic>>();
-      rows.add({
-        'id': DateTime.now().millisecondsSinceEpoch,
-        'created_at': DateTime.now().toIso8601String(),
-        'fields': _fields.map((k, v) => MapEntry(k, v.text.trim())),
-      });
-      await prefs.setString('native_contract_archive', jsonEncode(rows));
-      if (mounted)
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
-            content: Text('مبایعه‌نامه در بایگانی دستگاه ذخیره شد.'),
-          ),
-        );
+      await prefs.setString(_archiveKey, jsonEncode(rows));
+      _editingId = null;
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('مبایعه‌نامه در بایگانی دستگاه ذخیره شد.')));
     } catch (_) {
-      if (mounted)
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('ذخیره مبایعه‌نامه انجام نشد.')),
-        );
-    } finally {
-      if (mounted) setState(() => _saving = false);
-    }
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('ذخیره مبایعه‌نامه انجام نشد.')));
+    } finally { if (mounted) setState(() => _saving = false); }
   }
+
+  Future<Uint8List?> _signaturePng(SignatureController controller) async {
+    if (controller.isEmpty) return null;
+    final image = await controller.toImage();
+    final data = await image.toByteData(format: ImageByteFormat.png);
+    image.dispose();
+    return data?.buffer.asUint8List();
+  }
+
+  Future<void> _openArchive() async {
+    final rows = await _readArchive();
+    if (mounted) setState(() => _loadingArchive = false);
+    if (!mounted) return;
+    await showModalBottomSheet<void>(context: context, isScrollControlled: true, builder: (sheetContext) => SafeArea(
+      child: SizedBox(height: MediaQuery.sizeOf(sheetContext).height * .8,
+        child: Column(children: [
+          Padding(padding: const EdgeInsets.all(16), child: Text('بایگانی مبایعه‌نامه‌ها (${rows.length})', style: Theme.of(context).textTheme.titleLarge)),
+      Expanded(child: rows.isEmpty ? const Center(child: Text('بایگانی خالی است')) : ListView.builder(itemCount: rows.length, itemBuilder: (_, i) {
+            final row = rows[i];
+            return ListTile(title: Text('${row['contractNumber'] ?? 'بدون شماره'} — ${row['sellerName'] ?? ''}'), subtitle: Text('خریدار: ${row['buyerName'] ?? ''} | خودرو: ${row['carType'] ?? ''}'),
+              trailing: PopupMenuButton<String>(onSelected: (action) async {
+                if (action == 'edit') { _load(row); Navigator.pop(sheetContext); }
+                if (action == 'delete') {
+                  final approved = await showDialog<bool>(context: context, builder: (ctx) => AlertDialog(title: const Text('حذف مبایعه‌نامه'), content: const Text('این مورد از بایگانی دستگاه حذف شود؟'), actions: [TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('انصراف')), FilledButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('حذف'))]));
+                  if (approved == true) { rows.removeAt(i); final p = await SharedPreferences.getInstance(); await p.setString(_archiveKey, jsonEncode(rows)); if (mounted) { Navigator.pop(sheetContext); _openArchive(); } }
+                }
+                if (action == 'print') await _print(row);
+              }, itemBuilder: (_) => const [PopupMenuItem(value: 'edit', child: Text('ویرایش')), PopupMenuItem(value: 'print', child: Text('چاپ / PDF')), PopupMenuItem(value: 'delete', child: Text('حذف'))]),
+            );
+          })),
+        ]),
+      ),
+    ));
+  }
+
+  void _load(Map<String, dynamic> row) {
+    setState(() {
+      _editingId = row['id'].toString();
+      for (final entry in _fields.entries) { entry.value.text = row[entry.key]?.toString() ?? ''; }
+      for (final entry in _signatures.entries) {
+        entry.value.clear();
+      }
+      _images.clear();
+      _images.addAll((row['images'] as List? ?? []).map((e) => base64Decode(e.toString())));
+    });
+    ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('فرم برای ویرایش بارگذاری شد. امضاها را دوباره ثبت کنید.')));
+  }
+
+  Future<void> _print(Map<String, dynamic> row) async {
+    final rows = <List<String>>[];
+    for (final group in _groups) {
+      rows.add([group.$1, '']);
+      for (final (id, label, _) in group.$2) { rows.add([label, row[id]?.toString() ?? '']); }
+    }
+    final doc = pw.Document();
+    final fontData = await rootBundle.load('assets/fonts/Peyda-Regular.ttf');
+    final font = pw.Font.ttf(fontData);
+    final signatures = Map<String, dynamic>.from(row['signatures'] as Map? ?? {});
+    doc.theme = pw.ThemeData.withFont(base: font);
+    doc.addPage(pw.MultiPage(build: (_) => [
+      pw.Directionality(textDirection: pw.TextDirection.rtl, child: pw.Column(crossAxisAlignment: pw.CrossAxisAlignment.stretch, children: [
+        pw.Text('بسمه تعالی', textAlign: pw.TextAlign.center, style: pw.TextStyle(font: font)),
+        pw.SizedBox(height: 8),
+        pw.Text('مبایعه‌نامه خودرو', textAlign: pw.TextAlign.center, style: pw.TextStyle(font: font, fontSize: 18)),
+        pw.Text('شماره قرارداد: ${row['contractNumber'] ?? '—'}', style: pw.TextStyle(font: font)),
+        pw.SizedBox(height: 8),
+        pw.Table(border: pw.TableBorder.all(color: const PdfColor(0.6, 0.6, 0.6)), children: [
+          for (final item in rows) pw.TableRow(children: [
+            pw.Padding(padding: const pw.EdgeInsets.all(5), child: pw.Text(item[0], style: pw.TextStyle(font: font))),
+            pw.Padding(padding: const pw.EdgeInsets.all(5), child: pw.Text(item[1], style: pw.TextStyle(font: font))),
+          ]),
+        ]),
+        pw.SizedBox(height: 16),
+        pw.Row(mainAxisAlignment: pw.MainAxisAlignment.spaceAround, children: [
+          for (final key in ['seller', 'buyer', 'witness1', 'witness2'])
+            pw.Column(children: [
+              pw.Text(const {'seller':'امضای فروشنده','buyer':'امضای خریدار','witness1':'امضای شاهد اول','witness2':'امضای شاهد دوم'}[key]!, style: pw.TextStyle(font: font)),
+              if ((signatures[key] ?? '').toString().isNotEmpty)
+                pw.Image(pw.MemoryImage(base64Decode(signatures[key].toString())), width: 90, height: 42)
+              else pw.SizedBox(width: 90, height: 42),
+            ]),
+        ]),
+      ])),
+    ]));
+    await Printing.layoutPdf(onLayout: (_) async => doc.save());
+  }
+
+  Future<void> _addImages() async {
+    if (_images.length >= 5) return;
+    final picker = ImagePicker();
+    final picked = await picker.pickMultiImage(imageQuality: 70, maxWidth: 1200, maxHeight: 1200, limit: 5 - _images.length);
+    if (picked.isEmpty) return;
+    for (final file in picked.take(5 - _images.length)) {
+      final bytes = await file.readAsBytes();
+      if (bytes.length <= 250 * 1024) {
+        _images.add(bytes);
+      } else if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('حجم هر تصویر باید حداکثر ۲۵۰ کیلوبایت باشد.')));
+      }
+    }
+    if (mounted) setState(() {});
+  }
+
+  Widget _section(String title, List<Widget> children) => Card(
+    margin: const EdgeInsets.only(bottom: 12),
+    child: Padding(padding: const EdgeInsets.all(12), child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+      Text(title, style: TextStyle(fontFamily: 'Peyda', fontSize: 16, fontWeight: FontWeight.bold, color: Theme.of(context).colorScheme.primary)),
+      const SizedBox(height: 10), ...children,
+    ])),
+  );
 
   @override
   Widget build(BuildContext context) => Scaffold(
-    appBar: AppBar(title: const Text('مبایعه‌نامه خودرو')),
-    body: Form(
-      key: _formKey,
-      child: ListView(
-        padding: const EdgeInsets.all(16),
-        children: [
-          const Text(
-            'فرم الکترونیکی مبایعه‌نامه خودرو',
-            textAlign: TextAlign.center,
-            style: TextStyle(fontSize: 19, fontWeight: FontWeight.bold),
-          ),
-          const SizedBox(height: 8),
-          const Text(
-            'اطلاعات طرفین، خودرو و شرایط معامله را تکمیل کنید. نسخه ثبت‌شده در بایگانی همین دستگاه نگهداری می‌شود.',
-            textAlign: TextAlign.center,
-          ),
-          const SizedBox(height: 16),
-          for (final section in _sections) ...[
-            Card(
-              child: Padding(
-                padding: const EdgeInsets.all(14),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    Text(
-                      section.$1,
-                      style: Theme.of(context).textTheme.titleMedium
-                          ?.copyWith(fontWeight: FontWeight.bold),
-                    ),
-                    const SizedBox(height: 10),
-                    for (final label in section.$2)
-                      Padding(
-                        padding: const EdgeInsets.only(bottom: 10),
-                        child: TextFormField(
-                          controller: _fields[label],
-                          textDirection: TextDirection.rtl,
-                          maxLines:
-                              label.contains('توضیحات') ||
-                                  label.contains('نشانی') ||
-                                  label.contains('شرایط')
-                              ? 3
-                              : 1,
-                          keyboardType:
-                              label.contains('تومان') ||
-                                  label.contains('تلفن') ||
-                                  label.contains('کد ملی') ||
-                                  label.contains('پلاک') ||
-                                  label.contains('شماره')
-                              ? TextInputType.number
-                              : TextInputType.text,
-                          decoration: InputDecoration(
-                            labelText: label,
-                            border: const OutlineInputBorder(),
-                          ),
-                          validator:
-                              label == 'نام و نام خانوادگی فروشنده' ||
-                                  label == 'نام و نام خانوادگی خریدار' ||
-                                  label == 'نوع خودرو' ||
-                                  label == 'مبلغ کل (تومان)'
-                              ? (v) => (v == null || v.trim().isEmpty)
-                                    ? 'این فیلد الزامی است'
-                                    : null
-                              : null,
-                        ),
-                      ),
-                  ],
-                ),
-              ),
-            ),
-          ],
-          FilledButton.icon(
-            onPressed: _saving ? null : _save,
-            icon: const Icon(Icons.save_outlined),
-            label: Text(
-              _saving ? 'در حال ذخیره...' : 'ثبت و ذخیره مبایعه‌نامه',
-            ),
-          ),
-          const SizedBox(height: 20),
-        ],
-      ),
-    ),
+    backgroundColor: Theme.of(context).brightness == Brightness.dark ? const Color(0xff0f172a) : const Color(0xfff5f7fa),
+    appBar: AppBar(title: const Text('مبایعه‌نامه خودرو'), actions: [IconButton(onPressed: _openArchive, icon: const Icon(Icons.archive_outlined), tooltip: 'بایگانی')]),
+    body: Form(key: _formKey, child: ListView(padding: const EdgeInsets.all(14), children: [
+      const Text('بسمه تعالی\nفرم مبایعه‌نامه خودرو', textAlign: TextAlign.center, style: TextStyle(fontFamily: 'Peyda', fontSize: 20, fontWeight: FontWeight.bold)),
+      const SizedBox(height: 12),
+      for (final group in _groups) _section(group.$1, [for (final (id, label, required) in group.$2)
+        Padding(padding: const EdgeInsets.only(bottom: 9), child: TextFormField(controller: _fields[id], textDirection: TextDirection.rtl,
+          keyboardType: _isNumeric(id) ? TextInputType.number : TextInputType.text, maxLines: _isLong(id) ? 3 : 1,
+          decoration: InputDecoration(labelText: required ? '$label *' : label, border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)), filled: true),
+          validator: (value) => _validate(id, value, required),
+        ))]),
+      if (_loadingArchive) const LinearProgressIndicator(),
+      _section('پیوست تصاویر اسناد خودرو (حداکثر ۵ تصویر، هرکدام ۲۵۰ کیلوبایت)', [
+        OutlinedButton.icon(onPressed: _images.length >= 5 ? null : _addImages, icon: const Icon(Icons.add_photo_alternate_outlined), label: Text('افزودن تصویر (${_images.length}/۵)')),
+        if (_images.isNotEmpty) Wrap(spacing: 6, children: [for (var i = 0; i < _images.length; i++) InputChip(label: Text('تصویر ${i + 1} (${(_images[i].length / 1024).round()}KB)'), onDeleted: () => setState(() => _images.removeAt(i)))])
+      ]),
+      _section('امضای الکترونیکی', [for (final entry in _signatures.entries) Padding(padding: const EdgeInsets.only(bottom: 12), child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        Text(const {'seller':'فروشنده','buyer':'خریدار','witness1':'شاهد اول','witness2':'شاهد دوم'}[entry.key]!),
+        const SizedBox(height: 5), Container(height: 130, decoration: BoxDecoration(color: Colors.white, border: Border.all(color: Colors.blueGrey), borderRadius: BorderRadius.circular(8)), child: Signature(controller: entry.value, backgroundColor: Colors.white)),
+        Align(alignment: Alignment.centerLeft, child: TextButton.icon(onPressed: entry.value.clear, icon: const Icon(Icons.delete_outline), label: const Text('پاک کردن امضا'))),
+      ]))]),
+      Row(children: [Expanded(child: FilledButton.icon(onPressed: _saving ? null : _save, icon: const Icon(Icons.save_outlined), label: Text(_saving ? 'در حال ذخیره...' : _editingId == null ? 'ذخیره مبایعه‌نامه' : 'ذخیره ویرایش'))), const SizedBox(width: 8), IconButton.filledTonal(onPressed: _openArchive, icon: const Icon(Icons.archive_outlined), tooltip: 'بایگانی')]),
+      const SizedBox(height: 18),
+    ])),
   );
 }
