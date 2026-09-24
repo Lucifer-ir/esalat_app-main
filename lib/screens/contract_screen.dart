@@ -324,7 +324,27 @@ class _ContractScreenState extends State<ContractScreen> {
       ]))]),
       const SizedBox(height: 84),
     ])), if (_saving) const Positioned.fill(child: ColoredBox(color: Color(0x33000000), child: Center(child: CircularProgressIndicator()))),
-      Positioned(bottom: 16, left: 16, right: 16, child: SizedBox(height: 50, child: ElevatedButton.icon(onPressed: _saving ? null : _saveAndGeneratePdf, style: ElevatedButton.styleFrom(backgroundColor: Theme.of(context).colorScheme.primary, shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)), elevation: 4), icon: const Icon(Icons.picture_as_pdf, color: Colors.white), label: const Text('ذخیره و خروجی PDF', style: TextStyle(fontFamily: 'Peyda', color: Colors.white, fontWeight: FontWeight.w700, fontSize: 16))))
+      Positioned(
+        bottom: 16,
+        left: 16,
+        right: 16,
+        child: SizedBox(
+          height: 50,
+          child: ElevatedButton.icon(
+            onPressed: _saving ? null : _saveAndGeneratePdf,
+            style: ElevatedButton.styleFrom(
+              backgroundColor: Theme.of(context).colorScheme.primary,
+              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+              elevation: 4,
+            ),
+            icon: const Icon(Icons.picture_as_pdf, color: Colors.white),
+            label: const Text(
+              'ذخیره و خروجی PDF',
+              style: TextStyle(fontFamily: 'Peyda', color: Colors.white, fontWeight: FontWeight.w700, fontSize: 16),
+            ),
+          ),
+        ),
+      ),
     ]));
   }
 
