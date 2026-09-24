@@ -136,7 +136,7 @@ class _ContractScreenState extends State<ContractScreen> {
 
   bool _isLong(String id) => const {'sellerAddress','buyerAddress','paymentMethod','waiveOptions','additionalTerms','costsText','otherNotes'}.contains(id);
   bool _isNumeric(String id) => const {'sellerNationalId','buyerNationalId','sellerPhone','buyerPhone','witness1NationalId','witness2NationalId','witness1Phone','witness2Phone','totalPriceNum','depositNum','remainNum','ownerBankCard','penaltyDelay','penaltyCancel'}.contains(id);
-  
+
   String? _validate(String id, String? value, bool required) {
     final v = (value ?? '').trim();
     if (required && v.isEmpty) return 'این فیلد الزامی است';
@@ -176,7 +176,7 @@ class _ContractScreenState extends State<ContractScreen> {
       for (final entry in _signatures.entries) {
         final image = await _signaturePng(entry.value);
         if (image != null) {
-          (record['signatures'] as Map<String, dynamic>)[entry.key] = base64Encode(image);
+          (record['signatures'] as Map<String, dynamic>)[entry.key] = 'data:image/png;base64,${base64Encode(image)}';
         }
       }
       final payload = Map<String, dynamic>.from(record)..['id'] = _serverId ?? 0;
@@ -211,13 +211,40 @@ class _ContractScreenState extends State<ContractScreen> {
     }
   }
 
+  /// Decodes base64 safely. Returns null if the data is invalid.
   Uint8List? _decodeBase64(String value) {
     try {
+      if (value.isEmpty) return null;
       final clean = value
           .replaceFirst(RegExp(r'^data:[^;]+;base64,'), '')
           .replaceAll(RegExp(r'\s+'), '');
       if (clean.isEmpty) return null;
       return base64Decode(clean);
+    } catch (_) {
+      return null;
+    }
+  }
+
+  /// Checks that the given bytes start with a valid image header.
+  /// This prevents crashes when passing invalid data to pw.MemoryImage.
+  bool _isValidImage(Uint8List? bytes) {
+    if (bytes == null || bytes.length < 8) return false;
+    // PNG signature: 89 50 4E 47 0D 0A 1A 0A
+    if (bytes[0] == 0x89 && bytes[1] == 0x50 && bytes[2] == 0x4E && bytes[3] == 0x47) {
+      return true;
+    }
+    // JPEG signature: FF D8 FF
+    if (bytes[0] == 0xFF && bytes[1] == 0xD8 && bytes[2] == 0xFF) {
+      return true;
+    }
+    return false;
+  }
+
+  /// Safely creates a pw.MemoryImage, returning null on any failure.
+  pw.MemoryImage? _safeMemoryImage(Uint8List? bytes) {
+    if (!_isValidImage(bytes)) return null;
+    try {
+      return pw.MemoryImage(bytes!);
     } catch (_) {
       return null;
     }
@@ -234,6 +261,7 @@ class _ContractScreenState extends State<ContractScreen> {
 
   Future<void> _print(Map<String, dynamic> row, {bool share = true}) async {
     try {
+      // Build table rows
       final rows = <List<String>>[];
       for (final group in _groups) {
         rows.add([group.$1, '']);
@@ -242,11 +270,40 @@ class _ContractScreenState extends State<ContractScreen> {
         }
       }
 
-      final fontData = await rootBundle.load('assets/fonts/Peyda-Regular.ttf');
-      final font = pw.Font.ttf(fontData);
+      // Load font
+      pw.Font font;
+      try {
+        final fontData = await rootBundle.load('assets/fonts/Peyda-Regular.ttf');
+        font = pw.Font.ttf(fontData);
+      } catch (e) {
+        if (mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(content: Text('خطا در بارگذاری فونت: $e')),
+          );
+        }
+        return;
+      }
 
       final doc = pw.Document();
       final signatures = _safeSignatures(row);
+
+      // Pre-decode images safely
+      final decodedImages = <pw.MemoryImage>[];
+      final imagesList = row['images'] as List? ?? [];
+      for (final imageData in imagesList) {
+        final bytes = _decodeBase64(imageData.toString());
+        final memImage = _safeMemoryImage(bytes);
+        if (memImage != null) decodedImages.add(memImage);
+      }
+
+      // Pre-decode signatures safely
+      final signatureWidgets = <String, pw.MemoryImage>{};
+      for (final key in ['seller', 'buyer', 'witness1', 'witness2']) {
+        final sigStr = (signatures[key] ?? '').toString();
+        final bytes = _decodeBase64(sigStr);
+        final memImage = _safeMemoryImage(bytes);
+        if (memImage != null) signatureWidgets[key] = memImage;
+      }
 
       doc.addPage(pw.MultiPage(
         pageFormat: PdfPageFormat.a4,
@@ -285,18 +342,10 @@ class _ContractScreenState extends State<ContractScreen> {
                     ],
                   ),
                   // Images
-                  ...() {
-                    final imageWidgets = <pw.Widget>[];
-                    final imagesList = row['images'] as List? ?? [];
-                    for (final imageData in imagesList) {
-                      final decoded = _decodeBase64(imageData.toString());
-                      if (decoded != null) {
-                        imageWidgets.add(pw.SizedBox(height: 8));
-                        imageWidgets.add(pw.Image(pw.MemoryImage(decoded), height: 100, fit: pw.BoxFit.contain));
-                      }
-                    }
-                    return imageWidgets;
-                  }(),
+                  for (final img in decodedImages) ...[
+                    pw.SizedBox(height: 8),
+                    pw.Image(img, height: 100, fit: pw.BoxFit.contain),
+                  ],
                   pw.SizedBox(height: 16),
                   pw.Row(
                     mainAxisAlignment: pw.MainAxisAlignment.spaceAround,
@@ -312,17 +361,10 @@ class _ContractScreenState extends State<ContractScreen> {
                             }[key]!,
                             style: pw.TextStyle(font: font),
                           ),
-                          () {
-                            final sigStr = (signatures[key] ?? '').toString();
-                            if (sigStr.isEmpty) {
-                              return pw.SizedBox(width: 90, height: 42);
-                            }
-                            final decoded = _decodeBase64(sigStr);
-                            if (decoded == null) {
-                              return pw.SizedBox(width: 90, height: 42);
-                            }
-                            return pw.Image(pw.MemoryImage(decoded), width: 90, height: 42);
-                          }(),
+                          if (signatureWidgets.containsKey(key))
+                            pw.Image(signatureWidgets[key]!, width: 90, height: 42)
+                          else
+                            pw.SizedBox(width: 90, height: 42),
                         ]),
                     ],
                   ),
@@ -499,13 +541,13 @@ class _ContractScreenState extends State<ContractScreen> {
                             final sigVal = sigMap[entry.key]?.toString() ?? '';
                             if (sigVal.isEmpty) return const SizedBox.shrink();
                             final decoded = _decodeBase64(sigVal);
-                            if (decoded == null) return const SizedBox.shrink();
+                            if (!_isValidImage(decoded)) return const SizedBox.shrink();
                             return Container(
                               height: 90,
                               alignment: Alignment.centerRight,
                               padding: const EdgeInsets.all(8),
                               color: Colors.white,
-                              child: Image.memory(decoded, height: 72, fit: BoxFit.contain),
+                              child: Image.memory(decoded!, height: 72, fit: BoxFit.contain),
                             );
                           }),
                         if (!widget.viewOnly)
@@ -579,7 +621,7 @@ class _ContractScreenState extends State<ContractScreen> {
     for (final entry in _signatures.entries) {
       final image = await _signaturePng(entry.value);
       if (image != null) {
-        (record['signatures'] as Map<String, dynamic>)[entry.key] = base64Encode(image);
+        (record['signatures'] as Map<String, dynamic>)[entry.key] = 'data:image/png;base64,${base64Encode(image)}';
       }
     }
     await _print(record, share: false);
