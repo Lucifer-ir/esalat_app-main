@@ -64,6 +64,8 @@ $mobilePassThroughActions = [
     'get_damage_details',
     'delete_damage',
     'get_sale_contracts', 'save_sale_contract', 'delete_sale_contract',
+    'save_color_inspection', 'delete_color_inspection',
+    'get_sale_contract_details', 'get_color_inspection_details',
     'get_expertises',
     'get_expertise_details',
     'delete_expertise',
@@ -1891,14 +1893,27 @@ if ($action === 'get_sale_contracts') {
     $contracts = [];
     foreach ($stmt->fetchAll(PDO::FETCH_ASSOC) as $row) {
         $payload = json_decode($row['contract_data'], true);
-        if (is_array($payload)) {
-            $payload['local_id'] = (string)($payload['local_id'] ?? '');
-            $payload['id'] = (string)$row['id'];
-            $payload['created_at'] = $row['created_at'];
-            $contracts[] = $payload;
-        }
+        if (!is_array($payload)) $payload = [];
+        $payload['id'] = (string)$row['id'];
+        $payload['created_at'] = $row['created_at'];
+        $contracts[] = $payload;
     }
     echo json_encode(['success' => true, 'contracts' => $contracts], JSON_UNESCAPED_UNICODE);
+    exit;
+}
+if ($action === 'get_sale_contract_details' || $action === 'get_color_inspection_details') {
+    $id = (int)($_GET['id'] ?? 0);
+    if ($action === 'get_sale_contract_details') {
+        $stmt = $db->prepare('SELECT contract_data AS payload FROM sale_contracts WHERE id=:id AND user_id=:user_id');
+        $key = 'contract';
+    } else {
+        $stmt = $db->prepare('SELECT report_data AS payload FROM color_inspection_reports WHERE id=:id AND user_id=:user_id');
+        $key = 'report';
+    }
+    $stmt->execute([':id'=>$id, ':user_id'=>$userId]);
+    $row = $stmt->fetch(PDO::FETCH_ASSOC);
+    if (!$row) { echo json_encode(['success'=>false, 'message'=>'گزارش پیدا نشد']); exit; }
+    echo json_encode(['success'=>true, $key=>json_decode($row['payload'], true)], JSON_UNESCAPED_UNICODE);
     exit;
 }
 
@@ -1917,7 +1932,11 @@ if ($action === 'save_sale_contract') {
     }
     $signatures = $data['signatures'] ?? [];
     if (!is_array($signatures)) { echo json_encode(['success' => false, 'message' => 'امضاها نامعتبر است']); exit; }
-    $data['local_id'] = (string)($data['local_id'] ?? $data['id'] ?? '');
+    foreach ($signatures as $signature) {
+        if (!is_string($signature) || strlen($signature) > 300000 || (!preg_match('#^data:image/(jpeg|png|webp);base64,#', $signature) && !preg_match('#^[A-Za-z0-9+/]+={0,2}$#', $signature))) {
+            echo json_encode(['success'=>false, 'message'=>'امضای دیجیتال نامعتبر یا بیش از حد بزرگ است']); exit;
+        }
+    }
     $json = json_encode($data, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
     if ($json === false || strlen($json) > 1800000) { echo json_encode(['success' => false, 'message' => 'حجم اطلاعات قرارداد بیش از حد مجاز است']); exit; }
     $id = (int)($data['id'] ?? 0);
@@ -1952,6 +1971,50 @@ if ($action === 'delete_sale_contract') {
     $stmt = $db->prepare('DELETE FROM sale_contracts WHERE id=:id AND user_id=:user_id');
     $stmt->execute([':id'=>$id, ':user_id'=>$userId]);
     echo json_encode($stmt->rowCount() ? ['success'=>true, 'message'=>'قرارداد حذف شد'] : ['success'=>false, 'message'=>'قرارداد یافت نشد']);
+    exit;
+}
+
+if ($action === 'save_color_inspection') {
+    $data = json_decode(file_get_contents('php://input'), true);
+    if (!is_array($data)) { echo json_encode(['success'=>false, 'message'=>'اطلاعات فرم رنگ نامعتبر است']); exit; }
+    $signatures = $data['signatures'] ?? [];
+    if (!is_array($signatures) || count($signatures) < 2) { echo json_encode(['success'=>false, 'message'=>'امضای مشتری و کارشناس الزامی است']); exit; }
+    foreach ($signatures as $signature) {
+        if (!is_string($signature) || strlen($signature) > 300000 || !preg_match('#^data:image/(jpeg|png|webp);base64,#', $signature)) {
+            echo json_encode(['success'=>false, 'message'=>'امضا نامعتبر یا بیش از حد بزرگ است']); exit;
+        }
+    }
+    $json = json_encode($data, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
+    if ($json === false || strlen($json) > 1500000) { echo json_encode(['success'=>false, 'message'=>'حجم گزارش بیش از حد مجاز است']); exit; }
+    $id = (int)($data['id'] ?? 0);
+    try {
+        if ($id > 0) {
+            $stmt = $db->prepare('UPDATE color_inspection_reports SET customer_name=:customer_name, vehicle_model=:vehicle_model, report_date=:report_date, report_data=:report_data, updated_at=NOW() WHERE id=:id AND user_id=:user_id');
+            $stmt->execute([':customer_name'=>$data['name'] ?? '', ':vehicle_model'=>$data['model'] ?? '', ':report_date'=>$data['tarikh'] ?? '', ':report_data'=>$json, ':id'=>$id, ':user_id'=>$userId]);
+            if (!$stmt->rowCount()) {
+                $check = $db->prepare('SELECT id FROM color_inspection_reports WHERE id=:id AND user_id=:user_id');
+                $check->execute([':id'=>$id, ':user_id'=>$userId]);
+                if (!$check->fetchColumn()) { echo json_encode(['success'=>false, 'message'=>'گزارش پیدا نشد']); exit; }
+            }
+        } else {
+            $stmt = $db->prepare('INSERT INTO color_inspection_reports (user_id, customer_name, vehicle_model, report_date, report_data, created_at, updated_at) VALUES (:user_id,:customer_name,:vehicle_model,:report_date,:report_data,NOW(),NOW())');
+            $stmt->execute([':user_id'=>$userId, ':customer_name'=>$data['name'] ?? '', ':vehicle_model'=>$data['model'] ?? '', ':report_date'=>$data['tarikh'] ?? '', ':report_data'=>$json]);
+            $id = (int)$db->lastInsertId();
+        }
+        echo json_encode(['success'=>true, 'message'=>'گزارش کارشناسی رنگ در سرور ذخیره شد', 'report_id'=>$id], JSON_UNESCAPED_UNICODE);
+    } catch (PDOException $e) {
+        error_log('save_color_inspection failed: '.$e->getMessage());
+        echo json_encode(['success'=>false, 'message'=>'ذخیره گزارش کارشناسی رنگ انجام نشد']);
+    }
+    exit;
+}
+
+if ($action === 'delete_color_inspection') {
+    $data = json_decode(file_get_contents('php://input'), true);
+    $id = (int)($data['id'] ?? 0);
+    $stmt = $db->prepare('DELETE FROM color_inspection_reports WHERE id=:id AND user_id=:user_id');
+    $stmt->execute([':id'=>$id, ':user_id'=>$userId]);
+    echo json_encode($stmt->rowCount() ? ['success'=>true, 'message'=>'گزارش حذف شد'] : ['success'=>false, 'message'=>'گزارش پیدا نشد']);
     exit;
 }
 // ####################################################################
@@ -2501,6 +2564,35 @@ if ($action === 'get_all_user_reports') {
         $e['type'] = 'اصالت';
         unset($e['pdf_base64']);
         $finalData[] = $e;
+    }
+
+    $stmt = $db->prepare('SELECT * FROM sale_contracts WHERE user_id = :user_id ORDER BY created_at DESC');
+    $stmt->execute([':user_id' => $userId]);
+    foreach ($stmt->fetchAll(PDO::FETCH_ASSOC) as $contract) {
+        $payload = json_decode($contract['contract_data'], true) ?: [];
+        $finalData[] = [
+            'id' => (int)$contract['id'], 'type' => 'مبایعه‌نامه',
+            'contract_number' => $contract['contract_number'],
+            'seller_name' => $contract['seller_name'], 'buyer_name' => $contract['buyer_name'],
+            'vehicle_type' => $contract['car_type'], 'police_number' => $contract['car_plate'],
+            'report_date' => $payload['date'] ?? $contract['created_at'],
+            'created_at' => $contract['created_at'], 'contract_data' => $contract['contract_data'],
+        ];
+    }
+
+    $stmt = $db->prepare('SELECT * FROM color_inspection_reports WHERE user_id = :user_id ORDER BY created_at DESC');
+    $stmt->execute([':user_id' => $userId]);
+    foreach ($stmt->fetchAll(PDO::FETCH_ASSOC) as $inspection) {
+        $payload = json_decode($inspection['report_data'], true) ?: [];
+        $finalData[] = [
+            'id' => (int)$inspection['id'], 'type' => 'تشخیص رنگ',
+            'expert_signature' => $payload['expertName'] ?? '',
+            'attachment' => $payload['pelak'] ?? '',
+            'report_date' => $inspection['report_date'],
+            'vehicle_type' => $payload['vehicleType'] ?? '',
+            'customer_name' => $inspection['customer_name'],
+            'created_at' => $inspection['created_at'], 'inspection_data' => $inspection['report_data'],
+        ];
     }
 
     // 3. دریافت گزارش‌های تصادفات (تمام فیلدها + تبدیل جیسون‌ها)

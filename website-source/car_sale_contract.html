@@ -995,7 +995,6 @@
 
 <script>
 /* ==================== ذخیره‌سازی ==================== */
-const STORAGE_KEY = 'mobayee_nameh_archive';
 const MAX_IMAGES = 5;
 const MAX_IMAGE_SIZE = 250 * 1024;
 
@@ -1007,13 +1006,8 @@ let lightboxState = {
   isZoomed: false
 };
 
-function getArchive() {
-  try {
-    return JSON.parse(localStorage.getItem(STORAGE_KEY)) || [];
-  } catch (e) {
-    return [];
-  }
-}
+let serverArchive = [];
+function getArchive() { return serverArchive; }
 
 const CONTRACT_API = 'api.php';
 async function apiContract(action, payload = {}) {
@@ -1029,26 +1023,11 @@ async function apiContract(action, payload = {}) {
 }
 
 async function loadServerArchive() {
-  try {
-    const result = await apiContract('get_sale_contracts');
-    if (Array.isArray(result.contracts)) {
-      const server = result.contracts.map(item => ({...item, server_id: String(item.id), id: String(item.local_id || item.id)}));
-      const local = getArchive().filter(item => !server.some(remote => String(remote.id) === String(item.id)));
-      setArchive([...server, ...local]);
-    }
-  } catch (error) {
-    console.warn('بارگذاری بایگانی سرور انجام نشد:', error.message);
-  }
-}
-
-function setArchive(arr) {
-  try {
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(arr));
-    return true;
-  } catch (e) {
-    alert('⚠️ خطا در ذخیره‌سازی: فضای ذخیره‌سازی مرورگر پر شده است. لطفاً برخی از آیتم‌های بایگانی را حذف کنید.');
-    return false;
-  }
+  const result = await apiContract('get_sale_contracts');
+  serverArchive = Array.isArray(result.contracts)
+    ? result.contracts.map(item => ({...item, server_id: String(item.id), id: String(item.id)}))
+    : [];
+  return serverArchive;
 }
 
 /* ==================== تبدیل اعداد ==================== */
@@ -1592,39 +1571,15 @@ async function saveForm() {
   }
 
   const data = getFormData();
-  let archive = getArchive();
-  const editingItem = window.currentEditId ? archive.find(item => String(item.id) === String(window.currentEditId)) : null;
-  data.server_id = editingItem?.server_id || null;
-  data.local_id = data.id;
-  const oldEditId = window.currentEditId;
-
-  if (window.currentEditId) {
-    const idx = archive.findIndex(item => String(item.id) === String(window.currentEditId));
-    if (idx !== -1) {
-      archive[idx] = data;
-    } else {
-      archive.push(data);
-    }
-    window.currentEditId = null;
-    window.currentServerId = null;
-  } else {
-    archive.push(data);
-  }
-
-  archive.sort((a, b) => Number(b.id) - Number(a.id));
-
-  const success = setArchive(archive);
-  if (!success) return;
-
+  const editingItem = window.currentEditId ? getArchive().find(item => String(item.id) === String(window.currentEditId)) : null;
+  data.date = data.date || new Date().toLocaleDateString('fa-IR');
   try {
     const result = await apiContract('save_sale_contract', { ...data, id: editingItem?.server_id || 0 });
-    data.server_id = String(result.contract_id || data.server_id || '');
-    const savedIndex = archive.findIndex(item => String(item.id) === String(oldEditId || data.id));
-    if (savedIndex >= 0) archive[savedIndex] = data;
-    else archive[0] = data;
-    setArchive(archive);
+    window.currentEditId = null;
+    window.currentServerId = null;
+    await loadServerArchive();
   } catch (error) {
-    alert(`ذخیره محلی انجام شد، اما ثبت در سایت انجام نشد: ${error.message}`);
+    alert(`ثبت مبایعه‌نامه در سرور انجام نشد: ${error.message}`);
     return;
   }
 
@@ -1658,8 +1613,15 @@ function cancelForm() {
 
 /* ==================== مودال بایگانی ==================== */
 function openArchive() {
-  renderArchive();
-  document.getElementById('archiveModal').classList.add('active');
+  loadServerArchive().then(() => {
+    renderArchive();
+    document.getElementById('archiveModal').classList.add('active');
+  }).catch(error => alert(`دریافت بایگانی از سرور انجام نشد: ${error.message}`));
+}
+
+async function getServerContract(id) {
+  const result = await apiContract('get_sale_contract_details', { id });
+  return result.contract;
 }
 
 function closeArchive() {
@@ -1710,9 +1672,12 @@ function renderArchive() {
 }
 
 /* ==================== نمایش مستندات تصویری ==================== */
-function showDocuments(id) {
+async function showDocuments(id) {
   const archive = getArchive();
-  const item = archive.find(i => String(i.id) === String(id));
+  const summary = archive.find(i => String(i.id) === String(id));
+  let item;
+  try { item = await getServerContract(summary?.server_id || id); }
+  catch (error) { alert(`دریافت مستندات از سرور انجام نشد: ${error.message}`); return; }
   if (!item) return;
 
   const content = document.getElementById('docsContent');
@@ -1743,10 +1708,16 @@ function closeDocs() {
 }
 
 /* ==================== ویرایش ==================== */
-function editItem(id) {
+async function editItem(id) {
   const archive = getArchive();
-  const item = archive.find(i => String(i.id) === String(id));
-  if (!item) return;
+  const summary = archive.find(i => String(i.id) === String(id));
+  if (!summary) return;
+  let item;
+  try { item = await getServerContract(summary.server_id || id); }
+  catch (error) { alert(`دریافت قرارداد از سرور انجام نشد: ${error.message}`); return; }
+  item.id = summary.id;
+  item.server_id = summary.server_id;
+  item.server_id = summary.server_id;
   fillForm(item);
   window.currentServerId = item.server_id || null;
   closeArchive();
@@ -1761,17 +1732,24 @@ async function deleteItem(id) {
   const existing = getArchive().find(item => String(item.id) === String(id));
   try { if (existing?.server_id) await apiContract('delete_sale_contract', { id: existing.server_id }); }
   catch (error) { alert(`حذف در سایت انجام نشد: ${error.message}`); return; }
-  let archive = getArchive();
-  archive = archive.filter(i => String(i.id) !== String(id));
-  setArchive(archive);
-  renderArchive();
+  try {
+    await loadServerArchive();
+    renderArchive();
+  } catch (error) {
+    alert(`به‌روزرسانی بایگانی از سرور انجام نشد: ${error.message}`);
+  }
 }
 
 /* ==================== چاپ ==================== */
-function printItem(id) {
+async function printItem(id) {
   const archive = getArchive();
-  const item = archive.find(i => i.id === id);
-  if (!item) return;
+  const summary = archive.find(i => String(i.id) === String(id));
+  if (!summary) return;
+  let item;
+  try { item = await getServerContract(summary.server_id || id); }
+  catch (error) { alert(`دریافت قرارداد از سرور انجام نشد: ${error.message}`); return; }
+  item.id = summary.id;
+  item.server_id = summary.server_id;
 
   fillForm(item);
 
@@ -1868,7 +1846,10 @@ window.addEventListener('load', () => {
   ['sigSeller','sigBuyer','sigWitness1','sigWitness2'].forEach(setupSignature);
   document.getElementById('printDate').textContent = 'تاریخ: ' + new Date().toLocaleDateString('fa-IR');
   attachValidationEvents();
-  loadServerArchive().then(renderArchive);
+  loadServerArchive().then(renderArchive).catch(error => {
+    console.error('بارگذاری بایگانی از سرور انجام نشد:', error);
+    alert(`دریافت بایگانی از سرور انجام نشد: ${error.message}`);
+  });
 });
 
 /* ==================== بستن مودال‌ها ==================== */

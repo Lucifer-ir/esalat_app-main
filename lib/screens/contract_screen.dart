@@ -3,30 +3,34 @@ import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:http/http.dart' as http;
 import 'package:image_picker/image_picker.dart';
 import 'package:pdf/pdf.dart';
 import 'package:pdf/widgets.dart' as pw;
 import 'package:printing/printing.dart';
-import 'package:shared_preferences/shared_preferences.dart';
 import 'package:signature/signature.dart';
+import 'archive_screen.dart';
 
-/// Native sale contract form with electronic signatures and local archive.
+/// Native sale contract form with server storage and electronic signatures.
 class ContractScreen extends StatefulWidget {
-  const ContractScreen({super.key});
+  final Map<String, dynamic>? initialData;
+  final int? serverId;
+  final bool viewOnly;
+  const ContractScreen({super.key, this.initialData, this.serverId, this.viewOnly = false});
 
   @override
   State<ContractScreen> createState() => _ContractScreenState();
 }
 
 class _ContractScreenState extends State<ContractScreen> {
-  static const _archiveKey = 'native_contract_archive';
+  static const _apiUrl = 'https://esalatcar.ir/api.php';
   final _formKey = GlobalKey<FormState>();
   final Map<String, TextEditingController> _fields = {};
   final Map<String, SignatureController> _signatures = {};
   final List<Uint8List> _images = [];
   bool _saving = false;
-  bool _loadingArchive = true;
   String? _editingId;
+  int? _serverId;
 
   static const _groups = <(String, List<(String, String, bool)>)>[
     ('مشخصات قرارداد', [
@@ -108,7 +112,13 @@ class _ContractScreenState extends State<ContractScreen> {
     for (final key in ['seller', 'buyer', 'witness1', 'witness2']) {
       _signatures[key] = SignatureController(penStrokeWidth: 2, penColor: const Color(0xff1a237e));
     }
-    _openArchive();
+    if (widget.initialData != null) {
+      for (final entry in _fields.entries) { entry.value.text = widget.initialData![entry.key]?.toString() ?? ''; }
+      _serverId = widget.serverId;
+      _editingId = widget.initialData!['id']?.toString();
+      _images.addAll((widget.initialData!['images'] as List? ?? []).map((e) => base64Decode(e.toString())));
+      final savedSignatures = Map<String, dynamic>.from(widget.initialData!['signatures'] as Map? ?? {});
+    }
   }
 
   @override
@@ -138,44 +148,50 @@ class _ContractScreenState extends State<ContractScreen> {
   Map<String, dynamic> _record({required String id, required String createdAt}) => {
     'id': id, 'created_at': createdAt,
     for (final entry in _fields.entries) entry.key: entry.value.text.trim(),
-    'signatures': <String, String>{},
+    'signatures': Map<String, dynamic>.from(widget.initialData?['signatures'] as Map? ?? {}),
     'images': _images.map(base64Encode).toList(),
   };
 
-  Future<List<Map<String, dynamic>>> _readArchive() async {
-    final prefs = await SharedPreferences.getInstance();
-    final data = jsonDecode(prefs.getString(_archiveKey) ?? '[]') as List;
-    return data.map((e) => Map<String, dynamic>.from(e as Map)).toList();
-  }
-
-  Future<void> _save() async {
-    if (!_formKey.currentState!.validate()) return;
+  Future<bool> _save() async {
+    if (widget.viewOnly) return false;
+    if (!_formKey.currentState!.validate()) return false;
     if (_signatures['seller']!.isEmpty || _signatures['buyer']!.isEmpty) {
       ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('امضای فروشنده و خریدار الزامی است.')));
-      return;
+      return false;
     }
     setState(() => _saving = true);
     try {
-      final rows = await _readArchive();
+      final prefs = await SharedPreferences.getInstance();
+      final sessionId = prefs.getString('PHPSESSID');
       final id = _editingId ?? DateTime.now().microsecondsSinceEpoch.toString();
       final now = DateTime.now().toIso8601String();
       final record = _record(id: id, createdAt: now);
       for (final entry in _signatures.entries) {
         final image = await _signaturePng(entry.value);
-        if (image != null) (record['signatures'] as Map<String, String>)[entry.key] = base64Encode(image);
+        if (image != null) {
+          (record['signatures'] as Map<String, dynamic>)[entry.key] = base64Encode(image);
+        }
       }
-      final existingIndex = rows.indexWhere((r) => r['id'].toString() == id);
-      if (existingIndex >= 0) {
-        record['server_id'] = rows[existingIndex]['server_id'];
+      final payload = Map<String, dynamic>.from(record)..['id'] = _serverId ?? 0;
+      final response = await http.post(
+        Uri.parse('$_apiUrl?action=save_sale_contract'),
+        headers: {
+          'Content-Type': 'application/json',
+          if (sessionId != null) 'Cookie': 'PHPSESSID=$sessionId',
+        },
+        body: jsonEncode(payload),
+      );
+      final result = jsonDecode(response.body) as Map<String, dynamic>;
+      if (response.statusCode != 200 || result['success'] != true) {
+        throw Exception(result['message'] ?? 'ذخیره مبایعه‌نامه انجام نشد');
       }
-      final index = existingIndex;
-      if (index < 0) { rows.insert(0, record); } else { rows[index] = record; }
-      final prefs = await SharedPreferences.getInstance();
-      await prefs.setString(_archiveKey, jsonEncode(rows));
-      _editingId = id;
-      if (mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('مبایعه‌نامه در بایگانی دستگاه ذخیره شد.')));
-    } catch (_) {
-      if (mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('ذخیره مبایعه‌نامه انجام نشد.')));
+      _serverId = int.tryParse(result['contract_id'].toString());
+      _editingId = _serverId?.toString() ?? id;
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('مبایعه‌نامه در سرور ذخیره شد.')));
+      return true;
+    } catch (e) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('ارسال مبایعه‌نامه به سرور انجام نشد: $e')));
+      return false;
     } finally { if (mounted) setState(() => _saving = false); }
   }
 
@@ -183,45 +199,6 @@ class _ContractScreenState extends State<ContractScreen> {
     if (controller.isEmpty) return null;
     final png = await controller.toPngBytes();
     return png;
-  }
-
-  Future<void> _openArchive() async {
-    final rows = await _readArchive();
-    if (mounted) setState(() => _loadingArchive = false);
-    if (!mounted) return;
-    await showModalBottomSheet<void>(context: context, isScrollControlled: true, builder: (sheetContext) => SafeArea(
-      child: SizedBox(height: MediaQuery.sizeOf(sheetContext).height * .8,
-        child: Column(children: [
-          Padding(padding: const EdgeInsets.all(16), child: Text('بایگانی مبایعه‌نامه‌ها (${rows.length})', style: Theme.of(context).textTheme.titleLarge)),
-      Expanded(child: rows.isEmpty ? const Center(child: Text('بایگانی خالی است')) : ListView.builder(itemCount: rows.length, itemBuilder: (_, i) {
-            final row = rows[i];
-            return ListTile(title: Text('${row['contractNumber'] ?? 'بدون شماره'} — ${row['sellerName'] ?? ''}'), subtitle: Text('خریدار: ${row['buyerName'] ?? ''} | خودرو: ${row['carType'] ?? ''}'),
-              trailing: PopupMenuButton<String>(onSelected: (action) async {
-                if (action == 'edit') { _load(row); Navigator.pop(sheetContext); }
-                if (action == 'delete') {
-                  final approved = await showDialog<bool>(context: context, builder: (ctx) => AlertDialog(title: const Text('حذف مبایعه‌نامه'), content: const Text('این مورد از بایگانی دستگاه حذف شود؟'), actions: [TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('انصراف')), FilledButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('حذف'))]));
-                  if (approved == true) { rows.removeAt(i); final p = await SharedPreferences.getInstance(); await p.setString(_archiveKey, jsonEncode(rows)); if (mounted) { Navigator.pop(sheetContext); _openArchive(); } }
-                }
-                if (action == 'print') await _print(row);
-              }, itemBuilder: (_) => const [PopupMenuItem(value: 'edit', child: Text('ویرایش')), PopupMenuItem(value: 'print', child: Text('چاپ / PDF')), PopupMenuItem(value: 'delete', child: Text('حذف'))]),
-            );
-          })),
-        ]),
-      ),
-    ));
-  }
-
-  void _load(Map<String, dynamic> row) {
-    setState(() {
-      _editingId = row['id'].toString();
-      for (final entry in _fields.entries) { entry.value.text = row[entry.key]?.toString() ?? ''; }
-      for (final entry in _signatures.entries) {
-        entry.value.clear();
-      }
-      _images.clear();
-      _images.addAll((row['images'] as List? ?? []).map((e) => base64Decode(e.toString())));
-    });
-    ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('فرم برای ویرایش بارگذاری شد. امضاها را دوباره ثبت کنید.')));
   }
 
   Future<void> _print(Map<String, dynamic> row, {bool share = true}) async {
@@ -302,29 +279,30 @@ class _ContractScreenState extends State<ContractScreen> {
     final isDark = Theme.of(context).brightness == Brightness.dark;
     return Scaffold(
     backgroundColor: isDark ? const Color(0xFF0F172A) : const Color(0xFFF5F7FA),
-    appBar: AppBar(backgroundColor: isDark ? const Color(0xFF1E1E1E) : Colors.white, elevation: 0, centerTitle: true, title: const Text('مبایعه‌نامه خودرو', style: TextStyle(fontFamily: 'Peyda', fontWeight: FontWeight.w700)), actions: [IconButton(onPressed: _openArchive, icon: const Icon(Icons.archive_outlined), tooltip: 'بایگانی'), IconButton(onPressed: _saving ? null : _saveAndGeneratePdf, icon: const Icon(Icons.picture_as_pdf, color: Colors.red), tooltip: 'ذخیره و خروجی PDF')]),
+    appBar: AppBar(backgroundColor: isDark ? const Color(0xFF1E1E1E) : Colors.white, elevation: 0, centerTitle: true, title: const Text('مبایعه‌نامه خودرو', style: TextStyle(fontFamily: 'Peyda', fontWeight: FontWeight.w700)), actions: [IconButton(onPressed: _saving ? null : _saveAndGeneratePdf, icon: const Icon(Icons.picture_as_pdf, color: Colors.red), tooltip: widget.viewOnly ? 'مشاهده PDF' : 'ذخیره و خروجی PDF')]),
     body: Stack(children: [Form(key: _formKey, child: ListView(padding: const EdgeInsets.all(14), children: [
       const Text('بسمه تعالی\nفرم مبایعه‌نامه خودرو', textAlign: TextAlign.center, style: TextStyle(fontFamily: 'Peyda', fontSize: 20, fontWeight: FontWeight.bold)),
       const SizedBox(height: 12),
       for (final group in _groups) _section(group.$1, [for (final (id, label, required) in group.$2)
-        Padding(padding: const EdgeInsets.only(bottom: 9), child: TextFormField(controller: _fields[id], textDirection: TextDirection.rtl,
+        Padding(padding: const EdgeInsets.only(bottom: 9), child: TextFormField(readOnly: widget.viewOnly, controller: _fields[id], textDirection: TextDirection.rtl,
           keyboardType: _isNumeric(id) ? TextInputType.number : TextInputType.text, maxLines: _isLong(id) ? 3 : 1,
           decoration: InputDecoration(labelText: required ? '$label *' : label, border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)), filled: true),
           validator: (value) => _validate(id, value, required),
         ))]),
-      if (_loadingArchive) const LinearProgressIndicator(),
-      _section('پیوست تصاویر اسناد خودرو (حداکثر ۵ تصویر، هرکدام ۲۵۰ کیلوبایت)', [
+      if (!widget.viewOnly) _section('پیوست تصاویر اسناد خودرو (حداکثر ۵ تصویر، هرکدام ۲۵۰ کیلوبایت)', [
         OutlinedButton.icon(onPressed: _images.length >= 5 ? null : _addImages, icon: const Icon(Icons.add_photo_alternate_outlined), label: Text('افزودن تصویر (${_images.length}/۵)')),
         if (_images.isNotEmpty) Wrap(spacing: 6, children: [for (var i = 0; i < _images.length; i++) InputChip(label: Text('تصویر ${i + 1} (${(_images[i].length / 1024).round()}KB)'), onDeleted: () => setState(() => _images.removeAt(i)))])
       ]),
       _section('امضای الکترونیکی', [for (final entry in _signatures.entries) Padding(padding: const EdgeInsets.only(bottom: 12), child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
         Text(const {'seller':'فروشنده','buyer':'خریدار','witness1':'شاهد اول','witness2':'شاهد دوم'}[entry.key]!),
-        const SizedBox(height: 5), Container(height: 130, decoration: BoxDecoration(color: Colors.white, border: Border.all(color: Colors.blueGrey), borderRadius: BorderRadius.circular(8)), child: Signature(controller: entry.value, backgroundColor: Colors.white)),
-        Align(alignment: Alignment.centerLeft, child: TextButton.icon(onPressed: entry.value.clear, icon: const Icon(Icons.delete_outline), label: const Text('پاک کردن امضا'))),
+        const SizedBox(height: 5), if (!widget.viewOnly) Container(height: 130, decoration: BoxDecoration(color: Colors.white, border: Border.all(color: Colors.blueGrey), borderRadius: BorderRadius.circular(8)), child: Signature(controller: entry.value, backgroundColor: Colors.white)),
+          if ((widget.initialData?['signatures'] is Map) && ((widget.initialData!['signatures'] as Map)[entry.key]?.toString().isNotEmpty ?? false))
+            Container(height: 90, alignment: Alignment.centerRight, padding: const EdgeInsets.all(8), color: Colors.white, child: Image.memory(base64Decode((widget.initialData!['signatures'] as Map)[entry.key].toString().replaceFirst(RegExp(r'^data:image/[^;]+;base64,'), '')), height: 72, fit: BoxFit.contain)),
+        if (!widget.viewOnly) Align(alignment: Alignment.centerLeft, child: TextButton.icon(onPressed: entry.value.clear, icon: const Icon(Icons.delete_outline), label: const Text('پاک کردن امضا'))),
       ]))]),
       const SizedBox(height: 84),
     ])), if (_saving) const Positioned.fill(child: ColoredBox(color: Color(0x33000000), child: Center(child: CircularProgressIndicator()))),
-      Positioned(
+          if (!widget.viewOnly) Positioned(
         bottom: 16,
         left: 16,
         right: 16,
@@ -349,13 +327,26 @@ class _ContractScreenState extends State<ContractScreen> {
   }
 
   Future<void> _saveAndGeneratePdf() async {
+    if (widget.viewOnly) {
+      if (widget.initialData != null) await _print(widget.initialData!, share: false);
+      return;
+    }
     if (!_formKey.currentState!.validate()) return;
-    await _save();
+    final saved = await _save();
+    if (!saved) return;
     if (!mounted) return;
-    final rows = await _readArchive();
-    if (rows.isNotEmpty) {
-      final record = rows.firstWhere((item) => item['id'].toString() == _editingId, orElse: () => rows.first);
+    {
+      final record = widget.viewOnly && widget.initialData != null
+          ? Map<String, dynamic>.from(widget.initialData!)
+          : _record(id: _editingId ?? '', createdAt: DateTime.now().toIso8601String());
+      for (final entry in _signatures.entries) {
+        final image = await _signaturePng(entry.value);
+        if (image != null) (record['signatures'] as Map<String, dynamic>)[entry.key] = base64Encode(image);
+      }
       await _print(record, share: false);
+    }
+    if (mounted) {
+      Navigator.of(context).pushReplacement(MaterialPageRoute(builder: (_) => const ArchiveScreen()));
     }
   }
 }

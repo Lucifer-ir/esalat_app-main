@@ -8,6 +8,8 @@ import '../core/app_theme.dart';
 import 'damage_form_screen.dart';
 import 'expertise_form_screen.dart'; 
 import 'accident_form_screen.dart'; 
+import 'contract_screen.dart';
+import 'color_inspection_screen.dart';
 
 class ArchiveScreen extends StatefulWidget {
   const ArchiveScreen({Key? key}) : super(key: key);
@@ -29,6 +31,7 @@ class _ArchiveScreenState extends State<ArchiveScreen> {
   }
 
   Future<void> _fetchAllReports() async {
+    if (!mounted) return;
     setState(() => _isLoading = true);
     
     SharedPreferences prefs = await SharedPreferences.getInstance();
@@ -79,6 +82,8 @@ class _ArchiveScreenState extends State<ArchiveScreen> {
     if (type == 'خسارت') action = 'delete_damage';
     else if (type == 'اصالت') action = 'delete_expertise';
     else if (type == 'تصادفات') action = 'delete_accident';
+    else if (type == 'مبایعه‌نامه') action = 'delete_sale_contract';
+    else if (type == 'تشخیص رنگ') action = 'delete_color_inspection';
 
     try {
       final response = await http.post(
@@ -107,6 +112,7 @@ class _ArchiveScreenState extends State<ArchiveScreen> {
   }
 
   void _openReportForm(Map<String, dynamic> report, bool isViewOnly) async {
+    if (!mounted) return;
     Widget targetScreen;
     
     switch (report['type']) {
@@ -118,6 +124,24 @@ class _ArchiveScreenState extends State<ArchiveScreen> {
         break;
       case 'تصادفات':
         targetScreen = AccidentFormScreen(editData: report, viewOnly: isViewOnly);
+        break;
+      case 'مبایعه‌نامه':
+        final id = report['id'];
+        final prefs = await SharedPreferences.getInstance();
+        final sessionId = prefs.getString('PHPSESSID');
+        final response = await http.get(Uri.parse('$_apiUrl?action=get_sale_contract_details&id=$id'), headers: {if (sessionId != null) 'Cookie': 'PHPSESSID=$sessionId'});
+        final resultData = jsonDecode(response.body);
+        if (resultData['success'] != true) { _showError(resultData['message'] ?? 'خطا در دریافت قرارداد'); return; }
+        targetScreen = ContractScreen(initialData: Map<String, dynamic>.from(resultData['contract']), serverId: int.tryParse(id.toString()), viewOnly: isViewOnly);
+        break;
+      case 'تشخیص رنگ':
+        final id = report['id'];
+        final prefs = await SharedPreferences.getInstance();
+        final sessionId = prefs.getString('PHPSESSID');
+        final response = await http.get(Uri.parse('$_apiUrl?action=get_color_inspection_details&id=$id'), headers: {if (sessionId != null) 'Cookie': 'PHPSESSID=$sessionId'});
+        final resultData = jsonDecode(response.body);
+        if (resultData['success'] != true) { _showError(resultData['message'] ?? 'خطا در دریافت گزارش'); return; }
+        targetScreen = ColorInspectionScreen(initialData: Map<String, dynamic>.from(resultData['report']), serverId: int.tryParse(id.toString()), viewOnly: isViewOnly);
         break;
       default:
         targetScreen = DamageFormScreen(editData: report, viewOnly: isViewOnly);
@@ -132,6 +156,8 @@ class _ArchiveScreenState extends State<ArchiveScreen> {
 
   IconData _getTypeIcon(String type) {
     if (type == 'خسارت') return Icons.attach_money;
+    if (type == 'تشخیص رنگ') return Icons.color_lens;
+    if (type == 'مبایعه‌نامه') return Icons.description;
     if (type == 'تصادفات') return Icons.car_crash;
     if (type == 'اصالت') return Icons.verified_user;
     return Icons.description;
@@ -240,6 +266,17 @@ class _ArchiveScreenState extends State<ArchiveScreen> {
                                 crossAxisAlignment: CrossAxisAlignment.start,
                                 children: [
                                   if (expert.isNotEmpty) _buildInfoRow('کارشناس:', expert, isDark),
+                                  if (type == 'مبایعه‌نامه') ...[
+                                    if ((report['seller_name'] ?? '').toString().isNotEmpty) _buildInfoRow('فروشنده:', report['seller_name'].toString(), isDark),
+                                    if ((report['buyer_name'] ?? '').toString().isNotEmpty) _buildInfoRow('خریدار:', report['buyer_name'].toString(), isDark),
+                                    if ((report['vehicle_type'] ?? '').toString().isNotEmpty) _buildInfoRow('خودرو:', report['vehicle_type'].toString(), isDark),
+                                    if ((report['police_number'] ?? '').toString().isNotEmpty) _buildInfoRow('پلاک:', report['police_number'].toString(), isDark),
+                                  ],
+                                  if (type == 'تشخیص رنگ') ...[
+                                    if ((report['customer_name'] ?? '').toString().isNotEmpty) _buildInfoRow('مراجعه‌کننده:', report['customer_name'].toString(), isDark),
+                                    if ((report['vehicle_type'] ?? '').toString().isNotEmpty) _buildInfoRow('نوع خودرو:', report['vehicle_type'].toString(), isDark),
+                                    if ((report['attachment'] ?? '').toString().isNotEmpty) _buildInfoRow('پلاک:', report['attachment'].toString(), isDark),
+                                  ],
                                   
                                   if (type == 'خسارت') ...[
                                     if (report['vehicle_type'] != null && report['vehicle_type'].toString().isNotEmpty) 
