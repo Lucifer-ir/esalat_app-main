@@ -397,13 +397,11 @@ class _UnverifiedCarFormScreenState extends State<UnverifiedCarFormScreen> {
         queryParams['id'] = widget.carData!['id'].toString();
       }
 
-      Uri uri = Uri.parse(_apiUrl).replace(queryParameters: queryParams);
-      
-      print('📱 Request URL: $uri');
-
-      final response = await http.get(
-        uri,
+      final response = await http.post(
+        Uri.parse('$_apiUrl?action=save_unverified_car'),
+        body: queryParams,
         headers: {
+          'Content-Type': 'application/x-www-form-urlencoded',
           if (sessionId != null) 'Cookie': 'PHPSESSID=$sessionId',
         },
       );
