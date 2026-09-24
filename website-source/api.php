@@ -249,7 +249,7 @@ if ($action === 'getGroups') {
         ];
     }
     
-    // محاسبه تعداد تصاویر
+    // محاسبه تعداد تصاویر برای مستندات تصویری
     if (!$isAdmin) {
         $sql = "SELECT COUNT(*) as cnt FROM vehicle_media vm 
                 LEFT JOIN users u ON vm.created_by = u.id 
@@ -263,8 +263,35 @@ if ($action === 'getGroups') {
     }
     $row = $stmt->fetch();
     $galleryCount = $row['cnt'];
+
+    $pendingImagesCount = 0;
+    if ($isAdmin) {
+        try {
+            // اگه ستون is_approved وجود داره، استفاده کن
+            $stmt = $db->query("SHOW COLUMNS FROM vehicle_media LIKE 'is_approved'");
+            if ($stmt->rowCount() > 0) {
+                $stmt = $db->prepare("SELECT COUNT(*) as cnt FROM vehicle_media WHERE is_approved = 0");
+                $stmt->execute();
+                $pendingImagesCount = (int)($stmt->fetch()['cnt'] ?? 0);
+            } else {
+                // اگه ستون نبود، همه تصاویر رو در انتظار در نظر بگیر
+                $stmt = $db->prepare("SELECT COUNT(*) as cnt FROM vehicle_media");
+                $stmt->execute();
+                $pendingImagesCount = (int)($stmt->fetch()['cnt'] ?? 0);
+            }
+        } catch (Exception $e) { $pendingImagesCount = 0; }
+    }
+    // ✅ تعداد تصاویر جدید (24 ساعت اخیر) برای ادمین
+    $newImagesCount = 0;
+    if ($isAdmin) {
+        try {
+            $stmt = $db->prepare("SELECT COUNT(*) as cnt FROM vehicle_media WHERE created_at >= DATE_SUB(NOW(), INTERVAL 24 HOUR)");
+            $stmt->execute();
+            $newImagesCount = (int)($stmt->fetch()['cnt'] ?? 0);
+        } catch (Exception $e) { $newImagesCount = 0; }
+    }
     
-    // ✅ محاسبه تعداد خودروهای تایید نشده (فقط ادمین)
+    // ✅ تعداد خودروهای تایید نشده (فقط ادمین)
     $unverifiedCount = 0;
     if ($isAdmin) {
         try {
@@ -275,7 +302,7 @@ if ($action === 'getGroups') {
         } catch (Exception $e) { $unverifiedCount = 0; }
     }
     
-    // ✅ محاسبه تعداد دانستنی‌های در انتظار (فقط ادمین)
+    // ✅ تعداد دانستنی‌های در انتظار (فقط ادمین)
     $pendingKnowledgeCount = 0;
     if ($isAdmin) {
         try {
@@ -286,17 +313,19 @@ if ($action === 'getGroups') {
         } catch (Exception $e) { $pendingKnowledgeCount = 0; }
     }
     
-    // ✅ اضافه کردن کارت خودروهای تایید نشده (فقط ادمین)
+    // ✅ کارت خودروهای تایید نشده (همیشه نمایش داده می‌شه، حتی اگه خالی باشه)
     if ($isAdmin) {
         $groups[] = [
             'name' => 'خودروهای تایید نشده',
             'icon' => 'clock',
-            'count' => $unverifiedCount
+            'count' => $unverifiedCount,
+            'alwaysShow' => true
         ];
         $groups[] = [
             'name' => 'دانستنی‌های در انتظار',
             'icon' => 'lightbulb',
-            'count' => $pendingKnowledgeCount
+            'count' => $pendingKnowledgeCount,
+            'alwaysShow' => true
         ];
     }
     
@@ -306,10 +335,13 @@ if ($action === 'getGroups') {
         'count' => 0
     ];
     
+    // ✅ کارت مستندات تصویری با شمارش تصاویر در انتظار
     $groups[] = [
         'name' => 'مستندات تصویری',
         'icon' => 'images',
-        'count' => $galleryCount
+        'count' => $galleryCount,
+        'pendingCount' => $pendingImagesCount,
+        'isNew' => ($newImagesCount > 0 || $pendingImagesCount > 0)
     ];
     
     echo json_encode(['success' => true, 'data' => $groups]);
@@ -463,22 +495,60 @@ if ($action === 'deleteVehicle') {
 }
 
 if ($action === 'getGallery') {
+    // ✅ بررسی وجود ستون is_approved
+    $hasIsApproved = false;
+    try {
+        $stmt = $db->query("SHOW COLUMNS FROM vehicle_media LIKE 'is_approved'");
+        $hasIsApproved = $stmt->rowCount() > 0;
+    } catch (Exception $e) { $hasIsApproved = false; }
+    
+    // ✅ اگه ستون نیست، خودش رو بساز
+    if (!$hasIsApproved) {
+        try {
+            $db->exec("ALTER TABLE vehicle_media ADD COLUMN is_approved TINYINT(1) NOT NULL DEFAULT 0");
+            $db->exec("ALTER TABLE vehicle_media ADD COLUMN approved_at DATETIME NULL");
+            $db->exec("ALTER TABLE vehicle_media ADD COLUMN approved_by BIGINT UNSIGNED NULL");
+            // همه تصاویر قبلی رو تایید شده کن
+            $db->exec("UPDATE vehicle_media SET is_approved = 1, approved_at = NOW()");
+            $hasIsApproved = true;
+        } catch (Exception $e) {}
+    }
+    
     $sql = "SELECT vm.*, u.username as created_by_username 
             FROM vehicle_media vm 
             LEFT JOIN users u ON vm.created_by = u.id 
             WHERE 1=1";
     
-    if (!isAdmin() && $userId) {
-        $sql .= " AND (vm.is_public = 1 OR vm.created_by = " . intval($userId) . ")";
+    if ($isAdmin) {
+        // ادمین همه تصاویر رو می‌بینه
+        // (هیچ فیلتری اعمال نمی‌شه)
+    } else if ($userId) {
+        // کاربر عادی: تصاویر تاییدشده‌ی عمومی + تصاویر تاییدشده‌ی خودش
+        $sql .= " AND (
+            (vm.is_public = 1 AND vm.is_approved = 1) 
+            OR (vm.created_by = " . intval($userId) . " AND vm.is_approved = 1)
+        )";
+    } else {
+        // بدون لاگین: فقط عمومی تاییدشده
+        $sql .= " AND vm.is_public = 1 AND vm.is_approved = 1";
     }
-    else if (!$userId) {
-        $sql .= " AND vm.is_public = 1";
-    }
+    
+    $sql .= " ORDER BY vm.id DESC";
     
     $stmt = $db->prepare($sql);
     $stmt->execute();
     
-    $images = $stmt->fetchAll();
+    $images = $stmt->fetchAll(PDO::FETCH_ASSOC);
+    
+    // ✅ اضافه کردن فیلدهای محاسباتی
+    $now = time();
+    foreach ($images as &$img) {
+        $created = strtotime($img['created_at'] ?? '');
+        $img['is_new'] = ($created && ($now - $created) <= 86400) ? 1 : 0;
+        $img['is_approved'] = isset($img['is_approved']) ? (int)$img['is_approved'] : 0;
+    }
+    unset($img);
+    
     echo json_encode(['success' => true, 'data' => $images]);
     exit;
 }
@@ -556,6 +626,76 @@ if ($action === 'updateImageVisibility') {
     $stmt = $db->prepare("UPDATE vehicle_media SET is_public = :is_public WHERE id = :id");
     $stmt->execute([':is_public' => $isPublic, ':id' => $id]);
     echo json_encode(['success' => $stmt->rowCount() > 0, 'message' => 'وضعیت انتشار به‌روزرسانی شد']);
+    exit;
+}
+
+// ============================================================
+// ✅ تایید تصویر (فقط ادمین)
+// ============================================================
+if ($action === 'approve_image') {
+    if (!$isAdmin) {
+        echo json_encode(['success' => false, 'message' => 'دسترسی غیرمجاز']);
+        exit;
+    }
+    
+    $id = intval($_POST['id'] ?? 0);
+    if ($id <= 0) {
+        echo json_encode(['success' => false, 'message' => 'شناسه نامعتبر است']);
+        exit;
+    }
+    
+    try {
+        // اطمینان از وجود ستون‌ها
+        $stmt = $db->query("SHOW COLUMNS FROM vehicle_media LIKE 'is_approved'");
+        if ($stmt->rowCount() == 0) {
+            $db->exec("ALTER TABLE vehicle_media ADD COLUMN is_approved TINYINT(1) NOT NULL DEFAULT 0");
+            $db->exec("ALTER TABLE vehicle_media ADD COLUMN approved_at DATETIME NULL");
+            $db->exec("ALTER TABLE vehicle_media ADD COLUMN approved_by BIGINT UNSIGNED NULL");
+        }
+        
+        $stmt = $db->prepare("UPDATE vehicle_media 
+                              SET is_approved = 1, approved_at = NOW(), approved_by = :uid 
+                              WHERE id = :id");
+        $stmt->execute([':uid' => $userId, ':id' => $id]);
+        
+        if ($stmt->rowCount() > 0) {
+            echo json_encode(['success' => true, 'message' => '✅ تصویر با موفقیت تایید و برای کاربران نمایش داده شد']);
+        } else {
+            echo json_encode(['success' => false, 'message' => 'تصویر یافت نشد یا قبلاً تایید شده است']);
+        }
+    } catch (PDOException $e) {
+        echo json_encode(['success' => false, 'message' => 'خطا در تایید: ' . $e->getMessage()]);
+    }
+    exit;
+}
+
+// ============================================================
+// ✅ رد کردن تصویر (لغو تایید - فقط ادمین)
+// ============================================================
+if ($action === 'unapprove_image') {
+    if (!$isAdmin) {
+        echo json_encode(['success' => false, 'message' => 'دسترسی غیرمجاز']);
+        exit;
+    }
+    
+    $id = intval($_POST['id'] ?? 0);
+    if ($id <= 0) {
+        echo json_encode(['success' => false, 'message' => 'شناسه نامعتبر است']);
+        exit;
+    }
+    
+    try {
+        $stmt = $db->prepare("UPDATE vehicle_media SET is_approved = 0, approved_at = NULL, approved_by = NULL WHERE id = :id");
+        $stmt->execute([':id' => $id]);
+        
+        if ($stmt->rowCount() > 0) {
+            echo json_encode(['success' => true, 'message' => 'تصویر از حالت تایید خارج شد']);
+        } else {
+            echo json_encode(['success' => false, 'message' => 'تصویر یافت نشد']);
+        }
+    } catch (PDOException $e) {
+        echo json_encode(['success' => false, 'message' => 'خطا: ' . $e->getMessage()]);
+    }
     exit;
 }
 
@@ -2680,7 +2820,7 @@ if ($action === 'save_unverified_car') {
         $expertPhone = isset($_GET['expert_phone']) ? trim($_GET['expert_phone']) : '';
         $description = isset($_GET['description']) ? trim($_GET['description']) : '';
         $id = isset($_GET['id']) ? intval($_GET['id']) : 0;
-        $isPublic = $isAdmin ? 1 : 0;
+        $isPublic = $isAdmin ? 1 : (isset($_GET['is_public']) ? (int)$_GET['is_public'] : 0);
     } else {
         $input = json_decode(file_get_contents('php://input'), true);
         if ($input) {
@@ -2696,7 +2836,7 @@ if ($action === 'save_unverified_car') {
             $expertPhone = isset($input['expert_phone']) ? trim($input['expert_phone']) : '';
             $description = isset($input['description']) ? trim($input['description']) : '';
             $id = isset($input['id']) ? intval($input['id']) : 0;
-            $isPublic = $isAdmin ? 1 : 0;
+            $isPublic = $isAdmin ? 1 : (isset($input['is_public']) ? (int)$input['is_public'] : 0);
         } else {
             $inspectionDate = isset($_POST['inspection_date']) ? trim($_POST['inspection_date']) : '';
             $location = isset($_POST['location']) ? trim($_POST['location']) : '';
@@ -2710,7 +2850,7 @@ if ($action === 'save_unverified_car') {
             $expertPhone = isset($_POST['expert_phone']) ? trim($_POST['expert_phone']) : '';
             $description = isset($_POST['description']) ? trim($_POST['description']) : '';
             $id = isset($_POST['id']) ? intval($_POST['id']) : 0;
-            $isPublic = $isAdmin ? 1 : 0;
+            $isPublic = $isAdmin ? 1 : (isset($_POST['is_public']) ? (int)$_POST['is_public'] : 0);
         }
     }
     
@@ -2757,7 +2897,7 @@ if ($action === 'save_unverified_car') {
                 ':expert_name' => $expertName,
                 ':expert_phone' => $expertPhone,
                 ':description' => $description,
-                ':is_public' => $isAdmin ? 1 : 0,
+                ':is_public' => $isPublic,
                 ':updated_at' => $now,
                 ':id' => $id,
                 ':user_id' => $userId
@@ -2797,7 +2937,7 @@ if ($action === 'save_unverified_car') {
                 ':created_at' => $now,
                 ':updated_at' => $now,
                 ':is_verified' => 0,
-                ':is_public' => $isAdmin ? 1 : 0
+                ':is_public' => $isPublic
             ]);
             
             $newId = $db->lastInsertId();
@@ -2810,13 +2950,16 @@ if ($action === 'save_unverified_car') {
 }
 
 if ($action === 'getUnverifiedCars') {
+    // ✅ ادمین همه رو می‌بینه (هم تایید شده هم نشده)
     if ($isAdmin) {
-        $stmt = $db->prepare("SELECT * FROM unverified_cars WHERE is_verified = 0 ORDER BY id DESC");
+        $stmt = $db->prepare("SELECT * FROM unverified_cars ORDER BY is_verified ASC, id DESC");
         $stmt->execute();
     } else {
-        $stmt = $db->prepare("SELECT * FROM unverified_cars WHERE is_verified = 0 AND created_by = :user_id ORDER BY id DESC");
+        // کاربر عادی فقط خودش رو می‌بینه
+        $stmt = $db->prepare("SELECT * FROM unverified_cars WHERE created_by = :user_id ORDER BY id DESC");
         $stmt->execute([':user_id' => $userId]);
     }
+    
     $cars = $stmt->fetchAll(PDO::FETCH_ASSOC);
     foreach ($cars as &$car) { unset($car['expert_phone']); }
     unset($car);
@@ -2854,7 +2997,78 @@ if ($action === 'deleteUnverifiedCar') {
     }
     exit;
 }
-
+// ============================================================
+// ✅ تایید خودروی تایید نشده (فقط ادمین)
+// ============================================================
+if ($action === 'verifyUnverifiedCar') {
+    if (!$isAdmin) {
+        echo json_encode(['success' => false, 'message' => 'دسترسی غیرمجاز']);
+        exit;
+    }
+    
+    $id = isset($_POST['id']) ? intval($_POST['id']) : 0;
+    if ($id <= 0) {
+        echo json_encode(['success' => false, 'message' => 'شناسه خودرو نامعتبر است']);
+        exit;
+    }
+    
+    try {
+        // دریافت اطلاعات خودرو
+        $stmt = $db->prepare("SELECT * FROM unverified_cars WHERE id = :id");
+        $stmt->execute([':id' => $id]);
+        $car = $stmt->fetch(PDO::FETCH_ASSOC);
+        
+        if (!$car) {
+            echo json_encode(['success' => false, 'message' => 'خودرو یافت نشد']);
+            exit;
+        }
+        
+        // انتقال به جدول vehicles
+        $now = date('Y-m-d H:i:s');
+        $stmt = $db->prepare("INSERT INTO vehicles (
+            manufacturer_group, original_manufacturer_group, car_name, car_model,
+            other_notes, source_timestamp, source_user_id, source_user_phone,
+            source_id, created_by, created_by_username, is_seed, created_at, updated_at
+        ) VALUES (
+            :manufacturer_group, :original_manufacturer_group, :car_name, :car_model,
+            :other_notes, :source_timestamp, :source_user_id, :source_user_phone,
+            :source_id, :created_by, :created_by_username, :is_seed, :created_at, :updated_at
+        )");
+        
+        $stmt->execute([
+            ':manufacturer_group' => 'سایر گروه ها',
+            ':original_manufacturer_group' => 'سایر گروه ها',
+            ':car_name' => $car['car_name'],
+            ':car_model' => $car['car_model'] ?? '',
+            ':other_notes' => $car['description'] ?? '',
+            ':source_timestamp' => date('c'),
+            ':source_user_id' => '',
+            ':source_user_phone' => '',
+            ':source_id' => 0,
+            ':created_by' => $userId,
+            ':created_by_username' => $currentUser,
+            ':is_seed' => 1,
+            ':created_at' => $now,
+            ':updated_at' => $now
+        ]);
+        
+        $newVehicleId = (int)$db->lastInsertId();
+        
+        // علامت‌گذاری به عنوان تایید شده
+        $stmt = $db->prepare("UPDATE unverified_cars SET is_verified = 1, updated_at = :updated_at WHERE id = :id");
+        $stmt->execute([':updated_at' => $now, ':id' => $id]);
+        
+        echo json_encode([
+            'success' => true,
+            'message' => '✅ خودرو با موفقیت تایید و به لیست اضافه شد',
+            'vehicle_id' => $newVehicleId
+        ]);
+    } catch (PDOException $e) {
+        error_log('verifyUnverifiedCar failed: ' . $e->getMessage());
+        echo json_encode(['success' => false, 'message' => 'خطا در تایید خودرو: ' . $e->getMessage()]);
+    }
+    exit;
+}
 // ============================================================
 // بخش دانستنی‌ها
 // ============================================================
@@ -3097,7 +3311,31 @@ if ($action === 'update_knowledge_status') {
     echo json_encode(['success' => $stmt->rowCount() > 0, 'message' => 'وضعیت انتشار به‌روزرسانی شد']);
     exit;
 }
-
+// ============================================================
+// ✅ تایید دانستنی (فقط ادمین) - قبلاً بود ولی مطمئن شو کار می‌کنه
+// ============================================================
+if ($action === 'approve_knowledge') {
+    if (!$isAdmin) {
+        echo json_encode(['success' => false, 'message' => 'دسترسی غیرمجاز']);
+        exit;
+    }
+    
+    $id = intval($_POST['id'] ?? 0);
+    if ($id <= 0) {
+        echo json_encode(['success' => false, 'message' => 'شناسه نامعتبر است']);
+        exit;
+    }
+    
+    $stmt = $db->prepare("UPDATE knowledge SET status = 'approved', updated_at = :updated_at WHERE id = :id");
+    $stmt->execute([':updated_at' => date('Y-m-d H:i:s'), ':id' => $id]);
+    
+    if ($stmt->rowCount() > 0) {
+        echo json_encode(['success' => true, 'message' => '✅ دانستنی با موفقیت تایید شد']);
+    } else {
+        echo json_encode(['success' => false, 'message' => 'دانستنی یافت نشد یا قبلاً تایید شده است']);
+    }
+    exit;
+}
 if ($action === 'like_knowledge') {
     $jsonData = file_get_contents('php://input');
     $data = json_decode($jsonData, true);

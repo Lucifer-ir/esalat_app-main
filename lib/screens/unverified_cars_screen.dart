@@ -736,13 +736,17 @@ class _UnverifiedCarsScreenState extends State<UnverifiedCarsScreen> {
                                             color: Colors.orange.withOpacity(0.15),
                                             borderRadius: BorderRadius.circular(4),
                                           ),
-                                          child: const Text(
-                                            'تایید نشده',
+                                          child: Text(
+                                            ((car['is_verified'] == 1 || car['is_verified'] == true || car['is_verified'] == '1')
+                                                ? 'تایید شده'
+                                                : (isPublic ? 'در انتظار تایید ادمین' : 'محرمانه')),
                                             style: TextStyle(
                                               fontFamily: 'Peyda',
                                               fontSize: 9,
                                               fontWeight: FontWeight.w600,
-                                              color: Colors.orange,
+                                              color: car['is_verified'] == 1 || car['is_verified'] == true || car['is_verified'] == '1'
+                                                  ? Colors.green
+                                                  : (isPublic ? Colors.orange : Colors.red),
                                             ),
                                           ),
                                         ),
