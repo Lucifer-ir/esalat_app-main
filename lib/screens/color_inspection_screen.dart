@@ -99,8 +99,11 @@ class _ColorInspectionScreenState extends State<ColorInspectionScreen> {
     }
     final colors = Map<String, dynamic>.from(record['colors'] as Map? ?? _colors);
     final doc = pw.Document(theme: pw.ThemeData.withFont(base: font));
-    doc.addPage(pw.MultiPage(pageFormat: PdfPageFormat.a4, build: (_) => [
-      pw.Directionality(textDirection: pw.TextDirection.rtl, child: pw.Column(crossAxisAlignment: pw.CrossAxisAlignment.stretch, children: [
+    doc.addPage(pw.MultiPage(pageFormat: PdfPageFormat.a4, margin: const pw.EdgeInsets.all(16), build: (_) => [
+      pw.Container(
+        decoration: pw.BoxDecoration(border: pw.Border.all(color: PdfColors.black, width: 2), borderRadius: pw.BorderRadius.circular(6)),
+        padding: const pw.EdgeInsets.all(18),
+        child: pw.Directionality(textDirection: pw.TextDirection.rtl, child: pw.Column(crossAxisAlignment: pw.CrossAxisAlignment.stretch, children: [
         pw.Text('بسمه تعالی', style: pw.TextStyle(font: font), textAlign: pw.TextAlign.center),
         pw.Text('گزارش کارشناسی رنگ خودرو', style: pw.TextStyle(font: font, fontSize: 17), textAlign: pw.TextAlign.center),
         for (final group in [
@@ -117,6 +120,7 @@ class _ColorInspectionScreenState extends State<ColorInspectionScreen> {
             pw.Column(children:[pw.Text(entry.$2,style:pw.TextStyle(font:font)),if((signatureData[entry.$1] ?? '').toString().isNotEmpty) pw.Image(pw.MemoryImage(base64Decode(signatureData[entry.$1].toString().replaceFirst(RegExp(r'^data:image/[^;]+;base64,'),''))),width:100,height:50) else pw.SizedBox(height:50)]),
         ]),
       ])),
+      ),
     ]));
     await Printing.layoutPdf(onLayout: (_) => doc.save());
   }

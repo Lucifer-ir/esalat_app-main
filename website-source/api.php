@@ -581,8 +581,7 @@ if ($action === 'submitReceipt') {
         exit;
     }
     
-    $months = intval($_POST['months'] ?? 1);
-    if (!in_array($months, [1, 3], true)) $months = 1;
+    $months = 3;
     $amount = intval(getSetting('monthly_subscription_price', '399000')) * $months;
     $date = date('Y-m-d H:i:s');
     
@@ -701,10 +700,10 @@ if ($action === 'approve_receipt') {
     // اگر دیتا از طریق JSON نیامد، از POST بگیر
     if (!$data) {
         $receiptId = isset($_POST['receipt_id']) ? intval($_POST['receipt_id']) : 0;
-        $days = isset($_POST['days']) ? intval($_POST['days']) : 30;
+        $days = 90;
     } else {
         $receiptId = isset($data['receipt_id']) ? intval($data['receipt_id']) : 0;
-        $days = isset($data['days']) ? intval($data['days']) : 30;
+        $days = 90;
     }
     
     if ($receiptId <= 0) {
@@ -994,8 +993,8 @@ if ($action === 'addUser') {
     }
     
     $passwordHash = password_hash($password, PASSWORD_DEFAULT);
-    $expiryDate = ($role === 'admin') ? null : date('Y-m-d', strtotime('+30 days'));
-    $remainingDays = ($role === 'admin') ? -1 : 30;
+    $expiryDate = ($role === 'admin') ? null : date('Y-m-d', strtotime('+90 days'));
+    $remainingDays = ($role === 'admin') ? -1 : 90;
     $createdAt = date('Y-m-d H:i:s');
     
     try {

@@ -31,7 +31,7 @@ class _SubscriptionScreenState extends State<SubscriptionScreen> {
   
   int _monthlyPriceValue = 0;
   int _appPriceValue = 0;
-  int _subscriptionMonths = 1;
+  int _subscriptionMonths = 3;
   
   File? _receiptImage;
   final ImagePicker _picker = ImagePicker();
@@ -415,16 +415,9 @@ class _SubscriptionScreenState extends State<SubscriptionScreen> {
                               )
                             ),
                             const SizedBox(height: 12),
-                            DropdownButton<int>(
-                              value: _subscriptionMonths,
-                              dropdownColor: AppColors.primary,
-                              style: const TextStyle(fontFamily: 'Peyda', color: Colors.white),
-                              underline: const SizedBox.shrink(),
-                              items: const [
-                                DropdownMenuItem(value: 1, child: Text('اشتراک یک ماهه')),
-                                DropdownMenuItem(value: 3, child: Text('اشتراک سه ماهه')),
-                              ],
-                              onChanged: (value) { if (value != null) setState(() => _subscriptionMonths = value); },
+                            const Text(
+                              'اشتراک سه ماهه',
+                              style: TextStyle(fontFamily: 'Peyda', color: Colors.white),
                             ),
                             
                             if (!_isAppPurchased && _appPrice != 'تنظیم نشده' && _appPrice != '...') ...[

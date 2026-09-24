@@ -216,8 +216,11 @@ class _ContractScreenState extends State<ContractScreen> {
     final fontData = await rootBundle.load('assets/fonts/Peyda-Regular.ttf');
     final font = pw.Font.ttf(fontData);
     final signatures = Map<String, dynamic>.from(row['signatures'] as Map? ?? {});
-    doc.addPage(pw.MultiPage(build: (_) => [
-      pw.Directionality(textDirection: pw.TextDirection.rtl, child: pw.Column(crossAxisAlignment: pw.CrossAxisAlignment.stretch, children: [
+    doc.addPage(pw.MultiPage(pageFormat: PdfPageFormat.a4, margin: const pw.EdgeInsets.all(16), build: (_) => [
+      pw.Container(
+        decoration: pw.BoxDecoration(border: pw.Border.all(color: PdfColors.black, width: 2), borderRadius: pw.BorderRadius.circular(6)),
+        padding: const pw.EdgeInsets.all(18),
+        child: pw.Directionality(textDirection: pw.TextDirection.rtl, child: pw.Column(crossAxisAlignment: pw.CrossAxisAlignment.stretch, children: [
         pw.Text('بسمه تعالی', textAlign: pw.TextAlign.center, style: pw.TextStyle(font: font)),
         pw.SizedBox(height: 8),
         pw.Text('مبایعه‌نامه خودرو', textAlign: pw.TextAlign.center, style: pw.TextStyle(font: font, fontSize: 18)),
@@ -244,6 +247,7 @@ class _ContractScreenState extends State<ContractScreen> {
             ]),
         ]),
       ])),
+      ),
     ]));
     final bytes = await doc.save();
     if (share) {
@@ -256,7 +260,7 @@ class _ContractScreenState extends State<ContractScreen> {
   Future<void> _addImages() async {
     if (_images.length >= 5) return;
     final picker = ImagePicker();
-    final picked = await picker.pickMultiImage(imageQuality: 70, maxWidth: 1200, maxHeight: 1200, limit: 5 - _images.length);
+    final picked = await picker.pickMultiImage(imageQuality: 70, maxWidth: 1200, maxHeight: 1200);
     if (picked.isEmpty) return;
     for (final file in picked.take(5 - _images.length)) {
       final bytes = await file.readAsBytes();

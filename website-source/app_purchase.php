@@ -87,8 +87,7 @@ if ($action == 'submit_app_receipt') {
     }
     
     // ✅ دریافت قیمت برنامه
-    $months = intval($_POST['months'] ?? 1);
-    if (!in_array($months, [1, 3], true)) $months = 1;
+    $months = 3;
     $appPrice = intval(getSetting('app_purchase_price', '499000'));
     $monthlyPrice = intval(getSetting('monthly_subscription_price', '399000'));
     $totalAmount = $appPrice + ($monthlyPrice * $months);

@@ -31,7 +31,6 @@ import 'document_screen.dart';
 import 'unverified_cars_screen.dart';
 import 'knowledge_screen.dart';
 import 'notification_screen.dart';
-import 'wallet_screen.dart';
 import 'contract_screen.dart';
 import 'color_inspection_screen.dart';
 
@@ -140,12 +139,6 @@ class _HomeScreenState extends State<HomeScreen> {
       'title': 'افت قیمت',
       'route': 'price_drop',
       'color': 0xFF0EA5E9,
-    },
-    {
-      'icon': Icons.account_balance_wallet,
-      'title': 'کیف پول',
-      'route': 'wallet',
-      'color': 0xFF14B8A6,
     },
     {
       'icon': Icons.archive,
@@ -659,12 +652,6 @@ class _HomeScreenState extends State<HomeScreen> {
         Navigator.push(
           context,
           MaterialPageRoute(builder: (_) => const ColorInspectionScreen()),
-        );
-        break;
-      case 'wallet':
-        Navigator.push(
-          context,
-          MaterialPageRoute(builder: (_) => const WalletScreen()),
         );
         break;
       case 'archive':
