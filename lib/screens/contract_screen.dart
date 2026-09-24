@@ -25,6 +25,8 @@ class ContractScreen extends StatefulWidget {
 
 class _ContractScreenState extends State<ContractScreen> {
   static const _apiUrl = 'https://esalatcar.ir/api.php';
+  static const _tag = '🔵 [CONTRACT]';
+
   final _formKey = GlobalKey<FormState>();
   final Map<String, TextEditingController> _fields = {};
   final Map<String, SignatureController> _signatures = {};
@@ -32,6 +34,25 @@ class _ContractScreenState extends State<ContractScreen> {
   bool _saving = false;
   String? _editingId;
   int? _serverId;
+
+  /// لاگ‌گیری امن — هرگز throw نمی‌کنه
+  void _log(String message) {
+    // ignore: avoid_print
+    print('$_tag $message');
+  }
+
+  void _logError(String message, Object error, [StackTrace? stack]) {
+    // ignore: avoid_print
+    print('$_tag ❌ $message');
+    // ignore: avoid_print
+    print('$_tag ❌ ERROR TYPE: ${error.runtimeType}');
+    // ignore: avoid_print
+    print('$_tag ❌ ERROR: $error');
+    if (stack != null) {
+      // ignore: avoid_print
+      print('$_tag ❌ STACK: $stack');
+    }
+  }
 
   static const _groups = <(String, List<(String, String, bool)>)>[
     ('مشخصات قرارداد', [
@@ -93,44 +114,90 @@ class _ContractScreenState extends State<ContractScreen> {
   @override
   void initState() {
     super.initState();
-    for (final group in _groups) {
-      for (final (id, label, _) in group.$2) {
-        _fields[id] = TextEditingController();
+    _log('═══ initState START ═══');
+    try {
+      for (final group in _groups) {
+        for (final (id, label, _) in group.$2) {
+          _fields[id] = TextEditingController();
+        }
       }
-    }
-    _fields['waiveOptions']!.text =
-        'کلیه خیارات قانونی به استثنای خیار تدلیس و تقلب از سوی طرفین اسقاط گردید';
-    _fields['costsText']!.text =
-        '۱- هزینه نقل و انتقال دارایی و مالیات برعهده فروشنده است\n'
-        '۲- هزینه عوارض شهرداری، آزادراهی و طرح ترافیک بر عهده فروشنده است\n'
-        '۳- هزینه تنظیم وکالت تعویض پلاک برعهده فروشنده است\n'
-        '۴- جرایم راهنمایی و رانندگی تا زمان تحویل برعهده فروشنده است\n'
-        '۵- هزینه اخذ و تعویض پلاک برعهده خریدار است';
-    _fields['otherNotes']!.text =
-        'مورد معامله به رویت خریدار رسیده و از کم و کیف آن آگاه گردیده است. این قرارداد در هشت ماده تنظیم و در صحت و سلامت روحی و روانی طرفین امضا گردید.';
-    _fields['additionalTerms']!.text =
-        'تا زمان تسویه کامل ثمن، خریدار حق واگذاری، انتقال، فروش، رهن یا اجاره خودرو را ندارد. فروشنده موظف است خودرو را در زمان توافق‌شده تحویل دهد.';
-    for (final key in ['seller', 'buyer', 'witness1', 'witness2']) {
-      _signatures[key] = SignatureController(penStrokeWidth: 2, penColor: const Color(0xff1a237e));
-    }
-    if (widget.initialData != null) {
-      for (final entry in _fields.entries) {
-        entry.value.text = widget.initialData![entry.key]?.toString() ?? '';
+      _fields['waiveOptions']!.text =
+          'کلیه خیارات قانونی به استثنای خیار تدلیس و تقلب از سوی طرفین اسقاط گردید';
+      _fields['costsText']!.text =
+          '۱- هزینه نقل و انتقال دارایی و مالیات برعهده فروشنده است\n'
+          '۲- هزینه عوارض شهرداری، آزادراهی و طرح ترافیک بر عهده فروشنده است\n'
+          '۳- هزینه تنظیم وکالت تعویض پلاک برعهده فروشنده است\n'
+          '۴- جرایم راهنمایی و رانندگی تا زمان تحویل برعهده فروشنده است\n'
+          '۵- هزینه اخذ و تعویض پلاک برعهده خریدار است';
+      _fields['otherNotes']!.text =
+          'مورد معامله به رویت خریدار رسیده و از کم و کیف آن آگاه گردیده است. این قرارداد در هشت ماده تنظیم و در صحت و سلامت روحی و روانی طرفین امضا گردید.';
+      _fields['additionalTerms']!.text =
+          'تا زمان تسویه کامل ثمن، خریدار حق واگذاری، انتقال، فروش، رهن یا اجاره خودرو را ندارد. فروشنده موظف است خودرو را در زمان توافق‌شده تحویل دهد.';
+      for (final key in ['seller', 'buyer', 'witness1', 'witness2']) {
+        _signatures[key] = SignatureController(penStrokeWidth: 2, penColor: const Color(0xff1a237e));
       }
-      _serverId = widget.serverId;
-      _editingId = widget.initialData!['id']?.toString();
-      final imagesList = widget.initialData!['images'] as List? ?? [];
-      for (final img in imagesList) {
-        final decoded = _decodeBase64(img.toString());
-        if (decoded != null) _images.add(decoded);
+      _log('Controllers created: ${_fields.length} fields, ${_signatures.length} signatures');
+
+      if (widget.initialData != null) {
+        _log('initialData present. Keys: ${widget.initialData!.keys.toList()}');
+        for (final entry in _fields.entries) {
+          entry.value.text = widget.initialData![entry.key]?.toString() ?? '';
+        }
+        _serverId = widget.serverId;
+        _editingId = widget.initialData!['id']?.toString();
+        _log('serverId=$_serverId, editingId=$_editingId');
+
+        final imagesList = widget.initialData!['images'] as List? ?? [];
+        _log('images from server: ${imagesList.length}');
+        for (var i = 0; i < imagesList.length; i++) {
+          final imgStr = imagesList[i].toString();
+          _log('  image[$i] length=${imgStr.length} prefix=${imgStr.substring(0, imgStr.length > 30 ? 30 : imgStr.length)}');
+          final decoded = _decodeBase64(imgStr);
+          if (decoded != null) {
+            _log('  image[$i] decoded: ${decoded.length} bytes, header=${_bytesHeader(decoded)}');
+            _images.add(decoded);
+          } else {
+            _log('  image[$i] decode FAILED');
+          }
+        }
+
+        // بررسی signatures
+        final sigs = widget.initialData!['signatures'];
+        _log('signatures type: ${sigs.runtimeType}');
+        if (sigs is Map) {
+          for (final key in ['seller', 'buyer', 'witness1', 'witness2']) {
+            final val = sigs[key]?.toString() ?? '';
+            _log('  signature[$key] length=${val.length} isEmpty=${val.isEmpty}');
+            if (val.isNotEmpty) {
+              final decoded = _decodeBase64(val);
+              if (decoded != null) {
+                _log('    signature[$key] decoded: ${decoded.length} bytes, header=${_bytesHeader(decoded)}');
+              } else {
+                _log('    signature[$key] decode FAILED');
+              }
+            }
+          }
+        } else {
+          _log('signatures is NOT a Map, it is ${sigs.runtimeType}');
+        }
+      } else {
+        _log('initialData is null (new contract)');
       }
+      _log('═══ initState END ═══');
+    } catch (e, st) {
+      _logError('initState FAILED', e, st);
     }
   }
 
   @override
   void dispose() {
-    for (final c in _fields.values) { c.dispose(); }
-    for (final c in _signatures.values) { c.dispose(); }
+    _log('dispose called');
+    try {
+      for (final c in _fields.values) { c.dispose(); }
+      for (final c in _signatures.values) { c.dispose(); }
+    } catch (e, st) {
+      _logError('dispose FAILED', e, st);
+    }
     super.dispose();
   }
 
@@ -152,66 +219,129 @@ class _ContractScreenState extends State<ContractScreen> {
     return null;
   }
 
-  Map<String, dynamic> _record({required String id, required String createdAt}) => {
-    'id': id, 'created_at': createdAt,
-    for (final entry in _fields.entries) entry.key: entry.value.text.trim(),
-    'signatures': Map<String, dynamic>.from(widget.initialData?['signatures'] as Map? ?? {}),
-    'images': _images.map(base64Encode).toList(),
-  };
+  Map<String, dynamic> _record({required String id, required String createdAt}) {
+    _log('_record() START id=$id');
+    final result = <String, dynamic>{
+      'id': id, 'created_at': createdAt,
+      for (final entry in _fields.entries) entry.key: entry.value.text.trim(),
+      'signatures': Map<String, dynamic>.from(widget.initialData?['signatures'] as Map? ?? {}),
+      'images': _images.map(base64Encode).toList(),
+    };
+    _log('_record() END. keys=${result.keys.length}');
+    return result;
+  }
+
+  /// بررسی header بایت‌ها برای تشخیص نوع تصویر
+  String _bytesHeader(Uint8List? bytes) {
+    if (bytes == null) return 'null';
+    if (bytes.isEmpty) return 'empty';
+    final n = bytes.length < 8 ? bytes.length : 8;
+    final hex = bytes.sublist(0, n).map((b) => b.toRadixString(16).padLeft(2, '0')).join(' ');
+    return 'len=${bytes.length} firstBytes=[$hex]';
+  }
 
   Future<bool> _save() async {
-    if (widget.viewOnly) return false;
-    if (!_formKey.currentState!.validate()) return false;
-    if (_signatures['seller']!.isEmpty || _signatures['buyer']!.isEmpty) {
-      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('امضای فروشنده و خریدار الزامی است.')));
-      return false;
-    }
-    setState(() => _saving = true);
+    _log('═══ _save() START ═══');
+    if (widget.viewOnly) { _log('viewOnly=true → return false'); return false; }
+
     try {
+      _log('validating form...');
+      final valid = _formKey.currentState?.validate() ?? false;
+      _log('form valid=$valid');
+      if (!valid) return false;
+
+      _log('checking signatures...');
+      _log('seller signature isEmpty=${_signatures['seller']?.isEmpty}');
+      _log('buyer signature isEmpty=${_signatures['buyer']?.isEmpty}');
+      if (_signatures['seller']!.isEmpty || _signatures['buyer']!.isEmpty) {
+        ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('امضای فروشنده و خریدار الزامی است.')));
+        return false;
+      }
+
+      setState(() => _saving = true);
+      _log('saving=true');
+
+      _log('getting SharedPreferences...');
       final prefs = await SharedPreferences.getInstance();
       final sessionId = prefs.getString('PHPSESSID');
+      _log('sessionId=$sessionId');
+
       final id = _editingId ?? DateTime.now().microsecondsSinceEpoch.toString();
       final now = DateTime.now().toIso8601String();
+      _log('id=$id, now=$now');
+
       final record = _record(id: id, createdAt: now);
+
+      _log('encoding signatures...');
       for (final entry in _signatures.entries) {
-        final image = await _signaturePng(entry.value);
-        if (image != null) {
-          (record['signatures'] as Map<String, dynamic>)[entry.key] = 'data:image/png;base64,${base64Encode(image)}';
+        _log('  signature[${entry.key}] isEmpty=${entry.value.isEmpty}');
+        if (entry.value.isEmpty) continue;
+        try {
+          final image = await _signaturePng(entry.value);
+          if (image != null) {
+            _log('  signature[${entry.key}] PNG bytes=${image.length} header=${_bytesHeader(image)}');
+            (record['signatures'] as Map<String, dynamic>)[entry.key] = 'data:image/png;base64,${base64Encode(image)}';
+          } else {
+            _log('  signature[${entry.key}] _signaturePng returned null');
+          }
+        } catch (e, st) {
+          _logError('signature[${entry.key}] FAILED', e, st);
         }
       }
+
+      _log('images count=${_images.length}');
       final payload = Map<String, dynamic>.from(record)..['id'] = _serverId ?? 0;
+      _log('payload id=${payload['id']}');
+
+      final bodyJson = jsonEncode(payload);
+      _log('body JSON length=${bodyJson.length}');
+
+      _log('POST to $_apiUrl?action=save_sale_contract ...');
       final response = await http.post(
         Uri.parse('$_apiUrl?action=save_sale_contract'),
         headers: {
           'Content-Type': 'application/json',
           if (sessionId != null) 'Cookie': 'PHPSESSID=$sessionId',
         },
-        body: jsonEncode(payload),
-      );
+        body: bodyJson,
+      ).timeout(const Duration(seconds: 30));
+      _log('response status=${response.statusCode} bodyLength=${response.body.length}');
+      _log('response body (first 300): ${response.body.substring(0, response.body.length > 300 ? 300 : response.body.length)}');
+
       final result = jsonDecode(response.body) as Map<String, dynamic>;
+      _log('parsed result: success=${result['success']} message=${result['message']}');
+
       if (response.statusCode != 200 || result['success'] != true) {
         throw Exception(result['message'] ?? 'ذخیره مبایعه‌نامه انجام نشد');
       }
+
       _serverId = int.tryParse(result['contract_id'].toString());
       _editingId = _serverId?.toString() ?? id;
+      _log('saved. serverId=$_serverId, editingId=$_editingId');
+
       if (mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('مبایعه‌نامه در سرور ذخیره شد.')));
+      _log('═══ _save() SUCCESS ═══');
       return true;
-    } catch (e) {
+    } catch (e, st) {
+      _logError('_save() FAILED', e, st);
       if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('ارسال مبایعه‌نامه به سرور انجام نشد: $e')));
       return false;
-    } finally { if (mounted) setState(() => _saving = false); }
+    } finally {
+      _log('_save() finally');
+      if (mounted) setState(() => _saving = false);
+    }
   }
 
   Future<Uint8List?> _signaturePng(SignatureController controller) async {
     if (controller.isEmpty) return null;
     try {
       return await controller.toPngBytes();
-    } catch (_) {
+    } catch (e, st) {
+      _logError('_signaturePng FAILED', e, st);
       return null;
     }
   }
 
-  /// Decodes base64 safely. Returns null if the data is invalid.
   Uint8List? _decodeBase64(String value) {
     try {
       if (value.isEmpty) return null;
@@ -220,48 +350,44 @@ class _ContractScreenState extends State<ContractScreen> {
           .replaceAll(RegExp(r'\s+'), '');
       if (clean.isEmpty) return null;
       return base64Decode(clean);
-    } catch (_) {
+    } catch (e) {
+      _log('_decodeBase64 error: $e (input length=${value.length})');
       return null;
     }
   }
 
-  /// Checks that the given bytes start with a valid image header.
-  /// This prevents crashes when passing invalid data to pw.MemoryImage.
   bool _isValidImage(Uint8List? bytes) {
     if (bytes == null || bytes.length < 8) return false;
-    // PNG signature: 89 50 4E 47 0D 0A 1A 0A
-    if (bytes[0] == 0x89 && bytes[1] == 0x50 && bytes[2] == 0x4E && bytes[3] == 0x47) {
-      return true;
-    }
-    // JPEG signature: FF D8 FF
-    if (bytes[0] == 0xFF && bytes[1] == 0xD8 && bytes[2] == 0xFF) {
-      return true;
-    }
+    if (bytes[0] == 0x89 && bytes[1] == 0x50 && bytes[2] == 0x4E && bytes[3] == 0x47) return true;
+    if (bytes[0] == 0xFF && bytes[1] == 0xD8 && bytes[2] == 0xFF) return true;
     return false;
   }
 
-  /// Safely creates a pw.MemoryImage, returning null on any failure.
   pw.MemoryImage? _safeMemoryImage(Uint8List? bytes) {
     if (!_isValidImage(bytes)) return null;
     try {
       return pw.MemoryImage(bytes!);
-    } catch (_) {
+    } catch (e, st) {
+      _logError('_safeMemoryImage FAILED', e, st);
       return null;
     }
   }
 
-  /// Safely get signatures map from a row.
   Map<String, dynamic> _safeSignatures(Map<String, dynamic> row) {
     try {
       final s = row['signatures'];
       if (s is Map) return Map<String, dynamic>.from(s);
-    } catch (_) {}
+    } catch (e, st) {
+      _logError('_safeSignatures FAILED', e, st);
+    }
     return <String, dynamic>{};
   }
 
   Future<void> _print(Map<String, dynamic> row, {bool share = true}) async {
+    _log('═══ _print() START share=$share ═══');
     try {
-      // Build table rows
+      // Step 1: build rows
+      _log('Step 1: building table rows...');
       final rows = <List<String>>[];
       for (final group in _groups) {
         rows.add([group.$1, '']);
@@ -269,13 +395,18 @@ class _ContractScreenState extends State<ContractScreen> {
           rows.add([label, row[id]?.toString() ?? '']);
         }
       }
+      _log('  rows count=${rows.length}');
 
-      // Load font
+      // Step 2: load font
+      _log('Step 2: loading font from assets/fonts/Peyda-Regular.ttf ...');
       pw.Font font;
       try {
         final fontData = await rootBundle.load('assets/fonts/Peyda-Regular.ttf');
+        _log('  font data loaded: ${fontData.lengthInBytes} bytes');
         font = pw.Font.ttf(fontData);
-      } catch (e) {
+        _log('  font created OK');
+      } catch (e, st) {
+        _logError('FONT LOAD FAILED', e, st);
         if (mounted) {
           ScaffoldMessenger.of(context).showSnackBar(
             SnackBar(content: Text('خطا در بارگذاری فونت: $e')),
@@ -284,107 +415,151 @@ class _ContractScreenState extends State<ContractScreen> {
         return;
       }
 
+      // Step 3: create document
+      _log('Step 3: creating pw.Document...');
       final doc = pw.Document();
       final signatures = _safeSignatures(row);
+      _log('  signatures keys=${signatures.keys.toList()}');
 
-      // Pre-decode images safely
+      // Step 4: decode images
+      _log('Step 4: decoding images...');
       final decodedImages = <pw.MemoryImage>[];
       final imagesList = row['images'] as List? ?? [];
-      for (final imageData in imagesList) {
-        final bytes = _decodeBase64(imageData.toString());
+      _log('  imagesList count=${imagesList.length}');
+      for (var i = 0; i < imagesList.length; i++) {
+        final imgStr = imagesList[i].toString();
+        _log('  image[$i] length=${imgStr.length}');
+        final bytes = _decodeBase64(imgStr);
+        _log('  image[$i] decoded header=${_bytesHeader(bytes)}');
         final memImage = _safeMemoryImage(bytes);
-        if (memImage != null) decodedImages.add(memImage);
+        if (memImage != null) {
+          decodedImages.add(memImage);
+          _log('  image[$i] added to PDF ✓');
+        } else {
+          _log('  image[$i] SKIPPED (invalid)');
+        }
       }
+      _log('  decodedImages count=${decodedImages.length}');
 
-      // Pre-decode signatures safely
+      // Step 5: decode signatures
+      _log('Step 5: decoding signatures...');
       final signatureWidgets = <String, pw.MemoryImage>{};
       for (final key in ['seller', 'buyer', 'witness1', 'witness2']) {
         final sigStr = (signatures[key] ?? '').toString();
+        _log('  signature[$key] length=${sigStr.length}');
+        if (sigStr.isEmpty) {
+          _log('  signature[$key] SKIPPED (empty)');
+          continue;
+        }
         final bytes = _decodeBase64(sigStr);
+        _log('  signature[$key] decoded header=${_bytesHeader(bytes)}');
         final memImage = _safeMemoryImage(bytes);
-        if (memImage != null) signatureWidgets[key] = memImage;
+        if (memImage != null) {
+          signatureWidgets[key] = memImage;
+          _log('  signature[$key] added to PDF ✓');
+        } else {
+          _log('  signature[$key] SKIPPED (invalid)');
+        }
       }
+      _log('  signatureWidgets keys=${signatureWidgets.keys.toList()}');
 
+      // Step 6: build PDF page
+      _log('Step 6: building PDF page...');
       doc.addPage(pw.MultiPage(
         pageFormat: PdfPageFormat.a4,
         margin: const pw.EdgeInsets.all(16),
-        build: (_) => [
-          pw.Container(
-            decoration: pw.BoxDecoration(
-              border: pw.Border.all(color: PdfColors.black, width: 2),
-              borderRadius: pw.BorderRadius.circular(6),
-            ),
-            padding: const pw.EdgeInsets.all(18),
-            child: pw.Directionality(
-              textDirection: pw.TextDirection.rtl,
-              child: pw.Column(
-                crossAxisAlignment: pw.CrossAxisAlignment.stretch,
-                children: [
-                  pw.Text('بسمه تعالی', textAlign: pw.TextAlign.center, style: pw.TextStyle(font: font)),
-                  pw.SizedBox(height: 8),
-                  pw.Text('مبایعه‌نامه خودرو', textAlign: pw.TextAlign.center, style: pw.TextStyle(font: font, fontSize: 18)),
-                  pw.Text('شماره قرارداد: ${row['contractNumber'] ?? '—'}', style: pw.TextStyle(font: font)),
-                  pw.SizedBox(height: 8),
-                  pw.Table(
-                    border: pw.TableBorder.all(color: PdfColor(0.6, 0.6, 0.6)),
-                    children: [
-                      for (final item in rows)
-                        pw.TableRow(children: [
-                          pw.Padding(
-                            padding: const pw.EdgeInsets.all(5),
-                            child: pw.Text(item[0], style: pw.TextStyle(font: font)),
-                          ),
-                          pw.Padding(
-                            padding: const pw.EdgeInsets.all(5),
-                            child: pw.Text(item[1], style: pw.TextStyle(font: font)),
-                          ),
-                        ]),
-                    ],
-                  ),
-                  // Images
-                  for (final img in decodedImages) ...[
+        build: (_) {
+          _log('  MultiPage build() called');
+          return [
+            pw.Container(
+              decoration: pw.BoxDecoration(
+                border: pw.Border.all(color: PdfColors.black, width: 2),
+                borderRadius: pw.BorderRadius.circular(6),
+              ),
+              padding: const pw.EdgeInsets.all(18),
+              child: pw.Directionality(
+                textDirection: pw.TextDirection.rtl,
+                child: pw.Column(
+                  crossAxisAlignment: pw.CrossAxisAlignment.stretch,
+                  children: [
+                    pw.Text('بسمه تعالی', textAlign: pw.TextAlign.center, style: pw.TextStyle(font: font)),
                     pw.SizedBox(height: 8),
-                    pw.Image(img, height: 100, fit: pw.BoxFit.contain),
-                  ],
-                  pw.SizedBox(height: 16),
-                  pw.Row(
-                    mainAxisAlignment: pw.MainAxisAlignment.spaceAround,
-                    children: [
-                      for (final key in ['seller', 'buyer', 'witness1', 'witness2'])
-                        pw.Column(children: [
-                          pw.Text(
-                            const {
-                              'seller': 'امضای فروشنده',
-                              'buyer': 'امضای خریدار',
-                              'witness1': 'امضای شاهد اول',
-                              'witness2': 'امضای شاهد دوم',
-                            }[key]!,
-                            style: pw.TextStyle(font: font),
-                          ),
-                          if (signatureWidgets.containsKey(key))
-                            pw.Image(signatureWidgets[key]!, width: 90, height: 42)
-                          else
-                            pw.SizedBox(width: 90, height: 42),
-                        ]),
+                    pw.Text('مبایعه‌نامه خودرو', textAlign: pw.TextAlign.center, style: pw.TextStyle(font: font, fontSize: 18)),
+                    pw.Text('شماره قرارداد: ${row['contractNumber'] ?? '—'}', style: pw.TextStyle(font: font)),
+                    pw.SizedBox(height: 8),
+                    pw.Table(
+                      border: pw.TableBorder.all(color: PdfColor(0.6, 0.6, 0.6)),
+                      children: [
+                        for (final item in rows)
+                          pw.TableRow(children: [
+                            pw.Padding(
+                              padding: const pw.EdgeInsets.all(5),
+                              child: pw.Text(item[0], style: pw.TextStyle(font: font)),
+                            ),
+                            pw.Padding(
+                              padding: const pw.EdgeInsets.all(5),
+                              child: pw.Text(item[1], style: pw.TextStyle(font: font)),
+                            ),
+                          ]),
+                      ],
+                    ),
+                    for (final img in decodedImages) ...[
+                      pw.SizedBox(height: 8),
+                      pw.Image(img, height: 100, fit: pw.BoxFit.contain),
                     ],
-                  ),
-                ],
+                    pw.SizedBox(height: 16),
+                    pw.Row(
+                      mainAxisAlignment: pw.MainAxisAlignment.spaceAround,
+                      children: [
+                        for (final key in ['seller', 'buyer', 'witness1', 'witness2'])
+                          pw.Column(children: [
+                            pw.Text(
+                              const {
+                                'seller': 'امضای فروشنده',
+                                'buyer': 'امضای خریدار',
+                                'witness1': 'امضای شاهد اول',
+                                'witness2': 'امضای شاهد دوم',
+                              }[key]!,
+                              style: pw.TextStyle(font: font),
+                            ),
+                            if (signatureWidgets.containsKey(key))
+                              pw.Image(signatureWidgets[key]!, width: 90, height: 42)
+                            else
+                              pw.SizedBox(width: 90, height: 42),
+                          ]),
+                      ],
+                    ),
+                  ],
+                ),
               ),
             ),
-          ),
-        ],
+          ];
+        },
       ));
+      _log('  page added OK');
 
+      // Step 7: save PDF
+      _log('Step 7: doc.save()...');
       final bytes = await doc.save();
+      _log('  PDF bytes=${bytes.length}');
+
+      // Step 8: output
       if (share) {
+        _log('Step 8a: Printing.sharePdf...');
         await Printing.sharePdf(
           bytes: bytes,
           filename: 'sale_contract_${row['contractNumber'] ?? row['id']}.pdf',
         );
+        _log('  sharePdf OK');
       } else {
+        _log('Step 8b: Printing.layoutPdf...');
         await Printing.layoutPdf(onLayout: (_) async => bytes);
+        _log('  layoutPdf OK');
       }
-    } catch (e) {
+
+      _log('═══ _print() SUCCESS ═══');
+    } catch (e, st) {
+      _logError('_print() FAILED', e, st);
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(content: Text('خطا در تولید PDF: $e')),
@@ -606,30 +781,57 @@ class _ContractScreenState extends State<ContractScreen> {
   }
 
   Future<void> _saveAndGeneratePdf() async {
-    if (widget.viewOnly) {
-      if (widget.initialData != null) {
-        await _print(widget.initialData!, share: false);
+    _log('═══ _saveAndGeneratePdf() START ═══');
+    try {
+      if (widget.viewOnly) {
+        _log('viewOnly=true');
+        if (widget.initialData != null) {
+          _log('calling _print with initialData...');
+          await _print(widget.initialData!, share: false);
+        }
+        return;
       }
-      return;
-    }
-    if (!_formKey.currentState!.validate()) return;
-    final saved = await _save();
-    if (!saved) return;
-    if (!mounted) return;
-
-    final record = _record(id: _editingId ?? '', createdAt: DateTime.now().toIso8601String());
-    for (final entry in _signatures.entries) {
-      final image = await _signaturePng(entry.value);
-      if (image != null) {
-        (record['signatures'] as Map<String, dynamic>)[entry.key] = 'data:image/png;base64,${base64Encode(image)}';
+      _log('validating form...');
+      if (!_formKey.currentState!.validate()) {
+        _log('form invalid → abort');
+        return;
       }
-    }
-    await _print(record, share: false);
+      _log('form valid. calling _save()...');
+      final saved = await _save();
+      _log('_save() returned $saved');
+      if (!saved) {
+        _log('save failed → abort');
+        return;
+      }
+      if (!mounted) {
+        _log('not mounted → abort');
+        return;
+      }
 
-    if (mounted) {
-      Navigator.of(context).pushReplacement(
-        MaterialPageRoute(builder: (_) => const ArchiveScreen()),
-      );
+      _log('building record for PDF...');
+      final record = _record(id: _editingId ?? '', createdAt: DateTime.now().toIso8601String());
+      for (final entry in _signatures.entries) {
+        final image = await _signaturePng(entry.value);
+        if (image != null) {
+          (record['signatures'] as Map<String, dynamic>)[entry.key] = 'data:image/png;base64,${base64Encode(image)}';
+        }
+      }
+      _log('record ready. calling _print(share=false)...');
+      await _print(record, share: false);
+      _log('_print returned');
+
+      if (mounted) {
+        _log('navigating to ArchiveScreen...');
+        Navigator.of(context).pushReplacement(
+          MaterialPageRoute(builder: (_) => const ArchiveScreen()),
+        );
+      }
+      _log('═══ _saveAndGeneratePdf() END ═══');
+    } catch (e, st) {
+      _logError('_saveAndGeneratePdf FAILED', e, st);
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('خطای غیرمنتظره: $e')));
+      }
     }
   }
 }
