@@ -1,9 +1,10 @@
 import 'dart:convert';
-import 'dart:ui' show ImageByteFormat;
 import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:image_picker/image_picker.dart';
+import 'package:pdf/pdf.dart';
 import 'package:pdf/widgets.dart' as pw;
 import 'package:printing/printing.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -123,9 +124,14 @@ class _ContractScreenState extends State<ContractScreen> {
     final v = (value ?? '').trim();
     if (required && v.isEmpty) return 'این فیلد الزامی است';
     if (v.isEmpty) return null;
-    if (id.endsWith('NationalId') && !RegExp(r'^\d{10}$').hasMatch(v)) return 'کد ملی باید ۱۰ رقم باشد';
-    if ((id == 'sellerPhone' || id == 'buyerPhone' || id.endsWith('Phone')) && !RegExp(r'^09\d{9}$').hasMatch(v)) return 'شماره تماس باید ۱۱ رقم و با ۰۹ شروع شود';
-    if (id == 'ownerBankCard' && v.replaceAll('-', '').length != 16) return 'شماره کارت باید ۱۶ رقم باشد';
+    final digits = v.replaceAll(RegExp(r'[^0-9۰-۹٠-٩]'), '').replaceAllMapped(RegExp(r'[۰-۹٠-٩]'), (m) {
+      const fa = '۰۱۲۳۴۵۶۷۸۹'; const ar = '٠١٢٣٤٥٦٧٨٩';
+      final ch = m[0]!; final idx = fa.indexOf(ch);
+      return (idx >= 0 ? idx : ar.indexOf(ch)).toString();
+    });
+    if (id.endsWith('NationalId') && digits.length != 10) return 'کد ملی باید ۱۰ رقم باشد';
+    if ((id == 'sellerPhone' || id == 'buyerPhone' || id.endsWith('Phone')) && (digits.length != 11 || !digits.startsWith('09'))) return 'شماره تماس باید ۱۱ رقم و با ۰۹ شروع شود';
+    if (id == 'ownerBankCard' && digits.length != 16) return 'شماره کارت باید ۱۶ رقم باشد';
     return null;
   }
 
@@ -166,7 +172,7 @@ class _ContractScreenState extends State<ContractScreen> {
       if (index < 0) { rows.insert(0, record); } else { rows[index] = record; }
       final prefs = await SharedPreferences.getInstance();
       await prefs.setString(_archiveKey, jsonEncode(rows));
-      _editingId = null;
+      _editingId = id;
       if (mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('مبایعه‌نامه در بایگانی دستگاه ذخیره شد.')));
     } catch (_) {
       if (mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('ذخیره مبایعه‌نامه انجام نشد.')));
@@ -175,10 +181,8 @@ class _ContractScreenState extends State<ContractScreen> {
 
   Future<Uint8List?> _signaturePng(SignatureController controller) async {
     if (controller.isEmpty) return null;
-    final image = await controller.toImage();
-    final data = await image.toByteData(format: ImageByteFormat.png);
-    image.dispose();
-    return data?.buffer.asUint8List();
+    final png = await controller.toPngBytes();
+    return png;
   }
 
   Future<void> _openArchive() async {
@@ -220,17 +224,16 @@ class _ContractScreenState extends State<ContractScreen> {
     ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('فرم برای ویرایش بارگذاری شد. امضاها را دوباره ثبت کنید.')));
   }
 
-  Future<void> _print(Map<String, dynamic> row) async {
+  Future<void> _print(Map<String, dynamic> row, {bool share = true}) async {
     final rows = <List<String>>[];
     for (final group in _groups) {
       rows.add([group.$1, '']);
       for (final (id, label, _) in group.$2) { rows.add([label, row[id]?.toString() ?? '']); }
     }
-    final doc = pw.Document();
+    final doc = pw.Document(theme: pw.ThemeData.withFont(base: pw.Font.helvetica()));
     final fontData = await rootBundle.load('assets/fonts/Peyda-Regular.ttf');
     final font = pw.Font.ttf(fontData);
     final signatures = Map<String, dynamic>.from(row['signatures'] as Map? ?? {});
-    doc.theme = pw.ThemeData.withFont(base: font);
     doc.addPage(pw.MultiPage(build: (_) => [
       pw.Directionality(textDirection: pw.TextDirection.rtl, child: pw.Column(crossAxisAlignment: pw.CrossAxisAlignment.stretch, children: [
         pw.Text('بسمه تعالی', textAlign: pw.TextAlign.center, style: pw.TextStyle(font: font)),
@@ -238,12 +241,16 @@ class _ContractScreenState extends State<ContractScreen> {
         pw.Text('مبایعه‌نامه خودرو', textAlign: pw.TextAlign.center, style: pw.TextStyle(font: font, fontSize: 18)),
         pw.Text('شماره قرارداد: ${row['contractNumber'] ?? '—'}', style: pw.TextStyle(font: font)),
         pw.SizedBox(height: 8),
-        pw.Table(border: pw.TableBorder.all(color: const PdfColor(0.6, 0.6, 0.6)), children: [
+        pw.Table(border: pw.TableBorder.all(color: PdfColor(0.6, 0.6, 0.6)), children: [
           for (final item in rows) pw.TableRow(children: [
             pw.Padding(padding: const pw.EdgeInsets.all(5), child: pw.Text(item[0], style: pw.TextStyle(font: font))),
             pw.Padding(padding: const pw.EdgeInsets.all(5), child: pw.Text(item[1], style: pw.TextStyle(font: font))),
           ]),
         ]),
+        for (final imageData in (row['images'] as List? ?? [])) ...[
+          pw.SizedBox(height: 8),
+          pw.Image(pw.MemoryImage(base64Decode(imageData.toString())), height: 100, fit: pw.BoxFit.contain),
+        ],
         pw.SizedBox(height: 16),
         pw.Row(mainAxisAlignment: pw.MainAxisAlignment.spaceAround, children: [
           for (final key in ['seller', 'buyer', 'witness1', 'witness2'])
@@ -256,7 +263,12 @@ class _ContractScreenState extends State<ContractScreen> {
         ]),
       ])),
     ]));
-    await Printing.layoutPdf(onLayout: (_) async => doc.save());
+    final bytes = await doc.save();
+    if (share) {
+      await Printing.sharePdf(bytes: bytes, filename: 'sale_contract_${row['contractNumber'] ?? row['id']}.pdf');
+    } else {
+      await Printing.layoutPdf(onLayout: (_) async => bytes);
+    }
   }
 
   Future<void> _addImages() async {
@@ -276,7 +288,9 @@ class _ContractScreenState extends State<ContractScreen> {
   }
 
   Widget _section(String title, List<Widget> children) => Card(
+    color: Theme.of(context).brightness == Brightness.dark ? const Color(0xFF1E293B) : Colors.white,
     margin: const EdgeInsets.only(bottom: 12),
+    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
     child: Padding(padding: const EdgeInsets.all(12), child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
       Text(title, style: TextStyle(fontFamily: 'Peyda', fontSize: 16, fontWeight: FontWeight.bold, color: Theme.of(context).colorScheme.primary)),
       const SizedBox(height: 10), ...children,
@@ -284,10 +298,12 @@ class _ContractScreenState extends State<ContractScreen> {
   );
 
   @override
-  Widget build(BuildContext context) => Scaffold(
-    backgroundColor: Theme.of(context).brightness == Brightness.dark ? const Color(0xff0f172a) : const Color(0xfff5f7fa),
-    appBar: AppBar(title: const Text('مبایعه‌نامه خودرو'), actions: [IconButton(onPressed: _openArchive, icon: const Icon(Icons.archive_outlined), tooltip: 'بایگانی')]),
-    body: Form(key: _formKey, child: ListView(padding: const EdgeInsets.all(14), children: [
+  Widget build(BuildContext context) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    return Scaffold(
+    backgroundColor: isDark ? const Color(0xFF0F172A) : const Color(0xFFF5F7FA),
+    appBar: AppBar(backgroundColor: isDark ? const Color(0xFF1E1E1E) : Colors.white, elevation: 0, centerTitle: true, title: const Text('مبایعه‌نامه خودرو', style: TextStyle(fontFamily: 'Peyda', fontWeight: FontWeight.w700)), actions: [IconButton(onPressed: _openArchive, icon: const Icon(Icons.archive_outlined), tooltip: 'بایگانی'), IconButton(onPressed: _saving ? null : _saveAndGeneratePdf, icon: const Icon(Icons.picture_as_pdf, color: Colors.red), tooltip: 'ذخیره و خروجی PDF')]),
+    body: Stack(children: [Form(key: _formKey, child: ListView(padding: const EdgeInsets.all(14), children: [
       const Text('بسمه تعالی\nفرم مبایعه‌نامه خودرو', textAlign: TextAlign.center, style: TextStyle(fontFamily: 'Peyda', fontSize: 20, fontWeight: FontWeight.bold)),
       const SizedBox(height: 12),
       for (final group in _groups) _section(group.$1, [for (final (id, label, required) in group.$2)
@@ -306,8 +322,20 @@ class _ContractScreenState extends State<ContractScreen> {
         const SizedBox(height: 5), Container(height: 130, decoration: BoxDecoration(color: Colors.white, border: Border.all(color: Colors.blueGrey), borderRadius: BorderRadius.circular(8)), child: Signature(controller: entry.value, backgroundColor: Colors.white)),
         Align(alignment: Alignment.centerLeft, child: TextButton.icon(onPressed: entry.value.clear, icon: const Icon(Icons.delete_outline), label: const Text('پاک کردن امضا'))),
       ]))]),
-      Row(children: [Expanded(child: FilledButton.icon(onPressed: _saving ? null : _save, icon: const Icon(Icons.save_outlined), label: Text(_saving ? 'در حال ذخیره...' : _editingId == null ? 'ذخیره مبایعه‌نامه' : 'ذخیره ویرایش'))), const SizedBox(width: 8), IconButton.filledTonal(onPressed: _openArchive, icon: const Icon(Icons.archive_outlined), tooltip: 'بایگانی')]),
-      const SizedBox(height: 18),
-    ])),
-  );
+      const SizedBox(height: 84),
+    ])), if (_saving) const Positioned.fill(child: ColoredBox(color: Color(0x33000000), child: Center(child: CircularProgressIndicator()))),
+      Positioned(bottom: 16, left: 16, right: 16, child: SizedBox(height: 50, child: ElevatedButton.icon(onPressed: _saving ? null : _saveAndGeneratePdf, style: ElevatedButton.styleFrom(backgroundColor: Theme.of(context).colorScheme.primary, shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)), elevation: 4), icon: const Icon(Icons.picture_as_pdf, color: Colors.white), label: const Text('ذخیره و خروجی PDF', style: TextStyle(fontFamily: 'Peyda', color: Colors.white, fontWeight: FontWeight.w700, fontSize: 16))))
+    ]));
+  }
+
+  Future<void> _saveAndGeneratePdf() async {
+    if (!_formKey.currentState!.validate()) return;
+    await _save();
+    if (!mounted) return;
+    final rows = await _readArchive();
+    if (rows.isNotEmpty) {
+      final record = rows.firstWhere((item) => item['id'].toString() == _editingId, orElse: () => rows.first);
+      await _print(record, share: false);
+    }
+  }
 }
