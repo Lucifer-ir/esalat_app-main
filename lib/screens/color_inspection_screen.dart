@@ -151,7 +151,7 @@ class _ColorInspectionScreenState extends State<ColorInspectionScreen> {
     }
   }
 
-  // ==================== متد PDF اصلاح شده ====================
+  // ==================== متد PDF ====================
   Future<void> _pdf() async {
     final fontData = await rootBundle.load('assets/fonts/Peyda-Regular.ttf');
     final font = pw.Font.ttf(fontData);
@@ -196,13 +196,14 @@ class _ColorInspectionScreenState extends State<ColorInspectionScreen> {
           child: pw.Column(
             crossAxisAlignment: pw.CrossAxisAlignment.stretch,
             children: [
-              // ==================== بسمه تعالی ====================
+              // ==================== بسمه تعالی (وسط‌چین) ====================
               pw.Container(
-                alignment: pw.Alignment.centerRight,
+                alignment: pw.Alignment.center,
                 padding: const pw.EdgeInsets.only(bottom: 4),
                 child: pw.Text(
                   'بسمه تعالی',
                   style: pw.TextStyle(font: fontBold, fontSize: 11, color: primaryColor),
+                  textAlign: pw.TextAlign.center,
                 ),
               ),
 
@@ -224,12 +225,12 @@ class _ColorInspectionScreenState extends State<ColorInspectionScreen> {
                       textAlign: pw.TextAlign.center,
                     ),
                     pw.SizedBox(height: 6),
+                    // کادر نام کارشناس (بدون پس‌زمینه سفید، فقط با کادر نازک)
                     pw.Container(
                       padding: const pw.EdgeInsets.symmetric(horizontal: 10, vertical: 3),
                       decoration: pw.BoxDecoration(
-                        color: PdfColor.fromInt(0x26FFFFFF),
                         borderRadius: pw.BorderRadius.circular(12),
-                        border: pw.Border.all(color: PdfColor.fromInt(0x4DFFFFFF)),
+                        border: pw.Border.all(color: PdfColor.fromInt(0x80FFFFFF), width: 0.6),
                       ),
                       child: pw.Row(
                         mainAxisSize: pw.MainAxisSize.min,
@@ -338,12 +339,14 @@ class _ColorInspectionScreenState extends State<ColorInspectionScreen> {
                           decoration:
                               const pw.BoxDecoration(color: PdfColor.fromInt(0xFFF0F0F0)),
                           children: [
+                            // ستون راست: قطعه
                             pw.Padding(
                               padding: const pw.EdgeInsets.all(4),
                               child: pw.Text('قطعه',
                                   style: pw.TextStyle(font: fontBold, fontSize: 9),
                                   textAlign: pw.TextAlign.center),
                             ),
+                            // ستون چپ: وضعیت
                             pw.Padding(
                               padding: const pw.EdgeInsets.all(4),
                               child: pw.Text('وضعیت',
@@ -355,12 +358,14 @@ class _ColorInspectionScreenState extends State<ColorInspectionScreen> {
                         for (final part in _parts)
                           pw.TableRow(
                             children: [
+                              // ستون راست: نام قطعه
                               pw.Padding(
                                 padding:
                                     const pw.EdgeInsets.symmetric(horizontal: 4, vertical: 3),
                                 child: pw.Text(part,
                                     style: pw.TextStyle(font: font, fontSize: 8.5)),
                               ),
+                              // ستون چپ: وضعیت
                               pw.Padding(
                                 padding:
                                     const pw.EdgeInsets.symmetric(horizontal: 4, vertical: 3),
@@ -416,7 +421,7 @@ class _ColorInspectionScreenState extends State<ColorInspectionScreen> {
 
               pw.SizedBox(height: 6),
 
-              // ==================== بازدید فنی خودرو ====================
+              // ==================== بازدید فنی خودرو (بدون ایموجی) ====================
               pw.Container(
                 padding: const pw.EdgeInsets.all(6),
                 decoration: pw.BoxDecoration(
@@ -432,7 +437,7 @@ class _ColorInspectionScreenState extends State<ColorInspectionScreen> {
                   crossAxisAlignment: pw.CrossAxisAlignment.start,
                   children: [
                     pw.Text(
-                      '🔧 بازدید فنی خودرو شامل موتور، گیربکس، جلوبندی و دیسک و صفحه',
+                      'بازدید فنی خودرو شامل موتور، گیربکس، جلوبندی و دیسک و صفحه',
                       style: pw.TextStyle(font: fontBold, fontSize: 9.5, color: primaryColor),
                     ),
                     pw.Divider(color: primaryColor, height: 6),
@@ -458,7 +463,7 @@ class _ColorInspectionScreenState extends State<ColorInspectionScreen> {
 
               pw.SizedBox(height: 6),
 
-              // ==================== شرایط و قوانین ====================
+              // ==================== شرایط و قوانین (بدون ایموجی) ====================
               pw.Container(
                 padding: const pw.EdgeInsets.all(6),
                 decoration: pw.BoxDecoration(
@@ -475,7 +480,7 @@ class _ColorInspectionScreenState extends State<ColorInspectionScreen> {
                   crossAxisAlignment: pw.CrossAxisAlignment.start,
                   children: [
                     pw.Text(
-                      '⚠️ شرایط و قوانین کارشناسی',
+                      'شرایط و قوانین کارشناسی',
                       style: pw.TextStyle(
                           font: fontBold,
                           fontSize: 9.5,
@@ -530,7 +535,7 @@ class _ColorInspectionScreenState extends State<ColorInspectionScreen> {
 
               pw.SizedBox(height: 6),
 
-              // ==================== آدرس و تلفن کارشناسی ====================
+              // ==================== آدرس و تلفن کارشناسی (بدون ایموجی) ====================
               pw.Container(
                 padding: const pw.EdgeInsets.all(6),
                 decoration: pw.BoxDecoration(
@@ -547,7 +552,7 @@ class _ColorInspectionScreenState extends State<ColorInspectionScreen> {
                   crossAxisAlignment: pw.CrossAxisAlignment.start,
                   children: [
                     pw.Text(
-                      '📍 آدرس و شماره تلفن کارشناسی رنگ',
+                      'آدرس و شماره تلفن کارشناسی رنگ',
                       style: pw.TextStyle(font: fontBold, fontSize: 9.5, color: primaryColor),
                     ),
                     pw.Divider(color: PdfColor.fromInt(0xFFB8D4DA), height: 6),

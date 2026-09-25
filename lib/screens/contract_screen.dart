@@ -10,6 +10,7 @@ import 'package:pdf/pdf.dart';
 import 'package:pdf/widgets.dart' as pw;
 import 'package:printing/printing.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:shamsi_date/shamsi_date.dart';
 import 'package:signature/signature.dart';
 import 'archive_screen.dart';
 
@@ -52,6 +53,7 @@ class _ContractScreenState extends State<ContractScreen> {
 
   static const _groups = <(String, List<(String, String, bool)>)>[
     ('مشخصات قرارداد', [
+      ('contractDate', 'تاریخ تنظیم قرارداد', false),
       ('contractTime', 'ساعت تنظیم قرارداد', false),
       ('contractNumber', 'شماره قرارداد', false),
     ]),
@@ -115,6 +117,8 @@ class _ContractScreenState extends State<ContractScreen> {
         _fields[id] = TextEditingController();
       }
     }
+    _fields['contractDate']!.text = _formatPersianDate(DateTime.now());
+
     _fields['waiveOptions']!.text =
         'کلیه خیارات قانونی به استثنای خیار تدلیس و تقلب از سوی طرفین اسقاط گردید';
     _fields['costsText']!.text =
@@ -136,10 +140,13 @@ class _ContractScreenState extends State<ContractScreen> {
       }
       _serverId = widget.serverId;
       _editingId = widget.initialData!['id']?.toString();
-      final imagesList = widget.initialData!['images'] as List? ?? [];
+      if ((_fields['contractDate']!.text).trim().isEmpty) {
+        _fields['contractDate']!.text = _formatPersianDate(DateTime.now());
+      }
+      final imagesList = _readImageList(widget.initialData!['images']);
       for (final img in imagesList) {
-        final decoded = _decodeBase64(img.toString());
-        if (decoded != null) _images.add(decoded);
+        final decoded = _decodeBase64(img);
+        if (_isValidImage(decoded)) _images.add(decoded!);
       }
     }
   }
@@ -152,7 +159,166 @@ class _ContractScreenState extends State<ContractScreen> {
   }
 
   bool _isLong(String id) => const {'sellerAddress','buyerAddress','paymentMethod','waiveOptions','additionalTerms','costsText','otherNotes'}.contains(id);
+  bool _isJalaliDateField(String id) => const {'contractDate','sellerBirthDate','buyerBirthDate','notaryDate','deliveryDate'}.contains(id);
+
+  static const _persianDigits = '۰۱۲۳۴۵۶۷۸۹';
+  static const _arabicDigits = '٠١٢٣٤٥٦٧٨٩';
+
+  String _toPersianDigits(String value) {
+    return value.split('').map((ch) {
+      final faIndex = _persianDigits.indexOf(ch);
+      if (faIndex >= 0) return ch;
+      final arIndex = _arabicDigits.indexOf(ch);
+      return arIndex >= 0 ? _persianDigits[arIndex] : ch;
+    }).join();
+  }
+
+  String _formatPersianDate(DateTime date) {
+    final j = Jalali.fromDateTime(date);
+    String two(int n) => n.toString().padLeft(2, '0');
+    return _toPersianDigits('${j.year}/${two(j.month)}/${two(j.day)}');
+  }
+
+  String _normalizeJalaliDate(String value) {
+    final normalized = value.trim().replaceAll('\\', '/').replaceAll('-', '/');
+    final parts = normalized.split('/').where((e) => e.trim().isNotEmpty).toList();
+    if (parts.length != 3) return _toPersianDigits(value.trim());
+    final y = int.tryParse(parts[0].replaceAllMapped(RegExp(r'[۰-۹٠-٩]'), (m) {
+      final ch = m[0]!;
+      final i = _persianDigits.indexOf(ch);
+      return (i >= 0 ? i : _arabicDigits.indexOf(ch)).toString();
+    }));
+    final m = int.tryParse(parts[1].replaceAllMapped(RegExp(r'[۰-۹٠-٩]'), (m) {
+      final ch = m[0]!;
+      final i = _persianDigits.indexOf(ch);
+      return (i >= 0 ? i : _arabicDigits.indexOf(ch)).toString();
+    }));
+    final d = int.tryParse(parts[2].replaceAllMapped(RegExp(r'[۰-۹٠-٩]'), (m) {
+      final ch = m[0]!;
+      final i = _persianDigits.indexOf(ch);
+      return (i >= 0 ? i : _arabicDigits.indexOf(ch)).toString();
+    }));
+    if (y == null || m == null || d == null) return _toPersianDigits(value.trim());
+    try {
+      final j = Jalali(y, m, d);
+      String two(int n) => n.toString().padLeft(2, '0');
+      return _toPersianDigits('${j.year}/${two(j.month)}/${two(j.day)}');
+    } catch (_) {
+      return _toPersianDigits(value.trim());
+    }
+  }
+
+  Future<void> _pickJalaliDate(String id) async {
+    if (widget.viewOnly) return;
+    final controller = _fields[id]!;
+    final current = controller.text.trim();
+    Jalali initial = Jalali.now();
+    final parts = current.split('/');
+    if (parts.length == 3) {
+      try {
+        final y = int.parse(parts[0].replaceAllMapped(RegExp(r'[۰-۹٠-٩]'), (m) {
+          final ch = m[0]!;
+          final i = _persianDigits.indexOf(ch);
+          return (i >= 0 ? i : _arabicDigits.indexOf(ch)).toString();
+        }));
+        final m = int.parse(parts[1].replaceAllMapped(RegExp(r'[۰-۹٠-٩]'), (m) {
+          final ch = m[0]!;
+          final i = _persianDigits.indexOf(ch);
+          return (i >= 0 ? i : _arabicDigits.indexOf(ch)).toString();
+        }));
+        final d = int.parse(parts[2].replaceAllMapped(RegExp(r'[۰-۹٠-٩]'), (m) {
+          final ch = m[0]!;
+          final i = _persianDigits.indexOf(ch);
+          return (i >= 0 ? i : _arabicDigits.indexOf(ch)).toString();
+        }));
+        initial = Jalali(y, m, d);
+      } catch (_) {}
+    }
+
+    var year = initial.year;
+    var month = initial.month;
+    var day = initial.day;
+    final maxYear = Jalali.now().year + 20;
+
+    final selected = await showModalBottomSheet<Jalali>(
+      context: context,
+      isScrollControlled: true,
+      builder: (context) {
+        return StatefulBuilder(builder: (context, setModalState) {
+          final maxDay = Jalali(year, month).monthLength;
+          if (day > maxDay) day = maxDay;
+          return SafeArea(
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(16, 16, 16, 24),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  const Text('انتخاب تاریخ شمسی', style: TextStyle(fontFamily: 'Peyda', fontSize: 17, fontWeight: FontWeight.bold)),
+                  const SizedBox(height: 16),
+                  Row(
+                    textDirection: TextDirection.rtl,
+                    children: [
+                      Expanded(child: DropdownButtonFormField<int>(
+                        value: year, isExpanded: true, decoration: const InputDecoration(labelText: 'سال', border: OutlineInputBorder()),
+                        items: [for (var y = 1300; y <= maxYear; y++) DropdownMenuItem(value: y, child: Text(_toPersianDigits('$y')))],
+                        onChanged: (v) => setModalState(() { year = v!; }),
+                      )),
+                      const SizedBox(width: 8),
+                      Expanded(child: DropdownButtonFormField<int>(
+                        value: month, isExpanded: true, decoration: const InputDecoration(labelText: 'ماه', border: OutlineInputBorder()),
+                        items: [for (var m = 1; m <= 12; m++) DropdownMenuItem(value: m, child: Text(_toPersianDigits('$m')))],
+                        onChanged: (v) => setModalState(() { month = v!; }),
+                      )),
+                      const SizedBox(width: 8),
+                      Expanded(child: DropdownButtonFormField<int>(
+                        value: day, isExpanded: true, decoration: const InputDecoration(labelText: 'روز', border: OutlineInputBorder()),
+                        items: [for (var d = 1; d <= maxDay; d++) DropdownMenuItem(value: d, child: Text(_toPersianDigits('$d')))],
+                        onChanged: (v) => setModalState(() { day = v!; }),
+                      )),
+                    ],
+                  ),
+                  const SizedBox(height: 14),
+                  SizedBox(width: double.infinity, child: FilledButton(
+                    onPressed: () => Navigator.pop(context, Jalali(year, month, day)),
+                    child: const Text('ثبت تاریخ', style: TextStyle(fontFamily: 'Peyda')),
+                  )),
+                ],
+              ),
+            ),
+          );
+        });
+      },
+    );
+    if (selected != null && mounted) {
+      final two = (int n) => n.toString().padLeft(2, '0');
+      controller.text = _toPersianDigits('${selected.year}/${two(selected.month)}/${two(selected.day)}');
+      setState(() {});
+    }
+  }
+
   bool _isNumeric(String id) => const {'sellerNationalId','buyerNationalId','sellerPhone','buyerPhone','witness1NationalId','witness2NationalId','witness1Phone','witness2Phone','totalPriceNum','depositNum','remainNum','ownerBankCard','penaltyDelay','penaltyCancel'}.contains(id);
+
+  String? _validateJalaliDate(String id, String? value, bool required) {
+    final v = (value ?? '').trim();
+    if (required && v.isEmpty) return 'این تاریخ الزامی است';
+    if (v.isEmpty) return null;
+    final parts = v.split('/');
+    if (parts.length != 3) return 'تاریخ را به صورت ۱۴۰۵/۰۱/۰۱ انتخاب کنید';
+    try {
+      int parsePart(String part) {
+        final ascii = part.replaceAllMapped(RegExp(r'[۰-۹٠-٩]'), (m) {
+          final ch = m[0]!;
+          final i = _persianDigits.indexOf(ch);
+          return (i >= 0 ? i : _arabicDigits.indexOf(ch)).toString();
+        });
+        return int.parse(ascii);
+      }
+      Jalali(parsePart(parts[0]), parsePart(parts[1]), parsePart(parts[2]));
+      return null;
+    } catch (_) {
+      return 'تاریخ شمسی معتبر نیست';
+    }
+  }
 
   String? _validate(String id, String? value, bool required) {
     final v = (value ?? '').trim();
@@ -258,7 +424,11 @@ class _ContractScreenState extends State<ContractScreen> {
       for (final group in _groups) {
         rows.add([group.$1, '']);
         for (final (id, label, _) in group.$2) {
-          rows.add([label, row[id]?.toString() ?? '']);
+          final rawValue = row[id]?.toString() ?? '';
+          final value = _isJalaliDateField(id) && rawValue.trim().isNotEmpty
+              ? _normalizeJalaliDate(rawValue)
+              : rawValue;
+          rows.add([label, value]);
         }
       }
 
@@ -280,7 +450,13 @@ class _ContractScreenState extends State<ContractScreen> {
       final contractNumber = (row['contractNumber'] ?? '').toString();
       final contractTime = (row['contractTime'] ?? '').toString();
 
-      final dateText = _formatPersianDate(DateTime.now());
+      final dateText = _normalizeJalaliDate((row['contractDate'] ?? '').toString().trim().isEmpty ? _formatPersianDate(DateTime.now()) : (row['contractDate'] ?? '').toString());
+
+      final imageBytes = <Uint8List>[];
+      for (final value in _readImageList(row['images'])) {
+        final bytes = _decodeBase64(value);
+        if (_isValidImage(bytes)) imageBytes.add(bytes!);
+      }
 
       final pdfBytes = await compute(
         _buildContractPdf,
@@ -291,6 +467,7 @@ class _ContractScreenState extends State<ContractScreen> {
           contractNumber: contractNumber,
           contractTime: contractTime,
           dateText: dateText,
+          images: imageBytes,
         ),
       );
 
@@ -316,65 +493,23 @@ class _ContractScreenState extends State<ContractScreen> {
     }
   }
 
-  /// تاریخ شمسی بدون نیاز به پکیج جدید؛ برای هدر چاپ PDF.
-  String _formatPersianDate(DateTime date) {
-    final gYear = date.year;
-    final gMonth = date.month;
-    final gDay = date.day;
-
-    final gy = gYear - 1600;
-    final gm = gMonth - 1;
-    final gd = gDay - 1;
-
-    final gDayNo = 365 * gy +
-        ((gy + 3) ~/ 4) -
-        ((gy + 99) ~/ 100) +
-        ((gy + 399) ~/ 400);
-
-    const gdm = <int>[
-      0, 31, 59, 90, 120, 151, 181, 212, 243, 273, 304, 334
-    ];
-
-    var dayNo = gDayNo + gdm[gm] + gd;
-    if (gm > 1 && ((gYear % 4 == 0 && gYear % 100 != 0) || gYear % 400 == 0)) {
-      dayNo++;
-    }
-
-    var jy = 979 + 33 * (dayNo ~/ 12053);
-    dayNo %= 12053;
-
-    jy += 4 * (dayNo ~/ 1461);
-    dayNo %= 1461;
-
-    if (dayNo >= 366) {
-      jy += (dayNo - 1) ~/ 365;
-      dayNo = (dayNo - 1) % 365;
-    }
-
-    final jm = dayNo < 186 ? 1 + (dayNo ~/ 31) : 7 + ((dayNo - 186) ~/ 30);
-    final jd = 1 + (dayNo < 186 ? dayNo % 31 : (dayNo - 186) % 30);
-
-    final fa = <String>[
-      '۰', '۱', '۲', '۳', '۴', '۵', '۶', '۷', '۸', '۹'
-    ];
-
-    String faNumber(int value) {
-      return value
-          .toString()
-          .split('')
-          .map((d) => fa[int.parse(d)])
-          .join();
-    }
-
-    return '${faNumber(jy)}/${faNumber(jm).padLeft(2, '۰')}/${faNumber(jd).padLeft(2, '۰')}';
-  }
-
   Map<String, dynamic> _safeSignatures(Map<String, dynamic> row) {
     try {
       final s = row['signatures'];
       if (s is Map) return Map<String, dynamic>.from(s);
     } catch (_) {}
     return <String, dynamic>{};
+  }
+
+  List<String> _readImageList(dynamic raw) {
+    if (raw is List) return raw.map((e) => e.toString()).where((e) => e.trim().isNotEmpty).toList();
+    if (raw is String && raw.trim().isNotEmpty) {
+      try {
+        final decoded = jsonDecode(raw);
+        if (decoded is List) return decoded.map((e) => e.toString()).where((e) => e.trim().isNotEmpty).toList();
+      } catch (_) {}
+    }
+    return const [];
   }
 
   Future<void> _addImages() async {
@@ -428,7 +563,7 @@ class _ContractScreenState extends State<ContractScreen> {
         elevation: 0,
         centerTitle: true,
         title: const Text(
-          'مبایعه‌نامه خودرو',
+          'مبایعه نامه خودرو',
           style: TextStyle(fontFamily: 'Peyda', fontWeight: FontWeight.w700),
         ),
         actions: [
@@ -456,19 +591,35 @@ class _ContractScreenState extends State<ContractScreen> {
                   for (final (id, label, required) in group.$2)
                     Padding(
                       padding: const EdgeInsets.only(bottom: 9),
-                      child: TextFormField(
-                        readOnly: widget.viewOnly,
-                        controller: _fields[id],
-                        textDirection: TextDirection.rtl,
-                        keyboardType: _isNumeric(id) ? TextInputType.number : TextInputType.text,
-                        maxLines: _isLong(id) ? 3 : 1,
-                        decoration: InputDecoration(
-                          labelText: required ? '$label *' : label,
-                          border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
-                          filled: true,
-                        ),
-                        validator: (value) => _validate(id, value, required),
-                      ),
+                      child: _isJalaliDateField(id)
+                          ? TextFormField(
+                              readOnly: true,
+                              controller: _fields[id],
+                              textDirection: TextDirection.rtl,
+                              style: const TextStyle(fontFamily: 'Peyda'),
+                              decoration: InputDecoration(
+                                labelText: required ? '$label *' : label,
+                                hintText: '۱۴۰۵/۰۱/۰۱',
+                                border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
+                                filled: true,
+                                suffixIcon: const Icon(Icons.calendar_month),
+                              ),
+                              onTap: widget.viewOnly ? null : () => _pickJalaliDate(id),
+                              validator: (value) => _validateJalaliDate(id, value, required),
+                            )
+                          : TextFormField(
+                              readOnly: widget.viewOnly,
+                              controller: _fields[id],
+                              textDirection: TextDirection.rtl,
+                              keyboardType: _isNumeric(id) ? TextInputType.number : TextInputType.text,
+                              maxLines: _isLong(id) ? 3 : 1,
+                              decoration: InputDecoration(
+                                labelText: required ? '$label *' : label,
+                                border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
+                                filled: true,
+                              ),
+                              validator: (value) => _validate(id, value, required),
+                            ),
                     ),
                 ]),
               if (!widget.viewOnly)
@@ -629,6 +780,7 @@ class _PdfInput {
   final String contractNumber;
   final String contractTime;
   final String dateText;
+  final List<Uint8List> images;
 
   const _PdfInput({
     required this.rows,
@@ -637,6 +789,7 @@ class _PdfInput {
     required this.contractNumber,
     required this.contractTime,
     required this.dateText,
+    required this.images,
   });
 }
 
@@ -677,6 +830,8 @@ Future<Uint8List> _buildContractPdf(_PdfInput input) async {
     fontSize: 8.2,
     fontWeight: pw.FontWeight.bold,
   );
+
+  final documentImages = input.images.map((bytes) => pw.MemoryImage(bytes)).toList();
 
   final signatureImages = <String, pw.MemoryImage>{};
   for (final entry in input.signatures.entries) {
@@ -723,6 +878,10 @@ Future<Uint8List> _buildContractPdf(_PdfInput input) async {
       subTitleStyle: subTitleStyle,
       extraClauses: section.title.contains('ماده پنج') ? extraClauses : null,
     ));
+    if (section.title.contains('ماده دو') && documentImages.isNotEmpty) {
+      content.add(pw.SizedBox(height: 3));
+      content.add(_buildDocumentImages(font: font, images: documentImages));
+    }
     content.add(pw.SizedBox(height: 3));
   }
 
@@ -849,7 +1008,7 @@ pw.Widget _buildPrintHeader({
                 borderRadius: pw.BorderRadius.circular(2),
               ),
               child: pw.Text(
-                'مبایعه‌نامه خودرو',
+                'مبایعه نامه خودرو',
                 textAlign: pw.TextAlign.center,
                 style: pw.TextStyle(
                   font: font,
@@ -1021,7 +1180,9 @@ pw.Widget _buildFourColumnGrid(
       for (var start = 0; start < fields.length; start += 4)
         pw.TableRow(
           children: [
-            for (var col = 0; col < 4; col++)
+            // pw.Table ترتیب سلول‌ها را چپ به راست می‌چیند؛ برای فرم RTL
+            // باید اولین فیلد را در ستون سمت راست قرار دهیم.
+            for (var col = 3; col >= 0; col--)
               _buildFieldCell(
                 start + col < fields.length ? fields[start + col] : null,
                 font: font,
@@ -1140,6 +1301,70 @@ pw.Widget _buildLongField(
             lineSpacing: 1.2,
           ),
         ),
+      ),
+    ],
+  );
+}
+
+pw.Widget _buildDocumentImages({
+  required pw.Font font,
+  required List<pw.MemoryImage> images,
+}) {
+  final cells = <pw.Widget>[];
+  for (var i = 0; i < images.length; i++) {
+    cells.add(
+      pw.Container(
+        height: 145,
+        margin: const pw.EdgeInsets.all(2),
+        padding: const pw.EdgeInsets.all(3),
+        decoration: pw.BoxDecoration(
+          border: pw.Border.all(color: PdfColors.grey500, width: 0.45),
+          borderRadius: pw.BorderRadius.circular(2),
+        ),
+        child: pw.Column(
+          children: [
+            pw.Text(
+              'تصویر ${i + 1}',
+              textDirection: pw.TextDirection.rtl,
+              style: pw.TextStyle(font: font, fontSize: 7.5, fontWeight: pw.FontWeight.bold),
+            ),
+            pw.SizedBox(height: 2),
+            pw.Expanded(
+              child: pw.Image(images[i], fit: pw.BoxFit.contain),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  while (cells.length % 2 != 0) {
+    cells.add(pw.SizedBox());
+  }
+
+  return pw.Column(
+    crossAxisAlignment: pw.CrossAxisAlignment.stretch,
+    children: [
+      pw.Container(
+        width: double.infinity,
+        padding: const pw.EdgeInsets.symmetric(horizontal: 6, vertical: 2.5),
+        decoration: pw.BoxDecoration(
+          color: PdfColors.red,
+          borderRadius: pw.BorderRadius.circular(2),
+        ),
+        child: pw.Text(
+          'مستندات تصویری خودرو',
+          textDirection: pw.TextDirection.rtl,
+          style: pw.TextStyle(font: font, fontSize: 9, fontWeight: pw.FontWeight.bold, color: PdfColors.white),
+        ),
+      ),
+      pw.SizedBox(height: 2),
+      pw.Table(
+        columnWidths: const {0: pw.FlexColumnWidth(1), 1: pw.FlexColumnWidth(1)},
+        children: [
+          for (var i = 0; i < cells.length; i += 2)
+            pw.TableRow(children: [cells[i + 1], cells[i]]),
+        ],
       ),
     ],
   );
