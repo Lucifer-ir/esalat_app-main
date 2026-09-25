@@ -378,35 +378,38 @@ class _UnverifiedCarFormScreenState extends State<UnverifiedCarFormScreen> {
       SharedPreferences prefs = await SharedPreferences.getInstance();
       String? sessionId = prefs.getString('PHPSESSID');
 
-      Map<String, String> queryParams = {
-        'action': 'save_unverified_car',
+      // ✅ مقادیر از controller ها خونده می‌شن
+      Map<String, String> bodyParams = {
         'inspection_date': _getSelectedDate(),
-        'location': _location,
-        'car_name': _carName,
-        'car_model': _carModel,
-        'car_color': _carColor,
-        'police_number': _policeNumber,
-        'engine_number': _engineNumber,
-        'chassis_number': _chassisNumber,
-        'expert_name': _expertName,
-        'description': _description,
-        'is_public': _isPublic ? '1' : '0',
+        'location': _locationController.text.trim(),
+        'car_name': _carNameController.text.trim(),
+        'car_model': _carModelController.text.trim(),
+        'car_color': _carColorController.text.trim(),
+        'police_number': _policeNumberController.text.trim(),
+        'engine_number': _engineNumberController.text.trim(),
+        'chassis_number': _chassisNumberController.text.trim(),
+        'expert_name': _expertNameController.text.trim(),
+        'expert_phone': '',
+        'description': _descriptionController.text.trim(),
+        'is_public': _isPublic ? '1' : '0',  // ✅ مهم
       };
 
       if (_isEditing && widget.carData != null) {
-        queryParams['id'] = widget.carData!['id'].toString();
+        bodyParams['id'] = widget.carData!['id'].toString();
       }
+
+      print('📱 is_public being sent: ${bodyParams['is_public']}');
 
       final response = await http.post(
         Uri.parse('$_apiUrl?action=save_unverified_car'),
-        body: queryParams,
+        body: bodyParams,
         headers: {
           'Content-Type': 'application/x-www-form-urlencoded',
           if (sessionId != null) 'Cookie': 'PHPSESSID=$sessionId',
         },
       );
 
-      print('📱 save_unverified_car Response: ${response.body}');
+      print('📱 Response: ${response.body}');
 
       final result = jsonDecode(response.body);
 
@@ -414,7 +417,7 @@ class _UnverifiedCarFormScreenState extends State<UnverifiedCarFormScreen> {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
             content: Text(
-              _isEditing ? '✅ اطلاعات با موفقیت ویرایش شد' : '✅ خودرو با موفقیت ثبت شد',
+              _isEditing ? '✅ ویرایش شد' : '✅ ثبت شد',
               style: const TextStyle(fontFamily: 'Peyda'),
             ),
             backgroundColor: Colors.green,
@@ -425,7 +428,7 @@ class _UnverifiedCarFormScreenState extends State<UnverifiedCarFormScreen> {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
             content: Text(
-              result['message'] ?? 'خطا در ثبت اطلاعات',
+              result['message'] ?? 'خطا در ثبت',
               style: const TextStyle(fontFamily: 'Peyda'),
             ),
             backgroundColor: Colors.red,
@@ -436,10 +439,7 @@ class _UnverifiedCarFormScreenState extends State<UnverifiedCarFormScreen> {
       print('❌ Error: $e');
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
-          content: Text(
-            'خطا در ارتباط با سرور',
-            style: const TextStyle(fontFamily: 'Peyda'),
-          ),
+          content: Text('خطا: $e', style: const TextStyle(fontFamily: 'Peyda')),
           backgroundColor: Colors.red,
         ),
       );

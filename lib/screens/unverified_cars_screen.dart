@@ -92,9 +92,16 @@ class _UnverifiedCarsScreenState extends State<UnverifiedCarsScreen> {
             
             if (!_isAdmin()) {
               cars = cars.where((car) {
-                bool isPublic = car['is_public'] == 1 || car['is_public'] == true || car['is_public'] == '1';
                 bool isOwner = _isOwner(car);
-                return isPublic || isOwner;
+                
+                // ✅ خودروی خود کاربر - همیشه نمایش داده می‌شه
+                if (isOwner) return true;
+                
+                // ✅ خودروی تاییدشده‌ی عمومی از بقیه
+                bool isPublic = car['is_public'] == 1 || car['is_public'] == true || car['is_public'] == '1';
+                bool isVerified = car['is_verified'] == 1 || car['is_verified'] == true || car['is_verified'] == '1';
+                
+                return isVerified && isPublic;
               }).toList();
             }
             
