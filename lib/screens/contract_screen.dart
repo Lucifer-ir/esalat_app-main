@@ -786,7 +786,7 @@ pw.Widget _buildPrintHeader({
     fontWeight: pw.FontWeight.bold,
   );
 
-  Widget box(String text, {bool bold = true}) {
+  pw.Widget box(String text, {bool bold = true}) {
     return pw.Container(
       padding: const pw.EdgeInsets.symmetric(horizontal: 6, vertical: 2),
       decoration: pw.BoxDecoration(
