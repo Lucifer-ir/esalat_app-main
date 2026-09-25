@@ -342,14 +342,14 @@ class _ColorInspectionScreenState extends State<ColorInspectionScreen> {
                             // ستون راست: قطعه
                             pw.Padding(
                               padding: const pw.EdgeInsets.all(4),
-                              child: pw.Text('قطعه',
+                              child: pw.Text('وضعیت',
                                   style: pw.TextStyle(font: fontBold, fontSize: 9),
                                   textAlign: pw.TextAlign.center),
                             ),
                             // ستون چپ: وضعیت
                             pw.Padding(
                               padding: const pw.EdgeInsets.all(4),
-                              child: pw.Text('وضعیت',
+                              child: pw.Text('قطعه',
                                   style: pw.TextStyle(font: fontBold, fontSize: 9),
                                   textAlign: pw.TextAlign.center),
                             ),
@@ -358,19 +358,19 @@ class _ColorInspectionScreenState extends State<ColorInspectionScreen> {
                         for (final part in _parts)
                           pw.TableRow(
                             children: [
-                              // ستون راست: نام قطعه
+                              // ستون راست: وضعیت
                               pw.Padding(
                                 padding:
                                     const pw.EdgeInsets.symmetric(horizontal: 4, vertical: 3),
-                                child: pw.Text(part,
+                                child: pw.Text(colors[part]?.toString() ?? 'بررسی نشد',
                                     style: pw.TextStyle(font: font, fontSize: 8.5)),
                               ),
-                              // ستون چپ: وضعیت
+                              // ستون چپ: نام قطعه
                               pw.Padding(
                                 padding:
                                     const pw.EdgeInsets.symmetric(horizontal: 4, vertical: 3),
                                 child: pw.Text(
-                                  colors[part]?.toString() ?? 'بررسی نشد',
+                                  part,
                                   style: pw.TextStyle(font: font, fontSize: 8.5),
                                   textAlign: pw.TextAlign.center,
                                 ),
