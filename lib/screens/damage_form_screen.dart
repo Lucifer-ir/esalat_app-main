@@ -16,8 +16,9 @@ class DamageFormScreen extends StatefulWidget {
   final Map<String, dynamic>? editData;
   final bool viewOnly;
   final String reportTitle;
+  final bool isPriceDrop;
 
-  const DamageFormScreen({Key? key, this.editData, this.viewOnly = false, this.reportTitle = 'ارزیابی خسارت'}) : super(key: key);
+  const DamageFormScreen({Key? key, this.editData, this.viewOnly = false, this.reportTitle = 'ارزیابی خسارت', this.isPriceDrop = false}) : super(key: key);
 
   @override
   State<DamageFormScreen> createState() => _DamageFormScreenState();
@@ -495,6 +496,7 @@ class _DamageFormScreenState extends State<DamageFormScreen> {
       'damage_parts': _damageParts.text,
       'price_drop': _priceDrop.text,
       'pdf_base64': pdfBase64,
+      'report_type': widget.isPriceDrop ? 'price_drop' : 'damage',
     };
 
     if (_isEditing && _editingId != null) {

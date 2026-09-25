@@ -2807,23 +2807,32 @@ if ($action === 'uploadImage') {
 }
 
 if ($action === 'save_unverified_car') {
-    if ($_SERVER['REQUEST_METHOD'] === 'GET') {
-        $inspectionDate = isset($_GET['inspection_date']) ? trim($_GET['inspection_date']) : '';
-        $location = isset($_GET['location']) ? trim($_GET['location']) : '';
-        $carName = isset($_GET['car_name']) ? trim($_GET['car_name']) : '';
-        $carModel = isset($_GET['car_model']) ? trim($_GET['car_model']) : '';
-        $carColor = isset($_GET['car_color']) ? trim($_GET['car_color']) : '';
-        $policeNumber = isset($_GET['police_number']) ? trim($_GET['police_number']) : '';
-        $engineNumber = isset($_GET['engine_number']) ? trim($_GET['engine_number']) : '';
-        $chassisNumber = isset($_GET['chassis_number']) ? trim($_GET['chassis_number']) : '';
-        $expertName = isset($_GET['expert_name']) ? trim($_GET['expert_name']) : '';
-        $expertPhone = isset($_GET['expert_phone']) ? trim($_GET['expert_phone']) : '';
-        $description = isset($_GET['description']) ? trim($_GET['description']) : '';
-        $id = isset($_GET['id']) ? intval($_GET['id']) : 0;
-        $isPublic = $isAdmin ? 1 : (isset($_GET['is_public']) ? (int)$_GET['is_public'] : 0);
+    // ✅ اول POST رو چک کن (چون Flutter با form-urlencoded می‌فرسته)
+    $input = null;
+    
+    if (!empty($_POST)) {
+        // POST - form-urlencoded
+        $inspectionDate = isset($_POST['inspection_date']) ? trim($_POST['inspection_date']) : '';
+        $location = isset($_POST['location']) ? trim($_POST['location']) : '';
+        $carName = isset($_POST['car_name']) ? trim($_POST['car_name']) : '';
+        $carModel = isset($_POST['car_model']) ? trim($_POST['car_model']) : '';
+        $carColor = isset($_POST['car_color']) ? trim($_POST['car_color']) : '';
+        $policeNumber = isset($_POST['police_number']) ? trim($_POST['police_number']) : '';
+        $engineNumber = isset($_POST['engine_number']) ? trim($_POST['engine_number']) : '';
+        $chassisNumber = isset($_POST['chassis_number']) ? trim($_POST['chassis_number']) : '';
+        $expertName = isset($_POST['expert_name']) ? trim($_POST['expert_name']) : '';
+        $expertPhone = isset($_POST['expert_phone']) ? trim($_POST['expert_phone']) : '';
+        $description = isset($_POST['description']) ? trim($_POST['description']) : '';
+        $id = isset($_POST['id']) ? intval($_POST['id']) : 0;
+        // ✅ is_public از POST خونده می‌شه
+        $isPublic = $isAdmin ? 1 : (isset($_POST['is_public']) && $_POST['is_public'] === '1' ? 1 : 0);
+        error_log('save_unverified_car [POST]: is_public=' . $isPublic . ' car=' . $carName);
     } else {
-        $input = json_decode(file_get_contents('php://input'), true);
+        $json = file_get_contents('php://input');
+        $input = json_decode($json, true);
+        
         if ($input) {
+            // JSON
             $inspectionDate = isset($input['inspection_date']) ? trim($input['inspection_date']) : '';
             $location = isset($input['location']) ? trim($input['location']) : '';
             $carName = isset($input['car_name']) ? trim($input['car_name']) : '';
@@ -2836,21 +2845,23 @@ if ($action === 'save_unverified_car') {
             $expertPhone = isset($input['expert_phone']) ? trim($input['expert_phone']) : '';
             $description = isset($input['description']) ? trim($input['description']) : '';
             $id = isset($input['id']) ? intval($input['id']) : 0;
-            $isPublic = $isAdmin ? 1 : (isset($input['is_public']) ? (int)$input['is_public'] : 0);
+            $isPublic = $isAdmin ? 1 : (isset($input['is_public']) && $input['is_public'] == 1 ? 1 : 0);
+            error_log('save_unverified_car [JSON]: is_public=' . $isPublic . ' car=' . $carName);
         } else {
-            $inspectionDate = isset($_POST['inspection_date']) ? trim($_POST['inspection_date']) : '';
-            $location = isset($_POST['location']) ? trim($_POST['location']) : '';
-            $carName = isset($_POST['car_name']) ? trim($_POST['car_name']) : '';
-            $carModel = isset($_POST['car_model']) ? trim($_POST['car_model']) : '';
-            $carColor = isset($_POST['car_color']) ? trim($_POST['car_color']) : '';
-            $policeNumber = isset($_POST['police_number']) ? trim($_POST['police_number']) : '';
-            $engineNumber = isset($_POST['engine_number']) ? trim($_POST['engine_number']) : '';
-            $chassisNumber = isset($_POST['chassis_number']) ? trim($_POST['chassis_number']) : '';
-            $expertName = isset($_POST['expert_name']) ? trim($_POST['expert_name']) : '';
-            $expertPhone = isset($_POST['expert_phone']) ? trim($_POST['expert_phone']) : '';
-            $description = isset($_POST['description']) ? trim($_POST['description']) : '';
-            $id = isset($_POST['id']) ? intval($_POST['id']) : 0;
-            $isPublic = $isAdmin ? 1 : (isset($_POST['is_public']) ? (int)$_POST['is_public'] : 0);
+            // GET
+            $inspectionDate = isset($_GET['inspection_date']) ? trim($_GET['inspection_date']) : '';
+            $location = isset($_GET['location']) ? trim($_GET['location']) : '';
+            $carName = isset($_GET['car_name']) ? trim($_GET['car_name']) : '';
+            $carModel = isset($_GET['car_model']) ? trim($_GET['car_model']) : '';
+            $carColor = isset($_GET['car_color']) ? trim($_GET['car_color']) : '';
+            $policeNumber = isset($_GET['police_number']) ? trim($_GET['police_number']) : '';
+            $engineNumber = isset($_GET['engine_number']) ? trim($_GET['engine_number']) : '';
+            $chassisNumber = isset($_GET['chassis_number']) ? trim($_GET['chassis_number']) : '';
+            $expertName = isset($_GET['expert_name']) ? trim($_GET['expert_name']) : '';
+            $expertPhone = isset($_GET['expert_phone']) ? trim($_GET['expert_phone']) : '';
+            $description = isset($_GET['description']) ? trim($_GET['description']) : '';
+            $id = isset($_GET['id']) ? intval($_GET['id']) : 0;
+            $isPublic = $isAdmin ? 1 : (isset($_GET['is_public']) && $_GET['is_public'] == 1 ? 1 : 0);
         }
     }
     
@@ -2903,11 +2914,7 @@ if ($action === 'save_unverified_car') {
                 ':user_id' => $userId
             ]);
             
-            if ($stmt->rowCount() > 0) {
-                echo json_encode(['success' => true, 'message' => 'اطلاعات با موفقیت ویرایش شد']);
-            } else {
-                echo json_encode(['success' => false, 'message' => 'خطا در ویرایش یا شما دسترسی ندارید']);
-            }
+            echo json_encode(['success' => true, 'message' => 'اطلاعات با موفقیت ویرایش شد', 'is_public_saved' => $isPublic]);
         } else {
             $sql = "INSERT INTO unverified_cars (
                 inspection_date, location, car_name, car_model, car_color,
@@ -2941,22 +2948,35 @@ if ($action === 'save_unverified_car') {
             ]);
             
             $newId = $db->lastInsertId();
-            echo json_encode(['success' => true, 'message' => 'خودرو با موفقیت ثبت شد', 'id' => $newId]);
+            echo json_encode([
+                'success' => true, 
+                'message' => 'خودرو با موفقیت ثبت شد', 
+                'id' => $newId,
+                'is_public_saved' => $isPublic
+            ]);
         }
     } catch (PDOException $e) {
-        echo json_encode(['success' => false, 'message' => 'خطا در ذخیره اطلاعات: ' . $e->getMessage()]);
+        error_log('save_unverified_car error: ' . $e->getMessage());
+        echo json_encode(['success' => false, 'message' => 'خطا: ' . $e->getMessage()]);
     }
     exit;
 }
 
 if ($action === 'getUnverifiedCars') {
-    // ✅ ادمین همه رو می‌بینه (هم تایید شده هم نشده)
     if ($isAdmin) {
+        // ادمین: همه خودروها (تایید شده و نشده)
         $stmt = $db->prepare("SELECT * FROM unverified_cars ORDER BY is_verified ASC, id DESC");
         $stmt->execute();
     } else {
-        // کاربر عادی فقط خودش رو می‌بینه
-        $stmt = $db->prepare("SELECT * FROM unverified_cars WHERE created_by = :user_id ORDER BY id DESC");
+        // ✅ کاربر عادی:
+        // 1. خودروهای خودش (چه تایید شده چه نشده)
+        // 2. خودروهای تاییدشده‌ی عمومی بقیه
+        $stmt = $db->prepare("
+            SELECT * FROM unverified_cars 
+            WHERE created_by = :user_id 
+               OR (is_verified = 1 AND is_public = 1)
+            ORDER BY is_verified ASC, id DESC
+        ");
         $stmt->execute([':user_id' => $userId]);
     }
     

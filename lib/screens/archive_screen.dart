@@ -80,6 +80,7 @@ class _ArchiveScreenState extends State<ArchiveScreen> {
 
     String action = '';
     if (type == 'خسارت') action = 'delete_damage';
+    else if (type == 'افت قیمت') action = 'delete_price_drop';
     else if (type == 'اصالت') action = 'delete_expertise';
     else if (type == 'تصادفات') action = 'delete_accident';
     else if (type == 'مبایعه‌نامه') action = 'delete_sale_contract';
@@ -118,6 +119,9 @@ class _ArchiveScreenState extends State<ArchiveScreen> {
     switch (report['type']) {
       case 'خسارت':
         targetScreen = DamageFormScreen(editData: report, viewOnly: isViewOnly);
+        break;
+      case 'افت قیمت':
+        targetScreen = DamageFormScreen(editData: report, viewOnly: isViewOnly, reportTitle: 'افت قیمت', isPriceDrop: true);
         break;
       case 'اصالت':
         targetScreen = ExpertiseFormScreen(editData: report, viewOnly: isViewOnly);

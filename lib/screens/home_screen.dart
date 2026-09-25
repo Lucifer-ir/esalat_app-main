@@ -638,7 +638,7 @@ class _HomeScreenState extends State<HomeScreen> {
         Navigator.push(
           context,
           MaterialPageRoute(
-            builder: (_) => const DamageFormScreen(reportTitle: 'افت قیمت'),
+            builder: (_) => const DamageFormScreen(reportTitle: 'افت قیمت', isPriceDrop: true),
           ),
         );
         break;
