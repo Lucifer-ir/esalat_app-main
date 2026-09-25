@@ -693,19 +693,19 @@ pw.Widget _buildTable(List<List<String>> rows, pw.Font font) {
   return pw.Table(
     border: pw.TableBorder.all(color: PdfColor(0.7, 0.7, 0.7), width: 0.5),
     columnWidths: const {
-      0: pw.FlexColumnWidth(2),
-      1: pw.FlexColumnWidth(3),
+      0: pw.FlexColumnWidth(3),
+      1: pw.FlexColumnWidth(2),
     },
     children: [
       for (final item in rows)
         pw.TableRow(children: [
           pw.Padding(
             padding: const pw.EdgeInsets.all(4),
-            child: pw.Text(item[0], style: pw.TextStyle(font: font, fontSize: 9)),
+            child: pw.Text(item[1], textAlign: pw.TextAlign.right, style: pw.TextStyle(font: font, fontSize: 9)),
           ),
           pw.Padding(
             padding: const pw.EdgeInsets.all(4),
-            child: pw.Text(item[1], style: pw.TextStyle(font: font, fontSize: 9)),
+            child: pw.Text(item[0], textAlign: pw.TextAlign.right, style: pw.TextStyle(font: font, fontSize: 9)),
           ),
         ]),
     ],

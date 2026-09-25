@@ -63,6 +63,7 @@ $mobilePassThroughActions = [
     'get_damages',
     'get_damage_details',
     'delete_damage',
+    'delete_price_drop',
     'get_sale_contracts', 'save_sale_contract', 'delete_sale_contract',
     'save_color_inspection', 'delete_color_inspection',
     'get_sale_contract_details', 'get_color_inspection_details',
@@ -1919,10 +1920,11 @@ if ($action === 'save_damage') {
     }
 
     $reportId = isset($data['id']) ? intval($data['id']) : 0;
+    $reportTable = (($data['report_type'] ?? '') === 'price_drop') ? 'price_drop_reports' : 'damage_reports';
 
     try {
         if ($reportId > 0) {
-            $stmt = $db->prepare("UPDATE damage_reports SET 
+            $stmt = $db->prepare("UPDATE {$reportTable} SET 
                 case_number = :case_number, report_date = :report_date, attachment = :attachment,
                 report_text = :report_text, opinion_text = :opinion_text, expert_signature = :expert_signature,
                 expert_title = :expert_title,
@@ -1947,7 +1949,7 @@ if ($action === 'save_damage') {
             ]);
             $message = 'گزارش با موفقیت ویرایش شد';
         } else {
-            $stmt = $db->prepare("INSERT INTO damage_reports (
+            $stmt = $db->prepare("INSERT INTO {$reportTable} (
                 user_id, case_number, report_date, attachment, report_text, opinion_text,
                 expert_signature, expert_title, vehicle_type, vehicle_system, vehicle_tip, police_number,
                 engine_no, chassis_no, color, axles, model, damage_parts, price_drop, pdf_base64
@@ -2012,6 +2014,17 @@ if ($action === 'delete_damage') {
     $stmt = $db->prepare("DELETE FROM damage_reports WHERE id = :id AND user_id = :user_id");
     $stmt->execute([':id' => $reportId, ':user_id' => $userId]);
     
+    echo json_encode($stmt->rowCount() > 0 ? ['success' => true, 'message' => 'گزارش حذف شد'] : ['success' => false, 'message' => 'خطا در حذف']);
+    exit;
+}
+
+if ($action === 'delete_price_drop') {
+    $jsonData = file_get_contents('php://input');
+    $data = json_decode($jsonData, true);
+    $reportId = isset($data['id']) ? intval($data['id']) : 0;
+    if ($reportId <= 0) { echo json_encode(['success' => false, 'message' => 'شناسه گزارش ارسال نشده است']); exit; }
+    $stmt = $db->prepare("DELETE FROM price_drop_reports WHERE id = :id AND user_id = :user_id");
+    $stmt->execute([':id' => $reportId, ':user_id' => $userId]);
     echo json_encode($stmt->rowCount() > 0 ? ['success' => true, 'message' => 'گزارش حذف شد'] : ['success' => false, 'message' => 'خطا در حذف']);
     exit;
 }
@@ -2555,6 +2568,14 @@ if ($action === 'get_all_user_reports') {
         $d['type'] = 'خسارت';
         unset($d['pdf_base64']); 
         $finalData[] = $d;
+    }
+
+    $stmt = $db->prepare("SELECT * FROM price_drop_reports WHERE user_id = :user_id ORDER BY created_at DESC");
+    $stmt->execute([':user_id' => $userId]);
+    foreach ($stmt->fetchAll(PDO::FETCH_ASSOC) as $p) {
+        $p['type'] = 'افت قیمت';
+        unset($p['pdf_base64']);
+        $finalData[] = $p;
     }
 
     $stmt = $db->prepare("SELECT * FROM expertise_reports WHERE user_id = :user_id ORDER BY created_at DESC");
