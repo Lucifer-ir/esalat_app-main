@@ -1154,7 +1154,7 @@ class _UploadPageState extends State<_UploadPage> {
   static const int _maxFileSize = 250 * 1024; // 250 KB
 
   // ✅ متغیر برای وضعیت چک‌باکس نمایش عمومی
-  bool _isPublic = true; // پیش‌فرض: عمومی
+  bool _isPublic = false; // پیش‌فرض: محرمانه
 
   Future<void> _pickImage() async {
     final XFile? image = await _picker.pickImage(

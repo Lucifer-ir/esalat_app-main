@@ -397,7 +397,7 @@ class _SubscriptionScreenState extends State<SubscriptionScreen> {
                             const SizedBox(height: 16),
                             
                             const Text(
-                              'مبلغ اشتراک ماهانه',
+                              'مبلغ اشتراک سه ماهه',
                               style: TextStyle(
                                 fontFamily: 'Peyda', 
                                 color: Colors.white70, 
@@ -567,7 +567,7 @@ class _SubscriptionScreenState extends State<SubscriptionScreen> {
                                           ),
                                           const SizedBox(height: 4),
                                           Text(
-                                            'شما فقط نیاز به تمدید اشتراک ماهانه دارید.',
+                                            'شما فقط نیاز به تمدید اشتراک سه ماهه دارید.',
                                             style: TextStyle(
                                               fontFamily: 'Peyda',
                                               color: Colors.white.withOpacity(0.9),
@@ -619,8 +619,8 @@ class _SubscriptionScreenState extends State<SubscriptionScreen> {
                                         const SizedBox(height: 4),
                                         Text(
                                           _isAppPurchased 
-                                            ? '(فقط اشتراک ماهانه)' 
-                                            : '(اشتراک ماهانه + خرید اپلیکیشن)',
+                                            ? '(فقط اشتراک سه ماهه)' 
+                                            : '(اشتراک سه ماهه + خرید اپلیکیشن)',
                                           style: const TextStyle(
                                             fontFamily: 'Peyda',
                                             color: Colors.white70,
@@ -945,7 +945,7 @@ class _SubscriptionScreenState extends State<SubscriptionScreen> {
                             Text(
                               _isAppPurchased
                                 ? '• پس از ارسال رسید، ادمین آن را بررسی کرده و در صورت تأیید، اشتراک شما تمدید می‌شود.\n'
-                                  '• فقط مبلغ اشتراک ماهانه را واریز کنید.\n'
+                                  '• فقط مبلغ اشتراک سه ماهه را واریز کنید.\n'
                                   '• برنامه شما قبلاً فعال است و نیازی به پرداخت مجدد ندارد.'
                                 : '• پس از ارسال رسید، ادمین آن را بررسی کرده و در صورت تأیید، اشتراک شما فعال می‌شود.\n'
                                   '• حتماً مبلغ کل (اشتراک + برنامه) را واریز کنید.\n'

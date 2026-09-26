@@ -111,18 +111,6 @@ class _HomeScreenState extends State<HomeScreen> {
       'color': 0xFFF97316,
     },
     {
-      'icon': Icons.description_outlined,
-      'title': 'مبایعه‌نامه خودرو',
-      'route': 'contract',
-      'color': 0xFF8B5CF6,
-    },
-    {
-      'icon': Icons.car_repair,
-      'title': 'تشخیص رنگ خودرو',
-      'route': 'color_inspection',
-      'color': 0xFF06B6D4,
-    },
-    {
       'icon': Icons.check_circle,
       'title': 'تعیین اصالت',
       'route': 'authenticity',
@@ -139,6 +127,18 @@ class _HomeScreenState extends State<HomeScreen> {
       'title': 'افت قیمت',
       'route': 'price_drop',
       'color': 0xFF0EA5E9,
+    },
+    {
+      'icon': Icons.car_repair,
+      'title': 'تشخیص رنگ خودرو',
+      'route': 'color_inspection',
+      'color': 0xFF06B6D4,
+    },
+    {
+      'icon': Icons.description_outlined,
+      'title': 'مبایعه‌نامه الکترونیکی خودرو',
+      'route': 'contract',
+      'color': 0xFF8B5CF6,
     },
     {
       'icon': Icons.archive,
@@ -586,7 +586,7 @@ class _HomeScreenState extends State<HomeScreen> {
     }
 
     if (title == 'مستندات تصویری') {
-      if (!_isAppPurchased && !_hasSubscription) {
+      if (!_isAppPurchased || !_hasSubscription) {
         _showForceSubscriptionDialog();
         return;
       }
@@ -843,7 +843,7 @@ class _HomeScreenState extends State<HomeScreen> {
                 child: Text(
                   'برای استفاده از این بخش نیاز به خرید اپلیکیشن و اشتراک فعال دارید.\n\n'
                   '💰 قیمت اپلیکیشن: $_appPrice\n'
-                  '💰 اشتراک ماهانه: $_subscriptionPrice',
+                  '💰 اشتراک سه ماهه: $_subscriptionPrice',
                   textAlign: TextAlign.center,
                   style: TextStyle(
                     fontFamily: 'Peyda',

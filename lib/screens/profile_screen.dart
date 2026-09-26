@@ -505,7 +505,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                             const Icon(Icons.autorenew, color: AppColors.primary, size: 16),
                             const SizedBox(width: 4),
                             Text(
-                              'تمدید ماهانه',
+                          'تمدید سه ماهه',
                               style: TextStyle(
                                 fontFamily: 'Peyda',
                                 fontWeight: FontWeight.w600,

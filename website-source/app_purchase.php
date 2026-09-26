@@ -89,7 +89,7 @@ if ($action == 'submit_app_receipt') {
     // ✅ دریافت قیمت برنامه
     $months = 3;
     $appPrice = intval(getSetting('app_purchase_price', '499000'));
-    $monthlyPrice = intval(getSetting('monthly_subscription_price', '399000'));
+    $monthlyPrice = intval(getSetting('monthly_subscription_price', '50000'));
     $totalAmount = $appPrice + ($monthlyPrice * $months);
     
     // ✅ تبدیل تصویر به Base64 (طبق ساختار دیتابیس شما)

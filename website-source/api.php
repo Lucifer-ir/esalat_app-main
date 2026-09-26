@@ -733,7 +733,7 @@ if ($action === 'submitReceipt') {
     }
     
     $months = 3;
-    $amount = intval(getSetting('monthly_subscription_price', '399000')) * $months;
+    $amount = intval(getSetting('monthly_subscription_price', '50000')) * $months;
     $date = date('Y-m-d H:i:s');
     
     $imageData = base64_encode(file_get_contents($_FILES['receipt']['tmp_name']));
@@ -886,7 +886,7 @@ if ($action === 'approve_receipt') {
         $stmt = $db->prepare("SELECT setting_value FROM settings WHERE setting_key = 'monthly_subscription_price' LIMIT 1");
         $stmt->execute();
         $row = $stmt->fetch();
-        $monthlyPrice = $row ? intval($row['setting_value']) : 399000;
+        $monthlyPrice = $row ? intval($row['setting_value']) : 50000;
         
         $isAppPurchase = false;
         $addDays = $days;
@@ -1547,7 +1547,7 @@ if ($action === 'savePrices') {
         exit;
     }
     
-    $monthly = $_POST['monthly'] ?? 399000;
+    $monthly = $_POST['monthly'] ?? 50000;
     $appPrice = $_POST['app_price'] ?? 299000;
     
     updateSetting('monthly_subscription_price', $monthly);

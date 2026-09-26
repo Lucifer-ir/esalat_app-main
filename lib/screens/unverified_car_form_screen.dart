@@ -37,7 +37,7 @@ class _UnverifiedCarFormScreenState extends State<UnverifiedCarFormScreen> {
   String _expertName = '';
   String _description = '';
   
-  bool _isPublic = true;
+  bool _isPublic = false;
 
   final TextEditingController _locationController = TextEditingController();
   final TextEditingController _carNameController = TextEditingController();

@@ -20,7 +20,7 @@ $iconColor = getSetting('icon_color', '#6d28d9');
 $cardIconColor = getSetting('card_icon_color', '#6d28d9');
 $fontSizeBase = getSetting('font_size_base', '16');
 $bodyBgColor = getSetting('body_bg_color', '#f9fafb');
-$monthlyPrice = getSetting('monthly_subscription_price', '399000');
+$monthlyPrice = getSetting('monthly_subscription_price', '50000');
 $appPrice = getSetting('app_purchase_price', '299000');
 $aboutText = getSetting('about_us_text', 'اپلیکیشن اصالت خودرو\nنسخه 2.0\nwww.esalatcar.ir');
 $cardNumber = getSetting('card_number', '6037-9975-1234-5678');
@@ -292,7 +292,7 @@ if (!$isAdmin) {
             <button id="menuBtn" class="w-10 h-10 rounded-full transition flex items-center justify-center" style="background-color: #f3f4f6;"><i class="fas fa-bars" style="color: <?php echo $primaryColor; ?>;"></i></button>
             <div class="flex items-center gap-2 px-3 py-1.5 rounded-full" style="background-color: #f0e9fb;">
                 <i class="fas fa-calendar-alt text-xs" style="color: <?php echo $primaryColor; ?>;"></i>
-                <span class="text-xs font-medium text-gray-700">اشتراک ماهانه</span>
+                <span class="text-xs font-medium text-gray-700">اشتراک سه ماهه</span>
                 <span id="costDisplayMobile" class="text-xs font-bold" style="color: <?php echo $primaryColor; ?>;"><?php echo number_format($monthlyPrice); ?> تومان</span>
             </div>
         </div>
@@ -315,7 +315,7 @@ if (!$isAdmin) {
                         <div class="flex justify-between items-center mb-2"><span class="text-xs text-purple-200">وضعیت اشتراک</span><span id="subscriptionStatus" class="text-xs font-bold text-green-300"><?php echo $isAdmin ? 'ادمین' : ($userRemainingDays > 0 ? 'فعال' : ($userRemainingDays == -1 ? 'نامحدود' : 'منقضی')); ?></span></div>
                         <div class="flex justify-between items-center"><span class="text-xs text-purple-200">زمان باقی‌مانده</span><span id="subscriptionRemaining" class="text-sm font-bold text-white"><?php echo $isAdmin ? 'ادمین' : ($userRemainingDays > 0 ? $userRemainingDays . ' روز' : ($userRemainingDays == -1 ? 'نامحدود' : 'منقضی')); ?></span></div>
                         <div class="flex justify-between items-center mt-3 pt-2 border-t border-white/20"><span class="text-xs text-purple-200">قیمت خرید اپلیکیشن</span><span id="appPurchasePrice" class="text-sm font-bold text-white"><?php echo number_format($appPrice); ?> تومان</span></div>
-                        <div class="flex justify-between items-center mt-2"><span class="text-xs text-purple-200">قیمت اشتراک ماهانه</span><span id="sidebarMonthlyPrice" class="text-sm font-bold text-white"><?php echo number_format($monthlyPrice); ?> تومان</span></div>
+                        <div class="flex justify-between items-center mt-2"><span class="text-xs text-purple-200">قیمت اشتراک سه ماهه</span><span id="sidebarMonthlyPrice" class="text-sm font-bold text-white"><?php echo number_format($monthlyPrice * 3); ?> تومان</span></div>
                     </div>
                 </div>
                 
@@ -372,7 +372,7 @@ if (!$isAdmin) {
                         <div class="flex justify-between items-center mb-2"><span class="text-xs text-purple-200">وضعیت اشتراک</span><span id="mobileSubscriptionStatus" class="text-xs font-bold text-green-300"><?php echo $isAdmin ? 'ادمین' : ($userRemainingDays > 0 ? 'فعال' : ($userRemainingDays == -1 ? 'نامحدود' : 'منقضی')); ?></span></div>
                         <div class="flex justify-between items-center"><span class="text-xs text-purple-200">زمان باقی‌مانده</span><span id="mobileSubscriptionRemaining" class="text-xs font-bold text-white"><?php echo $isAdmin ? 'ادمین' : ($userRemainingDays > 0 ? $userRemainingDays . ' روز' : ($userRemainingDays == -1 ? 'نامحدود' : 'منقضی')); ?></span></div>
                         <div class="flex justify-between items-center mt-3 pt-2 border-t border-white/20"><span class="text-xs text-purple-200">قیمت خرید اپلیکیشن</span><span id="mobileAppPurchasePrice" class="text-xs font-bold text-white"><?php echo number_format($appPrice); ?> تومان</span></div>
-                        <div class="flex justify-between items-center mt-2"><span class="text-xs text-purple-200">قیمت اشتراک ماهانه</span><span id="mobileSidebarMonthlyPrice" class="text-xs font-bold text-white"><?php echo number_format($monthlyPrice); ?> تومان</span></div>
+                        <div class="flex justify-between items-center mt-2"><span class="text-xs text-purple-200">قیمت اشتراک سه ماهه</span><span id="mobileSidebarMonthlyPrice" class="text-xs font-bold text-white"><?php echo number_format($monthlyPrice * 3); ?> تومان</span></div>
                     </div>
                 </div>
                 
@@ -443,8 +443,8 @@ if (!$isAdmin) {
         <div class="flex justify-between items-center mb-4"><h3 class="text-xl font-bold">ارسال رسید اشتراک</h3><button class="close-modal-btn w-8 h-8 rounded-full bg-gray-100"><i class="fas fa-times"></i></button></div>
         <div class="space-y-4">
             <div class="p-4 rounded-xl text-center text-white" style="background: <?php echo $primaryColor; ?>;">
-                <p class="text-sm opacity-90 mb-1">مبلغ اشتراک ماهانه</p>
-                <p class="text-2xl font-bold" id="monthlyAmountDisplay"><?php echo number_format($monthlyPrice); ?> تومان</p>
+                <p class="text-sm opacity-90 mb-1">مبلغ اشتراک سه ماهه</p>
+                <p class="text-2xl font-bold" id="monthlyAmountDisplay"><?php echo number_format($monthlyPrice * 3); ?> تومان</p>
                 <div class="border-t border-white/20 mt-3 pt-3"><p class="text-xs">شماره کارت:</p><p class="text-lg font-mono"><?php echo $cardNumber; ?></p><p class="text-xs">به نام: <?php echo $cardOwner; ?></p></div>
             </div>
             <div class="file-upload-wrapper"><input type="file" id="receiptImage" accept="image/*"><div class="file-upload-label"><i class="fas fa-image"></i><span>انتخاب تصویر رسید</span></div></div>
@@ -592,7 +592,7 @@ if (!$isAdmin) {
     <div class="rounded-2xl p-6 w-full max-w-md bg-white border">
         <div class="flex justify-between items-center mb-4"><h3 class="text-xl font-bold">تغییر قیمت‌ها</h3><button class="close-modal-btn w-8 h-8 rounded-full bg-gray-100"><i class="fas fa-times"></i></button></div>
         <div class="space-y-4">
-            <div><label class="form-label">قیمت اشتراک ماهانه (تومان)</label><input type="number" id="monthlyPriceInput" class="w-full px-3 py-2 rounded-xl bg-gray-50 border" value="<?php echo $monthlyPrice; ?>"></div>
+            <div><label class="form-label">قیمت پایه اشتراک (تومان)</label><input type="number" id="monthlyPriceInput" class="w-full px-3 py-2 rounded-xl bg-gray-50 border" value="<?php echo $monthlyPrice; ?>"></div>
             <div><label class="form-label">قیمت خرید اپلیکیشن (تومان)</label><input type="number" id="appPriceInput" class="w-full px-3 py-2 rounded-xl bg-gray-50 border" value="<?php echo $appPrice; ?>"></div>
             <button id="savePricesBtn" class="w-full text-white py-2 rounded-xl" style="background: <?php echo $primaryColor; ?>;">ذخیره</button>
         </div>

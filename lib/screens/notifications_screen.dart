@@ -73,7 +73,7 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
         _buildMessageCard(
           title: 'تخفیف ویژه اشتراک',
           date: '1404/02/05',
-          content: 'به مناسبت روز خودرو، ۳۰ درصد تخفیف روی اشتراک ماهانه!',
+          content: 'به مناسبت روز خودرو، ۳۰ درصد تخفیف روی اشتراک سه ماهه!',
           hasImage: true,
         ),
       ],

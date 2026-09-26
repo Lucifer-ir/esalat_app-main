@@ -126,10 +126,12 @@ class _ContractScreenState extends State<ContractScreen> {
         '۲- هزینه عوارض شهرداری، آزادراهی و طرح ترافیک بر عهده فروشنده است\n'
         '۳- هزینه تنظیم وکالت تعویض پلاک برعهده فروشنده است\n'
         '۴- جرایم راهنمایی و رانندگی تا زمان تحویل برعهده فروشنده است\n'
-        '۵- هزینه اخذ و تعویض پلاک برعهده خریدار است';
+        '۵- هزینه اخذ و تعویض پلاک برعهده خریدار است\n'
+        '۶- هرگونه موارد سوء قانون و کشف فساد که زمان آن قبل از تحویل وسیله نقلیه به خریدار بوده بر عهده فروشنده است و می بایست در مرجع اعلام کننده موضوع حاضر و پاسخگو باشد';
     _fields['otherNotes']!.text =
         'مورد معامله به رویت خریدار رسیده و از کم و کیف آن آگاه گردیده است. این قرارداد در هشت ماده تنظیم و در صحت و سلامت روحی و روانی طرفین امضا گردید.';
     _fields['additionalTerms']!.text =
+        'در صورتیکه هر کدام از طرفین معامله به تعهدات مورد توافق در موعد مقرر و تعیین شده عمل ننمایند قرارداد مذکور بصورت یک طرفه از جانب شخص زیان‌دیده فسخ و وجه التزام مورد توافق از طرف مقابل دریافت می گردد.\n'
         'تا زمان تسویه کامل ثمن، خریدار حق واگذاری، انتقال، فروش، رهن یا اجاره خودرو را ندارد. فروشنده موظف است خودرو را در زمان توافق‌شده تحویل دهد.';
     for (final key in ['seller', 'buyer', 'witness1', 'witness2']) {
       _signatures[key] = SignatureController(penStrokeWidth: 2, penColor: const Color(0xff1a237e));
@@ -630,16 +632,13 @@ class _ContractScreenState extends State<ContractScreen> {
                     label: Text('افزودن تصویر (${_images.length}/۵)'),
                   ),
                   if (_images.isNotEmpty)
-                    Wrap(
-                      spacing: 6,
-                      children: [
-                        for (var i = 0; i < _images.length; i++)
-                          InputChip(
-                            label: Text('تصویر ${i + 1} (${(_images[i].length / 1024).round()}KB)'),
-                            onDeleted: () => setState(() => _images.removeAt(i)),
-                          ),
-                      ],
-                    ),
+                    Wrap(spacing: 8, runSpacing: 8, children: [
+                      for (var i = 0; i < _images.length; i++)
+                        Stack(children: [
+                          ClipRRect(borderRadius: BorderRadius.circular(8), child: Image.memory(_images[i], width: 90, height: 90, fit: BoxFit.cover)),
+                          Positioned(top: 2, right: 2, child: InkWell(onTap: () => setState(() => _images.removeAt(i)), child: const CircleAvatar(radius: 11, backgroundColor: Colors.red, child: Icon(Icons.close, size: 14, color: Colors.white)))),
+                        ]),
+                    ]),
                 ]),
               _section('امضای الکترونیکی', [
                 for (final entry in _signatures.entries)
