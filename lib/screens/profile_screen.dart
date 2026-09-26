@@ -167,7 +167,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
           
           setState(() {
             _subscriptionPrice = subPrice != null && subPrice.isNotEmpty 
-                ? _formatPrice(subPrice) 
+                ? _formatThreeMonthPrice(subPrice) 
                 : 'تنظیم نشده';
             _appPrice = appPriceStr != null && appPriceStr.isNotEmpty 
                 ? _formatPrice(appPriceStr) 
@@ -195,6 +195,11 @@ class _ProfileScreenState extends State<ProfileScreen> {
     } catch (e) {
       return 'تنظیم نشده';
     }
+  }
+
+  String _formatThreeMonthPrice(String priceString) {
+    final price = int.tryParse(priceString);
+    return price == null ? 'تنظیم نشده' : _formatPrice((price * 3).toString());
   }
 
   void _shareApp() {

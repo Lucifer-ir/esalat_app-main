@@ -534,6 +534,11 @@ class _HomeScreenState extends State<HomeScreen> {
     }
   }
 
+  String _formatThreeMonthPrice(String? priceString) {
+    final price = int.tryParse(priceString ?? '');
+    return price == null ? 'تنظیم نشده' : _formatPrice((price * 3).toString());
+  }
+
   Future<void> _fetchHomeData() async {
     try {
       SharedPreferences prefs = await SharedPreferences.getInstance();
@@ -545,7 +550,7 @@ class _HomeScreenState extends State<HomeScreen> {
       if (response.statusCode == 200) {
         final data = jsonDecode(response.body);
         if (data['success'] == true && data['data'] != null && mounted) {
-          String formattedSubPrice = _formatPrice(
+          String formattedSubPrice = _formatThreeMonthPrice(
             data['data']['monthly_subscription_price'],
           );
           String formattedAppPrice = _formatPrice(
