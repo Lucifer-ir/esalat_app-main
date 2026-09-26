@@ -1203,16 +1203,6 @@ class _HomeScreenState extends State<HomeScreen> {
               onTap: () => _handleTopButtonTap('مستندات تصویری'),
             ),
           ),
-          const SizedBox(width: 12),
-          Expanded(
-            child: _buildTopButton(
-              title: 'استعلامات رسمی',
-              icon: Icons.description,
-              color: const Color(0xFFF97316),
-              isDark: isDark,
-              onTap: () => _handleTopButtonTap('استعلامات رسمی'),
-            ),
-          ),
         ],
       ),
     );
@@ -2724,12 +2714,6 @@ class InquiryScreen extends StatelessWidget {
         'icon': Icons.markunread_mailbox_outlined,
         'color': Colors.deepPurple,
         'url': 'https://gnaf.post.ir/portal',
-      },
-      {
-        'title': 'مبایعه‌نامه الکترونیکی',
-        'icon': Icons.description_outlined,
-        'color': Colors.indigo,
-        'url': 'app://contract',
       },
       {
         'title': 'استعلام تاریخچه پلاک',

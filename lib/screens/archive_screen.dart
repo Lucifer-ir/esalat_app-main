@@ -300,7 +300,7 @@ class _ArchiveScreenState extends State<ArchiveScreen> {
                                     children: [
                                       Expanded(
                                         child: _buildActionButton(
-                                          label: 'مشاهده PDF',
+                                          label: 'چاپ',
                                           icon: Icons.picture_as_pdf,
                                           color: Colors.red,
                                           onPressed: () => _openReportForm(report, true),
