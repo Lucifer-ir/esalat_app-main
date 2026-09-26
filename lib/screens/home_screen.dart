@@ -1203,6 +1203,16 @@ class _HomeScreenState extends State<HomeScreen> {
               onTap: () => _handleTopButtonTap('مستندات تصویری'),
             ),
           ),
+          const SizedBox(width: 12),
+          Expanded(
+            child: _buildTopButton(
+              title: 'استعلامات رسمی',
+              icon: Icons.description,
+              color: const Color(0xFFF97316),
+              isDark: isDark,
+              onTap: () => _handleTopButtonTap('استعلامات رسمی'),
+            ),
+          ),
         ],
       ),
     );
