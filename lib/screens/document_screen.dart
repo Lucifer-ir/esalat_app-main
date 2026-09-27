@@ -793,7 +793,7 @@ class _DocumentScreenState extends State<DocumentScreen> {
                           color: Colors.red.withOpacity(0.8),
                           borderRadius: BorderRadius.circular(4),
                         ),
-                        child: const Row(
+                        child: Row(
                           mainAxisSize: MainAxisSize.min,
                           children: [
                             Icon(
