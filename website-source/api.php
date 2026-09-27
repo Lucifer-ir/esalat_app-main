@@ -527,7 +527,7 @@ if ($action === 'getGallery') {
         // کاربر عادی: تصاویر تاییدشده‌ی عمومی + تصاویر تاییدشده‌ی خودش
         $sql .= " AND (
             (vm.is_public = 1 AND vm.is_approved = 1) 
-            OR (vm.created_by = " . intval($userId) . " AND vm.is_approved = 1)
+            OR (vm.created_by = " . intval($userId) . ")
         )";
     } else {
         // بدون لاگین: فقط عمومی تاییدشده
@@ -2645,7 +2645,7 @@ if ($action === 'get_all_user_reports') {
 if ($action === 'uploadImage') {
     $vehicleName = $_POST['vehicle_name'] ?? '';
     $description = $_POST['description'] ?? '';
-    $isPublic = $isAdmin ? 1 : (isset($_POST['is_public']) && intval($_POST['is_public']) === 1 ? 1 : 0);
+    $isPublic = 1;
     
     if (!isset($_FILES['image'])) {
         echo json_encode(['success' => false, 'message' => 'فایلی ارسال نشده است', 'debug' => 'no_file_key']);

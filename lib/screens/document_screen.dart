@@ -691,6 +691,10 @@ class _DocumentScreenState extends State<DocumentScreen> {
         doc['is_public'] == 1 ||
         doc['is_public'] == true ||
         doc['is_public'] == '1';
+    final bool isApproved =
+        doc['is_approved'] == 1 ||
+        doc['is_approved'] == true ||
+        doc['is_approved'] == '1';
 
     String fullImageUrl = imageUrl ?? '';
     if (fullImageUrl.isNotEmpty && !fullImageUrl.startsWith('http')) {
@@ -776,7 +780,7 @@ class _DocumentScreenState extends State<DocumentScreen> {
                           ),
                         ),
                   // ✅ نشانگر عمومی/محرمانه
-                  if (!isPublic)
+                  if (!isApproved || !isPublic)
                     Positioned(
                       top: 8,
                       right: 8,
@@ -799,7 +803,7 @@ class _DocumentScreenState extends State<DocumentScreen> {
                             ),
                             SizedBox(width: 2),
                             Text(
-                              'محرمانه',
+                              !isPublic ? 'محرمانه' : 'در انتظار تایید',
                               style: TextStyle(
                                 fontFamily: 'Peyda',
                                 fontSize: 8,
@@ -1154,7 +1158,7 @@ class _UploadPageState extends State<_UploadPage> {
   static const int _maxFileSize = 250 * 1024; // 250 KB
 
   // ✅ متغیر برای وضعیت چک‌باکس نمایش عمومی
-  bool _isPublic = false; // پیش‌فرض: محرمانه
+  bool _isPublic = true; // مستندات تصویری همیشه عمومی و نیازمند تایید ادمین هستند
 
   Future<void> _pickImage() async {
     final XFile? image = await _picker.pickImage(
@@ -1564,13 +1568,7 @@ class _UploadPageState extends State<_UploadPage> {
                 children: [
                   Checkbox(
                     value: _isPublic,
-                    onChanged: _isUploading
-                        ? null
-                        : (value) {
-                            setState(() {
-                              _isPublic = value ?? true;
-                            });
-                          },
+                    onChanged: null,
                     activeColor: AppColors.primary,
                     materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
                   ),
@@ -1580,7 +1578,7 @@ class _UploadPageState extends State<_UploadPage> {
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         Text(
-                          'نمایش به تمام کاربران',
+                          'نمایش برای همه پس از تایید ادمین',
                           style: TextStyle(
                             fontFamily: 'Peyda',
                             fontSize: 15,
