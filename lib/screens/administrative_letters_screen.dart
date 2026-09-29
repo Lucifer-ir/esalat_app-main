@@ -55,15 +55,22 @@ class _AdministrativeLettersScreenState extends State<AdministrativeLettersScree
               pw.Text(l['closing'] ?? '', style: pw.TextStyle(font: f)),
               pw.Spacer(),
               pw.Align(
-                alignment: pw.Alignment.centerRight,
+                alignment: pw.Alignment.centerLeft,
                 child: pw.Container(
                   width: double.infinity,
-                  alignment: pw.Alignment.centerRight,
-                  child: pw.Text(
-                    'نام و نام خانوادگی: ____________________\nسمت: ____________________\nمحل مهر و امضا',
+                  alignment: pw.Alignment.centerLeft,
+                  child: pw.Directionality(
                     textDirection: pw.TextDirection.rtl,
-                    textAlign: pw.TextAlign.right,
-                    style: pw.TextStyle(font: f),
+                    child: pw.Column(
+                      crossAxisAlignment: pw.CrossAxisAlignment.start,
+                      children: [
+                        pw.Text('نام و نام خانوادگی: ____________________', style: pw.TextStyle(font: f)),
+                        pw.SizedBox(height: 6),
+                        pw.Text('سمت: ____________________', style: pw.TextStyle(font: f)),
+                        pw.SizedBox(height: 6),
+                        pw.Text('محل مهر و امضا', style: pw.TextStyle(font: f)),
+                      ],
+                    ),
                   ),
                 ),
               ),
