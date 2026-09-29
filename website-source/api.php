@@ -88,6 +88,7 @@ $mobilePassThroughActions = [
     'extendSubscription',
     'get_wallet',
     'submit_wallet_charge'
+    , 'save_administrative_letter', 'get_administrative_letters', 'delete_administrative_letter'
 ];
 
 $currentAction = $_REQUEST['action'] ?? '';
@@ -3460,6 +3461,32 @@ if ($action === 'get_knowledge_detail') {
         echo json_encode(['success' => false, 'message' => 'خطا در دریافت اطلاعات: ' . $e->getMessage()]);
     }
     exit;
+}
+
+if ($action === 'save_administrative_letter') {
+    $data = json_decode(file_get_contents('php://input'), true) ?: [];
+    $id = intval($data['db_id'] ?? 0);
+    if (trim($data['title'] ?? '') === '' || trim($data['body'] ?? '') === '') { echo json_encode(['success'=>false,'message'=>'عنوان و متن نامه الزامی است']); exit; }
+    $params = [':user_id'=>$userId, ':letter_id'=>intval($data['id'] ?? 0), ':title'=>trim($data['title']), ':receiver'=>trim($data['receiver'] ?? ''), ':subject'=>trim($data['subject'] ?? ''), ':body'=>trim($data['body']), ':closing'=>trim($data['closing'] ?? '')];
+    if ($id > 0) {
+        $params[':id'] = $id;
+        $stmt = $db->prepare("UPDATE administrative_letters SET title=:title, receiver=:receiver, subject=:subject, body=:body, closing=:closing, updated_at=NOW() WHERE id=:id AND user_id=:user_id");
+    } else {
+        $stmt = $db->prepare("INSERT INTO administrative_letters (user_id, letter_id, title, receiver, subject, body, closing, created_at, updated_at) VALUES (:user_id,:letter_id,:title,:receiver,:subject,:body,:closing,NOW(),NOW())");
+    }
+    $stmt->execute($params);
+    echo json_encode(['success'=>true,'id'=>$id ?: $db->lastInsertId()]); exit;
+}
+
+if ($action === 'get_administrative_letters') {
+    $stmt = $db->prepare("SELECT * FROM administrative_letters WHERE user_id=:user_id ORDER BY created_at DESC");
+    $stmt->execute([':user_id'=>$userId]); echo json_encode(['success'=>true,'data'=>$stmt->fetchAll(PDO::FETCH_ASSOC)]); exit;
+}
+
+if ($action === 'delete_administrative_letter') {
+    $data = json_decode(file_get_contents('php://input'), true) ?: [];
+    $stmt = $db->prepare("DELETE FROM administrative_letters WHERE id=:id AND user_id=:user_id");
+    $stmt->execute([':id'=>intval($data['id'] ?? 0), ':user_id'=>$userId]); echo json_encode(['success'=>$stmt->rowCount()>0]); exit;
 }
 
 if ($action === 'updateCarVisibility') {

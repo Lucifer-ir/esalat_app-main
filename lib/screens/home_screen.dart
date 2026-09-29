@@ -31,6 +31,7 @@ import 'document_screen.dart';
 import 'unverified_cars_screen.dart';
 import 'knowledge_screen.dart';
 import 'notification_screen.dart';
+import 'administrative_letters_screen.dart';
 import 'contract_screen.dart';
 import 'color_inspection_screen.dart';
 
@@ -139,6 +140,12 @@ class _HomeScreenState extends State<HomeScreen> {
       'title': 'مبایعه‌نامه الکترونیکی خودرو',
       'route': 'contract',
       'color': 0xFF8B5CF6,
+    },
+    {
+      'icon': Icons.mail_outline,
+      'title': 'مکاتبات اداری',
+      'route': 'administrative_letters',
+      'color': 0xFF0F766E,
     },
     {
       'icon': Icons.archive,
@@ -664,6 +671,13 @@ class _HomeScreenState extends State<HomeScreen> {
           context,
           MaterialPageRoute(builder: (_) => const ArchiveScreen()),
         );
+        break;
+      case 'administrative_letters':
+        if (!_isAppPurchased || !_hasSubscription) {
+          _showForceSubscriptionDialog();
+          return;
+        }
+        Navigator.push(context, MaterialPageRoute(builder: (_) => const AdministrativeLettersScreen()));
         break;
       default:
         ScaffoldMessenger.of(context).showSnackBar(
