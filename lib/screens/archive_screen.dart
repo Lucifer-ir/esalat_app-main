@@ -86,6 +86,7 @@ class _ArchiveScreenState extends State<ArchiveScreen> {
     else if (type == 'تصادفات') action = 'delete_accident';
     else if (type == 'مبایعه‌نامه') action = 'delete_sale_contract';
     else if (type == 'تشخیص رنگ') action = 'delete_color_inspection';
+    else if (type == 'مکاتبات اداری') action = 'delete_administrative_letter';
 
     try {
       final response = await http.post(
@@ -149,7 +150,7 @@ class _ArchiveScreenState extends State<ArchiveScreen> {
         targetScreen = ColorInspectionScreen(initialData: Map<String, dynamic>.from(resultData['report']), serverId: int.tryParse(id.toString()), viewOnly: isViewOnly);
         break;
       case 'مکاتبات اداری':
-        targetScreen = const AdministrativeLettersScreen();
+        targetScreen = AdministrativeLettersScreen(initialLetter: Map<String, dynamic>.from(report));
         break;
       default:
         targetScreen = DamageFormScreen(editData: report, viewOnly: isViewOnly);
@@ -223,8 +224,8 @@ class _ArchiveScreenState extends State<ArchiveScreen> {
                     itemBuilder: (context, index) {
                       final report = _allReports[index];
                       final type = report['type'] ?? 'نامشخص';
-                      final attachment = report['attachment'] ?? '---';
-                      final date = report['report_date'] ?? '---';
+                      final attachment = report['attachment'] ?? report['letter_id'] ?? '---';
+                      final date = report['report_date'] ?? report['created_at'] ?? '---';
                       final id = report['id'];
                       final expert = report['expert_signature'] ?? '';
 
@@ -298,6 +299,10 @@ class _ArchiveScreenState extends State<ArchiveScreen> {
                                     _buildInfoRow('عنوان:', report['report_title'], isDark),
                                   if (type == 'تصادفات' && report['address'] != null && report['address'].toString().isNotEmpty) 
                                     _buildInfoRow('آدرس حادثه:', report['address'], isDark),
+                                  if (type == 'مکاتبات اداری') ...[
+                                    _buildInfoRow('عنوان:', report['title'] ?? '---', isDark),
+                                    _buildInfoRow('موضوع:', report['subject'] ?? '---', isDark),
+                                  ],
 
                                   const Divider(height: 24),
                                   

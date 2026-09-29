@@ -88,7 +88,7 @@ $mobilePassThroughActions = [
     'extendSubscription',
     'get_wallet',
     'submit_wallet_charge'
-    , 'save_administrative_letter', 'get_administrative_letters', 'delete_administrative_letter'
+    , 'save_administrative_letter', 'update_administrative_letter', 'get_administrative_letters', 'delete_administrative_letter'
 ];
 
 $currentAction = $_REQUEST['action'] ?? '';
@@ -3469,6 +3469,15 @@ if ($action === 'get_knowledge_detail') {
         echo json_encode(['success' => false, 'message' => 'خطا در دریافت اطلاعات: ' . $e->getMessage()]);
     }
     exit;
+}
+
+if ($action === 'update_administrative_letter') {
+    $data = json_decode(file_get_contents('php://input'), true) ?: [];
+    $id = intval($data['id'] ?? 0);
+    if ($id <= 0) { echo json_encode(['success'=>false,'message'=>'شناسه مکاتبه نامعتبر است']); exit; }
+    $stmt = $db->prepare("UPDATE administrative_letters SET title=:title, receiver=:receiver, subject=:subject, body=:body, closing=:closing, updated_at=NOW() WHERE id=:id AND user_id=:user_id");
+    $stmt->execute([':title'=>trim($data['title'] ?? ''), ':receiver'=>trim($data['receiver'] ?? ''), ':subject'=>trim($data['subject'] ?? ''), ':body'=>trim($data['body'] ?? ''), ':closing'=>trim($data['closing'] ?? ''), ':id'=>$id, ':user_id'=>$userId]);
+    echo json_encode(['success'=>$stmt->rowCount() >= 0, 'message'=>'مکاتبه ویرایش شد']); exit;
 }
 
 if ($action === 'save_administrative_letter') {

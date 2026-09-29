@@ -8,7 +8,8 @@ import 'package:http/http.dart' as http;
 import 'package:shared_preferences/shared_preferences.dart';
 
 class AdministrativeLettersScreen extends StatefulWidget {
-  const AdministrativeLettersScreen({super.key});
+  final Map<String, dynamic>? initialLetter;
+  const AdministrativeLettersScreen({super.key, this.initialLetter});
   @override State<AdministrativeLettersScreen> createState() => _AdministrativeLettersScreenState();
 }
 
@@ -22,6 +23,7 @@ class _AdministrativeLettersScreenState extends State<AdministrativeLettersScree
     final html = await rootBundle.loadString('assets/administrative_letters.html');
     final m = RegExp(r'<script type="application/json" id="lettersData">([\s\S]*?)</script>').firstMatch(html);
     if (m != null) setState(() => organizations = List<Map<String, dynamic>>.from((jsonDecode(m.group(1)!)['organizations'] as List).map((e) => Map<String, dynamic>.from(e))));
+    if (widget.initialLetter != null && mounted) WidgetsBinding.instance.addPostFrameCallback((_) => _showLetter({...widget.initialLetter!, 'db_id': widget.initialLetter!['id']}));
   }
   List<Map<String, dynamic>> get filtered => organizations.map((o) {
     final letters = (o['letters'] as List? ?? []).where((l) {
@@ -78,8 +80,8 @@ class _AdministrativeLettersScreenState extends State<AdministrativeLettersScree
     body: ListView(padding: const EdgeInsets.all(12), children: [
       TextField(controller: search, textDirection: TextDirection.rtl, onChanged: (v) => setState(() => query = v), decoration: const InputDecoration(prefixIcon: Icon(Icons.search), hintText: 'جستجو در عنوان نامه‌ها', border: OutlineInputBorder())),
       const SizedBox(height: 12),
-      for (final o in filtered) Card(margin: const EdgeInsets.only(bottom: 12), child: ExpansionTile(tilePadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4), childrenPadding: const EdgeInsets.fromLTRB(12, 4, 12, 12), title: Text(o['name'] ?? '', textDirection: TextDirection.rtl), subtitle: Text('${(o['letters'] as List).length} نامه', textDirection: TextDirection.rtl), children: [
-        for (final l in (o['letters'] as List)) Padding(padding: const EdgeInsets.only(bottom: 8), child: Card(margin: EdgeInsets.zero, child: ListTile(contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 5), title: Text(l['title'] ?? '', textDirection: TextDirection.rtl), onTap: () => _showLetter(Map<String, dynamic>.from(l))))),
+      for (final o in filtered) Card(margin: const EdgeInsets.only(bottom: 12), elevation: 0, shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14), side: BorderSide(color: Theme.of(context).dividerColor.withOpacity(.35))), child: ExpansionTile(tilePadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4), childrenPadding: const EdgeInsets.fromLTRB(12, 4, 12, 12), shape: const Border(), collapsedShape: const Border(), title: Text(o['name'] ?? '', textDirection: TextDirection.rtl), subtitle: Text('${(o['letters'] as List).length} نامه', textDirection: TextDirection.rtl), children: [
+        for (final l in (o['letters'] as List)) Padding(padding: const EdgeInsets.only(bottom: 8), child: Card(margin: EdgeInsets.zero, elevation: 0, shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10), side: BorderSide(color: Theme.of(context).dividerColor.withOpacity(.3))), child: ListTile(contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 5), title: Text(l['title'] ?? '', textDirection: TextDirection.rtl), onTap: () => _showLetter(Map<String, dynamic>.from(l))))),
       ])),
     ]),
   );
