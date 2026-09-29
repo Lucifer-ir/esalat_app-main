@@ -32,7 +32,38 @@ class _AdministrativeLettersScreenState extends State<AdministrativeLettersScree
   }).where((o) => (o['letters'] as List).isNotEmpty).toList();
   Future<void> _print(Map<String, dynamic> l) async {
     final f = pw.Font.ttf(await rootBundle.load('assets/fonts/Peyda-Regular.ttf')); final d = pw.Document();
-    d.addPage(pw.Page(pageFormat: PdfPageFormat.a4, theme: pw.ThemeData.withFont(base: f), margin: const pw.EdgeInsets.all(45), build: (_) => pw.Directionality(textDirection: pw.TextDirection.rtl, child: pw.Column(crossAxisAlignment: pw.CrossAxisAlignment.stretch, children: [pw.Center(child: pw.Text('بسمه تعالی', style: pw.TextStyle(font: f, fontSize: 18))), pw.SizedBox(height: 25), pw.Text(l['receiver'] ?? '', style: pw.TextStyle(font: f, fontWeight: pw.FontWeight.bold)), pw.SizedBox(height: 15), pw.Text('موضوع: ${l['subject'] ?? ''}', style: pw.TextStyle(font: f, fontWeight: pw.FontWeight.bold)), pw.SizedBox(height: 25), pw.Text(l['body'] ?? '', style: pw.TextStyle(font: f, fontSize: 12, lineSpacing: 1.5)), pw.SizedBox(height: 20), pw.Text(l['closing'] ?? '', style: pw.TextStyle(font: f)), pw.Spacer(), pw.Align(alignment: pw.Alignment.centerLeft, child: pw.Text('نام و نام خانوادگی: ____________________\nسمت: ____________________\nمحل مهر و امضا', style: pw.TextStyle(font: f)))])));
+    d.addPage(
+      pw.Page(
+        pageFormat: PdfPageFormat.a4,
+        theme: pw.ThemeData.withFont(base: f),
+        margin: const pw.EdgeInsets.all(45),
+        build: (_) => pw.Directionality(
+          textDirection: pw.TextDirection.rtl,
+          child: pw.Column(
+            crossAxisAlignment: pw.CrossAxisAlignment.stretch,
+            children: [
+              pw.Center(child: pw.Text('بسمه تعالی', style: pw.TextStyle(font: f, fontSize: 18))),
+              pw.SizedBox(height: 25),
+              pw.Text(l['receiver'] ?? '', style: pw.TextStyle(font: f, fontWeight: pw.FontWeight.bold)),
+              pw.SizedBox(height: 15),
+              pw.Text('موضوع: ${l['subject'] ?? ''}', style: pw.TextStyle(font: f, fontWeight: pw.FontWeight.bold)),
+              pw.SizedBox(height: 25),
+              pw.Text(l['body'] ?? '', style: pw.TextStyle(font: f, fontSize: 12, lineSpacing: 1.5)),
+              pw.SizedBox(height: 20),
+              pw.Text(l['closing'] ?? '', style: pw.TextStyle(font: f)),
+              pw.Spacer(),
+              pw.Align(
+                alignment: pw.Alignment.centerLeft,
+                child: pw.Text(
+                  'نام و نام خانوادگی: ____________________\nسمت: ____________________\nمحل مهر و امضا',
+                  style: pw.TextStyle(font: f),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
     await Printing.sharePdf(bytes: await d.save(), filename: 'administrative_letter.pdf');
   }
 
