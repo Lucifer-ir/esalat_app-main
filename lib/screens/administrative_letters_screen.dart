@@ -78,8 +78,8 @@ class _AdministrativeLettersScreenState extends State<AdministrativeLettersScree
     body: ListView(padding: const EdgeInsets.all(12), children: [
       TextField(controller: search, textDirection: TextDirection.rtl, onChanged: (v) => setState(() => query = v), decoration: const InputDecoration(prefixIcon: Icon(Icons.search), hintText: 'جستجو در عنوان نامه‌ها', border: OutlineInputBorder())),
       const SizedBox(height: 12),
-      for (final o in filtered) Card(child: ExpansionTile(title: Text(o['name'] ?? '', textDirection: TextDirection.rtl), subtitle: Text('${(o['letters'] as List).length} نامه', textDirection: TextDirection.rtl), children: [
-        for (final l in (o['letters'] as List)) ListTile(title: Text(l['title'] ?? '', textDirection: TextDirection.rtl), onTap: () => _showLetter(Map<String, dynamic>.from(l))),
+      for (final o in filtered) Card(margin: const EdgeInsets.only(bottom: 12), child: ExpansionTile(tilePadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4), childrenPadding: const EdgeInsets.fromLTRB(12, 4, 12, 12), title: Text(o['name'] ?? '', textDirection: TextDirection.rtl), subtitle: Text('${(o['letters'] as List).length} نامه', textDirection: TextDirection.rtl), children: [
+        for (final l in (o['letters'] as List)) Padding(padding: const EdgeInsets.only(bottom: 8), child: Card(margin: EdgeInsets.zero, child: ListTile(contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 5), title: Text(l['title'] ?? '', textDirection: TextDirection.rtl), onTap: () => _showLetter(Map<String, dynamic>.from(l))))),
       ])),
     ]),
   );
@@ -89,15 +89,17 @@ class _AdministrativeLettersScreenState extends State<AdministrativeLettersScree
     final subject = TextEditingController(text: l['subject']?.toString());
     final body = TextEditingController(text: l['body']?.toString());
     final closing = TextEditingController(text: l['closing']?.toString());
-    showDialog(context: context, builder: (context) => AlertDialog(
-    title: Text(l['title'] ?? '', textDirection: TextDirection.rtl),
-    content: SingleChildScrollView(child: Column(children: [
-      TextField(controller: receiver, maxLines: 2, textDirection: TextDirection.rtl, decoration: const InputDecoration(labelText: 'گیرنده')),
-      TextField(controller: subject, textDirection: TextDirection.rtl, decoration: const InputDecoration(labelText: 'موضوع')),
-      TextField(controller: body, maxLines: 8, textDirection: TextDirection.rtl, decoration: const InputDecoration(labelText: 'متن نامه')),
-      TextField(controller: closing, maxLines: 3, textDirection: TextDirection.rtl, decoration: const InputDecoration(labelText: 'عبارت پایانی')),
-    ])),
-    actions: [TextButton(onPressed: () { l['receiver'] = receiver.text; l['subject'] = subject.text; l['body'] = body.text; l['closing'] = closing.text; _print(l); }, child: const Text('چاپ / PDF')), TextButton(onPressed: () { Clipboard.setData(ClipboardData(text: '${receiver.text}\n\n${subject.text}\n\n${body.text}\n\n${closing.text}')); }, child: const Text('کپی متن')), TextButton(onPressed: () { l['receiver'] = receiver.text; l['subject'] = subject.text; l['body'] = body.text; l['closing'] = closing.text; _saveLetter(l); Navigator.pop(context); }, child: const Text('ذخیره در بایگانی')), TextButton(onPressed: () => Navigator.pop(context), child: const Text('بستن'))],
-  ));
+    showModalBottomSheet(context: context, isScrollControlled: true, enableDrag: true, backgroundColor: Theme.of(context).scaffoldBackgroundColor, shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(24))), builder: (context) => DraggableScrollableSheet(initialChildSize: .78, minChildSize: .55, maxChildSize: .96, expand: false, builder: (_, controller) => SingleChildScrollView(controller: controller, padding: EdgeInsets.fromLTRB(18, 12, 18, MediaQuery.of(context).viewInsets.bottom + 24), child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+      Center(child: Container(width: 42, height: 5, decoration: BoxDecoration(color: Colors.grey, borderRadius: BorderRadius.circular(8)))), const SizedBox(height: 18),
+      Text(l['title'] ?? '', textDirection: TextDirection.rtl, textAlign: TextAlign.right, style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold)), const SizedBox(height: 20),
+      _formField(receiver, 'گیرنده', 2), const SizedBox(height: 14), _formField(subject, 'موضوع', 1), const SizedBox(height: 14), _formField(body, 'متن نامه', 9), const SizedBox(height: 14), _formField(closing, 'عبارت پایانی', 3), const SizedBox(height: 22),
+      Wrap(alignment: WrapAlignment.end, spacing: 8, runSpacing: 8, children: [
+        OutlinedButton.icon(onPressed: () { l['receiver'] = receiver.text; l['subject'] = subject.text; l['body'] = body.text; l['closing'] = closing.text; _print(l); }, icon: const Icon(Icons.print), label: const Text('چاپ / PDF')),
+        OutlinedButton.icon(onPressed: () => Clipboard.setData(ClipboardData(text: '${receiver.text}\n\n${subject.text}\n\n${body.text}\n\n${closing.text}')), icon: const Icon(Icons.copy), label: const Text('کپی')),
+        ElevatedButton.icon(onPressed: () { l['receiver'] = receiver.text; l['subject'] = subject.text; l['body'] = body.text; l['closing'] = closing.text; _saveLetter(l); Navigator.pop(context); }, icon: const Icon(Icons.save), label: const Text('ذخیره در بایگانی')),
+      ]),
+    ]))));
   }
+
+  Widget _formField(TextEditingController controller, String label, int lines) => TextField(controller: controller, maxLines: lines, textDirection: TextDirection.rtl, textAlign: TextAlign.right, decoration: InputDecoration(labelText: label, alignLabelWithHint: true, filled: true, border: OutlineInputBorder(borderRadius: BorderRadius.circular(12))));
 }
