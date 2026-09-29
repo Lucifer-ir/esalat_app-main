@@ -56,9 +56,15 @@ class _AdministrativeLettersScreenState extends State<AdministrativeLettersScree
               pw.Spacer(),
               pw.Align(
                 alignment: pw.Alignment.centerRight,
-                child: pw.Text(
-                  'نام و نام خانوادگی: ____________________\nسمت: ____________________\nمحل مهر و امضا',
-                  style: pw.TextStyle(font: f),
+                child: pw.Container(
+                  width: double.infinity,
+                  alignment: pw.Alignment.centerRight,
+                  child: pw.Text(
+                    'نام و نام خانوادگی: ____________________\nسمت: ____________________\nمحل مهر و امضا',
+                    textDirection: pw.TextDirection.rtl,
+                    textAlign: pw.TextAlign.right,
+                    style: pw.TextStyle(font: f),
+                  ),
                 ),
               ),
             ],
