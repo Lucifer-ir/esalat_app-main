@@ -2632,6 +2632,14 @@ if ($action === 'get_all_user_reports') {
         $finalData[] = $a;
     }
 
+    $stmt = $db->prepare("SELECT * FROM administrative_letters WHERE user_id = :user_id ORDER BY created_at DESC");
+    $stmt->execute([':user_id' => $userId]);
+    foreach ($stmt->fetchAll(PDO::FETCH_ASSOC) as $letter) {
+        $letter['type'] = 'مکاتبات اداری';
+        $letter['report_title'] = $letter['title'];
+        $finalData[] = $letter;
+    }
+
     usort($finalData, function($a, $b) {
         return strtotime($b['created_at']) - strtotime($a['created_at']);
     });

@@ -10,6 +10,7 @@ import 'expertise_form_screen.dart';
 import 'accident_form_screen.dart'; 
 import 'contract_screen.dart';
 import 'color_inspection_screen.dart';
+import 'administrative_letters_screen.dart';
 
 class ArchiveScreen extends StatefulWidget {
   const ArchiveScreen({Key? key}) : super(key: key);
@@ -147,6 +148,9 @@ class _ArchiveScreenState extends State<ArchiveScreen> {
         if (resultData['success'] != true) { _showError(resultData['message'] ?? 'خطا در دریافت گزارش'); return; }
         targetScreen = ColorInspectionScreen(initialData: Map<String, dynamic>.from(resultData['report']), serverId: int.tryParse(id.toString()), viewOnly: isViewOnly);
         break;
+      case 'مکاتبات اداری':
+        targetScreen = const AdministrativeLettersScreen();
+        break;
       default:
         targetScreen = DamageFormScreen(editData: report, viewOnly: isViewOnly);
     }
@@ -163,6 +167,7 @@ class _ArchiveScreenState extends State<ArchiveScreen> {
     if (type == 'تشخیص رنگ') return Icons.color_lens;
     if (type == 'مبایعه‌نامه') return Icons.description;
     if (type == 'تصادفات') return Icons.car_crash;
+    if (type == 'مکاتبات اداری') return Icons.mail_outline;
     if (type == 'اصالت') return Icons.verified_user;
     return Icons.description;
   }

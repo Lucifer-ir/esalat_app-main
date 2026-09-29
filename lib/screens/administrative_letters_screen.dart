@@ -36,24 +36,24 @@ class _AdministrativeLettersScreenState extends State<AdministrativeLettersScree
       pw.Page(
         pageFormat: PdfPageFormat.a4,
         theme: pw.ThemeData.withFont(base: f),
-        margin: const pw.EdgeInsets.all(45),
+        margin: const pw.EdgeInsets.fromLTRB(48, 42, 48, 42),
         build: (_) => pw.Directionality(
           textDirection: pw.TextDirection.rtl,
           child: pw.Column(
             crossAxisAlignment: pw.CrossAxisAlignment.stretch,
             children: [
-              pw.Center(child: pw.Text('بسمه تعالی', style: pw.TextStyle(font: f, fontSize: 18))),
-              pw.SizedBox(height: 25),
+              pw.Container(padding: const pw.EdgeInsets.only(bottom: 14), decoration: const pw.BoxDecoration(border: pw.Border(bottom: pw.BorderSide(width: 1.2))), child: pw.Center(child: pw.Text('بسمه تعالی', style: pw.TextStyle(font: f, fontSize: 18)))),
+              pw.SizedBox(height: 28),
               pw.Text(l['receiver'] ?? '', style: pw.TextStyle(font: f, fontWeight: pw.FontWeight.bold)),
-              pw.SizedBox(height: 15),
-              pw.Text('موضوع: ${l['subject'] ?? ''}', style: pw.TextStyle(font: f, fontWeight: pw.FontWeight.bold)),
-              pw.SizedBox(height: 25),
-              pw.Text(l['body'] ?? '', style: pw.TextStyle(font: f, fontSize: 12, lineSpacing: 1.5)),
               pw.SizedBox(height: 20),
+              pw.Text('موضوع: ${l['subject'] ?? ''}', style: pw.TextStyle(font: f, fontWeight: pw.FontWeight.bold)),
+              pw.SizedBox(height: 24),
+              pw.Container(padding: const pw.EdgeInsets.symmetric(vertical: 12), decoration: pw.BoxDecoration(border: pw.Border.all(color: PdfColors.grey400), borderRadius: pw.BorderRadius.circular(5)), child: pw.Padding(padding: const pw.EdgeInsets.all(10), child: pw.Text(l['body'] ?? '', style: pw.TextStyle(font: f, fontSize: 12, lineSpacing: 1.7)))),
+              pw.SizedBox(height: 24),
               pw.Text(l['closing'] ?? '', style: pw.TextStyle(font: f)),
               pw.Spacer(),
               pw.Align(
-                alignment: pw.Alignment.centerLeft,
+                alignment: pw.Alignment.centerRight,
                 child: pw.Text(
                   'نام و نام خانوادگی: ____________________\nسمت: ____________________\nمحل مهر و امضا',
                   style: pw.TextStyle(font: f),
