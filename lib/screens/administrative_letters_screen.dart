@@ -39,9 +39,14 @@ class _AdministrativeLettersScreenState extends State<AdministrativeLettersScree
         pageFormat: PdfPageFormat.a4,
         theme: pw.ThemeData.withFont(base: f),
         margin: const pw.EdgeInsets.fromLTRB(48, 42, 48, 42),
-        build: (_) => pw.Directionality(
-          textDirection: pw.TextDirection.rtl,
-          child: pw.Column(
+        build: (_) => pw.Container(
+          decoration: pw.BoxDecoration(
+            border: pw.Border.all(color: PdfColors.black, width: 1.2),
+          ),
+          padding: const pw.EdgeInsets.all(24),
+          child: pw.Directionality(
+            textDirection: pw.TextDirection.rtl,
+            child: pw.Column(
             crossAxisAlignment: pw.CrossAxisAlignment.stretch,
             children: [
               pw.Container(padding: const pw.EdgeInsets.only(bottom: 14), decoration: const pw.BoxDecoration(border: pw.Border(bottom: pw.BorderSide(width: 1.2))), child: pw.Center(child: pw.Text('بسمه تعالی', style: pw.TextStyle(font: f, fontSize: 18)))),
@@ -53,27 +58,6 @@ class _AdministrativeLettersScreenState extends State<AdministrativeLettersScree
               pw.Container(padding: const pw.EdgeInsets.symmetric(vertical: 12), decoration: pw.BoxDecoration(border: pw.Border.all(color: PdfColors.grey400), borderRadius: pw.BorderRadius.circular(5)), child: pw.Padding(padding: const pw.EdgeInsets.all(10), child: pw.Text(l['body'] ?? '', style: pw.TextStyle(font: f, fontSize: 12, lineSpacing: 1.7)))),
               pw.SizedBox(height: 24),
               pw.Text(l['closing'] ?? '', style: pw.TextStyle(font: f)),
-              pw.Spacer(),
-              pw.Align(
-                alignment: pw.Alignment.centerLeft,
-                child: pw.Container(
-                  width: double.infinity,
-                  alignment: pw.Alignment.centerLeft,
-                  child: pw.Directionality(
-                    textDirection: pw.TextDirection.rtl,
-                    child: pw.Column(
-                      crossAxisAlignment: pw.CrossAxisAlignment.start,
-                      children: [
-                        pw.Text('نام و نام خانوادگی: ____________________', style: pw.TextStyle(font: f)),
-                        pw.SizedBox(height: 6),
-                        pw.Text('سمت: ____________________', style: pw.TextStyle(font: f)),
-                        pw.SizedBox(height: 6),
-                        pw.Text('محل مهر و امضا', style: pw.TextStyle(font: f)),
-                      ],
-                    ),
-                  ),
-                ),
-              ),
             ],
           ),
         ),
@@ -93,8 +77,8 @@ class _AdministrativeLettersScreenState extends State<AdministrativeLettersScree
     body: ListView(padding: const EdgeInsets.all(12), children: [
       TextField(controller: search, textDirection: TextDirection.rtl, onChanged: (v) => setState(() => query = v), decoration: const InputDecoration(prefixIcon: Icon(Icons.search), hintText: 'جستجو در عنوان نامه‌ها', border: OutlineInputBorder())),
       const SizedBox(height: 12),
-      for (final o in filtered) Card(margin: const EdgeInsets.only(bottom: 12), elevation: 0, shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14), side: BorderSide(color: Theme.of(context).dividerColor.withOpacity(.35))), child: ExpansionTile(tilePadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4), childrenPadding: const EdgeInsets.fromLTRB(12, 4, 12, 12), shape: const Border(), collapsedShape: const Border(), title: Text(o['name'] ?? '', textDirection: TextDirection.rtl), subtitle: Text('${(o['letters'] as List).length} نامه', textDirection: TextDirection.rtl), children: [
-        for (final l in (o['letters'] as List)) Padding(padding: const EdgeInsets.only(bottom: 8), child: Card(margin: EdgeInsets.zero, elevation: 0, shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10), side: BorderSide(color: Theme.of(context).dividerColor.withOpacity(.3))), child: ListTile(contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 5), title: Text(l['title'] ?? '', textDirection: TextDirection.rtl), onTap: () => _showLetter(Map<String, dynamic>.from(l))))),
+      for (final o in filtered) Card(color: const Color(0xFFEAF4FF), margin: const EdgeInsets.only(bottom: 12), elevation: 0, shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14), side: BorderSide(color: Theme.of(context).dividerColor.withOpacity(.35))), child: ExpansionTile(tilePadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4), childrenPadding: const EdgeInsets.fromLTRB(12, 4, 12, 12), shape: const Border(), collapsedShape: const Border(), title: Text(o['name'] ?? '', textDirection: TextDirection.rtl), subtitle: Text('${(o['letters'] as List).length} نامه', textDirection: TextDirection.rtl), children: [
+        for (final l in (o['letters'] as List)) Padding(padding: const EdgeInsets.only(bottom: 8), child: Card(color: Colors.white, margin: EdgeInsets.zero, elevation: 0, shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10), side: BorderSide(color: Theme.of(context).dividerColor.withOpacity(.3))), child: ListTile(contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 5), title: Text(l['title'] ?? '', textDirection: TextDirection.rtl), onTap: () => _showLetter(Map<String, dynamic>.from(l))))),
       ])),
     ]),
   );
