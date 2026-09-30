@@ -62,6 +62,7 @@ class _AdministrativeLettersScreenState extends State<AdministrativeLettersScree
           ),
         ),
       ),
+      ),
     );
     await Printing.sharePdf(bytes: await d.save(), filename: 'administrative_letter.pdf');
   }
