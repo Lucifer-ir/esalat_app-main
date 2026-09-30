@@ -67,11 +67,29 @@ class _AdministrativeLettersScreenState extends State<AdministrativeLettersScree
     await Printing.sharePdf(bytes: await d.save(), filename: 'administrative_letter.pdf');
   }
 
-  Future<void> _saveLetter(Map<String, dynamic> l) async {
+  Future<bool> _saveLetter(Map<String, dynamic> l, {required bool isEditing}) async {
     final prefs = await SharedPreferences.getInstance();
     final sid = prefs.getString('PHPSESSID');
-    await http.post(Uri.parse('$_api?action=save_administrative_letter'), headers: {'Content-Type': 'application/json', if (sid != null) 'Cookie': 'PHPSESSID=$sid'}, body: jsonEncode(l));
-    if (mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('نامه در بایگانی ذخیره شد')));
+    final payload = Map<String, dynamic>.from(l);
+    if (isEditing) {
+      payload['id'] = payload['db_id'];
+    }
+    final response = await http.post(
+      Uri.parse('$_api?action=${isEditing ? 'update_administrative_letter' : 'save_administrative_letter'}'),
+      headers: {'Content-Type': 'application/json', if (sid != null) 'Cookie': 'PHPSESSID=$sid'},
+      body: jsonEncode(payload),
+    );
+    final result = jsonDecode(response.body);
+    final success = response.statusCode == 200 && result['success'] == true;
+    if (mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+        content: Text(success
+            ? (isEditing ? 'تغییرات با موفقیت ذخیره شد' : 'نامه با موفقیت ذخیره شد')
+            : (result['message'] ?? 'ذخیره‌سازی انجام نشد')),
+        backgroundColor: success ? null : Colors.red,
+      ));
+    }
+    return success;
   }
   @override Widget build(BuildContext context) => Scaffold(
     appBar: AppBar(title: const Text('مکاتبات اداری'), centerTitle: true),
@@ -85,6 +103,8 @@ class _AdministrativeLettersScreenState extends State<AdministrativeLettersScree
   );
 
   void _showLetter(Map<String, dynamic> l) {
+    final isEditing = int.tryParse(l['db_id']?.toString() ?? '') != null &&
+        int.tryParse(l['db_id']?.toString() ?? '')! > 0;
     final receiver = TextEditingController(text: l['receiver']?.toString());
     final subject = TextEditingController(text: l['subject']?.toString());
     final body = TextEditingController(text: l['body']?.toString());
@@ -96,7 +116,7 @@ class _AdministrativeLettersScreenState extends State<AdministrativeLettersScree
       Wrap(alignment: WrapAlignment.end, spacing: 8, runSpacing: 8, children: [
         OutlinedButton.icon(onPressed: () { l['receiver'] = receiver.text; l['subject'] = subject.text; l['body'] = body.text; l['closing'] = closing.text; _print(l); }, icon: const Icon(Icons.print), label: const Text('چاپ / PDF')),
         OutlinedButton.icon(onPressed: () => Clipboard.setData(ClipboardData(text: '${receiver.text}\n\n${subject.text}\n\n${body.text}\n\n${closing.text}')), icon: const Icon(Icons.copy), label: const Text('کپی')),
-        ElevatedButton.icon(onPressed: () { l['receiver'] = receiver.text; l['subject'] = subject.text; l['body'] = body.text; l['closing'] = closing.text; _saveLetter(l); Navigator.pop(context); }, icon: const Icon(Icons.save), label: const Text('ذخیره در بایگانی')),
+        ElevatedButton.icon(onPressed: () async { l['receiver'] = receiver.text; l['subject'] = subject.text; l['body'] = body.text; l['closing'] = closing.text; if (await _saveLetter(l, isEditing: isEditing) && context.mounted) Navigator.pop(context); }, icon: const Icon(Icons.save), label: Text(isEditing ? 'ذخیره تغییرات' : 'ذخیره در بایگانی')),
       ]),
     ]))));
   }
