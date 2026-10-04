@@ -3474,10 +3474,26 @@ if ($action === 'get_knowledge_detail') {
 if ($action === 'update_administrative_letter') {
     $data = json_decode(file_get_contents('php://input'), true) ?: [];
     $id = intval($data['id'] ?? 0);
+    $title = trim((string)($data['title'] ?? ''));
+    $body = trim((string)($data['body'] ?? ''));
     if ($id <= 0) { echo json_encode(['success'=>false,'message'=>'شناسه مکاتبه نامعتبر است']); exit; }
+    if ($title === '' || $body === '') { echo json_encode(['success'=>false,'message'=>'عنوان و متن نامه الزامی است']); exit; }
     $stmt = $db->prepare("UPDATE administrative_letters SET title=:title, receiver=:receiver, subject=:subject, body=:body, closing=:closing, updated_at=NOW() WHERE id=:id AND user_id=:user_id");
-    $stmt->execute([':title'=>trim($data['title'] ?? ''), ':receiver'=>trim($data['receiver'] ?? ''), ':subject'=>trim($data['subject'] ?? ''), ':body'=>trim($data['body'] ?? ''), ':closing'=>trim($data['closing'] ?? ''), ':id'=>$id, ':user_id'=>$userId]);
-    echo json_encode(['success'=>$stmt->rowCount() >= 0, 'message'=>'مکاتبه ویرایش شد']); exit;
+    $stmt->execute([
+        ':title' => $title,
+        ':receiver' => trim((string)($data['receiver'] ?? '')),
+        ':subject' => trim((string)($data['subject'] ?? '')),
+        ':body' => $body,
+        ':closing' => trim((string)($data['closing'] ?? '')),
+        ':id' => $id,
+        ':user_id' => $userId,
+    ]);
+    if ($stmt->rowCount() === 0) {
+        $check = $db->prepare("SELECT id FROM administrative_letters WHERE id=:id AND user_id=:user_id");
+        $check->execute([':id' => $id, ':user_id' => $userId]);
+        if (!$check->fetchColumn()) { echo json_encode(['success'=>false,'message'=>'مکاتبه پیدا نشد یا دسترسی ندارید']); exit; }
+    }
+    echo json_encode(['success'=>true, 'message'=>'تغییرات مکاتبه با موفقیت ذخیره شد', 'id'=>$id]); exit;
 }
 
 if ($action === 'save_administrative_letter') {
