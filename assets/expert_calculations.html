@@ -1,0 +1,2279 @@
+<!DOCTYPE html>
+<html lang="fa" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>پنل جامع کارشناسی</title>
+    <style>
+        @import url('https://v1.fontapi.ir/css/Vazir');
+        
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+            font-family: 'Vazir', Tahoma, sans-serif;
+        }
+
+        body {
+            background-color: #f0f3f8;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            min-height: 100vh;
+            padding: 20px;
+        }
+
+        .container {
+            width: 100%;
+            max-width: 800px;
+            display: flex;
+            flex-direction: column;
+            gap: 25px;
+        }
+
+        .header-banner {
+            background-color: #23468c;
+            border-radius: 25px;
+            padding: 60px 30px; 
+            position: relative;
+            text-align: center;
+            color: white;
+            box-shadow: 0 10px 20px rgba(35, 70, 140, 0.15);
+            border: 1px solid #b89b5e;
+            overflow: hidden;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+        }
+
+        .header-title {
+            font-size: 26px;
+            font-weight: bold;
+            line-height: 1.6;
+        }
+
+        .cards-grid {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 20px;
+        }
+
+        .card {
+            background-color: #ffffff;
+            border-radius: 20px;
+            padding: 30px 20px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            box-shadow: 0 5px 15px rgba(0, 0, 0, 0.05);
+            cursor: pointer;
+            transition: transform 0.2s ease, box-shadow 0.2s ease;
+            border: 1px solid transparent;
+            text-decoration: none;
+            color: inherit;
+        }
+
+        .card:hover {
+            transform: translateY(-3px);
+            box-shadow: 0 8px 20px rgba(0, 0, 0, 0.08);
+            border-color: #e0e6f0;
+        }
+
+        .card-title {
+            font-size: 20px;
+            font-weight: bold;
+            color: #222;
+            line-height: 1.4;
+        }
+
+        .card-icon {
+            width: 55px;
+            height: 55px;
+            background-color: #eef2f8;
+            border-radius: 15px;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            font-size: 24px;
+            color: #23468c;
+            flex-shrink: 0; 
+            margin-right: 15px;
+        }
+
+        @keyframes fadeIn {
+            from { opacity: 0; }
+            to { opacity: 1; }
+        }
+
+        /* =========================================================
+           استایل‌های عمومی صفحه‌های تمام صفحه
+           ========================================================= */
+        .full-page-section {
+            position: fixed;
+            top: 0;
+            left: 0;
+            right: 0;
+            bottom: 0;
+            z-index: 2000;
+            display: none;
+            flex-direction: column;
+            padding: 20px;
+            overflow-y: auto;
+            animation: fadeIn 0.3s ease-out;
+        }
+
+        .full-page-section.active {
+            display: flex;
+        }
+
+        .full-page-inner {
+            width: 100%;
+            max-width: 800px;
+            margin: 0 auto;
+            display: flex;
+            flex-direction: column;
+            gap: 15px;
+            padding-bottom: 30px;
+        }
+
+        .page-header {
+            color: white;
+            border-radius: 12px;
+            padding: 15px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 10px;
+            position: sticky;
+            top: 0;
+            z-index: 10;
+            box-shadow: 0 4px 10px rgba(0,0,0,0.15);
+        }
+
+        .page-header-title {
+            font-size: 20px;
+            font-weight: bold;
+            flex-grow: 1;
+            text-align: center;
+        }
+
+        .page-header-back {
+            font-size: 24px;
+            cursor: pointer;
+            padding: 0 10px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+
+        /* =========================================================
+           استایل‌های صفحه محاسبه سرعت (تم آبی - با هدر سورمه‌ای)
+           ========================================================= */
+        .speed-calc-page {
+            background: linear-gradient(135deg, #1e3c72 0%, #2a5298 100%);
+        }
+
+        .speed-header {
+            background-color: #ffffff;
+            color: #1e3c72;
+        }
+
+        .speed-calc-module-container {
+            background: #fff;
+            border-radius: 16px;
+            box-shadow: 0 20px 60px rgba(0, 0, 0, 0.3);
+            padding: 30px;
+            width: 100%;
+            max-width: 620px;
+            margin: 0 auto;
+        }
+
+        /* باکس سورمه‌ای عنوان سرعت */
+        .speed-dark-banner {
+            background-color: #1e3c72;
+            color: white;
+            border-radius: 12px;
+            padding: 20px;
+            text-align: center;
+            margin-bottom: 25px;
+            box-shadow: 0 4px 15px rgba(30, 60, 114, 0.3);
+        }
+
+        .speed-dark-banner h2 {
+            color: white;
+            margin: 0 0 8px 0;
+            font-size: 1.35rem;
+            font-weight: bold;
+        }
+
+        .speed-dark-banner .subtitle {
+            color: #cbd5e1;
+            font-size: 0.82rem;
+            margin: 0;
+        }
+
+        .speed-calc-module-container .section-title {
+            font-size: 0.9rem;
+            font-weight: 700;
+            color: #2a5298;
+            margin: 22px 0 12px 0;
+            padding-bottom: 6px;
+            border-bottom: 2px solid #e8ecf1;
+        }
+
+        .speed-calc-module-container .form-group { 
+            margin-bottom: 16px; 
+        }
+
+        .speed-calc-module-container label {
+            display: block;
+            margin-bottom: 8px;
+            font-weight: 600;
+            color: #34495e;
+            font-size: 0.9rem;
+        }
+
+        .speed-calc-module-container input[type="number"], 
+        .speed-calc-module-container select {
+            width: 100%;
+            padding: 12px 14px;
+            border: 2px solid #e0e0e0;
+            border-radius: 10px;
+            font-family: inherit;
+            font-size: 15px;
+            transition: border-color 0.3s;
+            background-color: #fff;
+        }
+
+        .speed-calc-module-container input[type="number"]:focus, 
+        .speed-calc-module-container select:focus {
+            border-color: #2a5298;
+            outline: none;
+        }
+
+        .speed-calc-module-container .row {
+            display: flex;
+            gap: 15px;
+        }
+
+        .speed-calc-module-container .row .form-group {
+            flex: 1;
+            margin-bottom: 0;
+        }
+
+        .speed-calc-module-container .hint {
+            font-size: 0.75rem;
+            color: #95a5a6;
+            margin-top: 5px;
+        }
+
+        .speed-calc-module-container .checkbox-group {
+            display: flex;
+            gap: 10px;
+            margin-top: 8px;
+        }
+
+        .speed-calc-module-container .checkbox-item {
+            display: flex;
+            align-items: center;
+            gap: 6px;
+            background: #f8f9fa;
+            padding: 8px 12px;
+            border-radius: 8px;
+            border: 1px solid #e0e0e0;
+            cursor: pointer;
+            font-size: 0.85rem;
+            transition: all 0.2s;
+            flex: 1;
+            justify-content: center;
+        }
+
+        .speed-calc-module-container .checkbox-item:hover {
+            border-color: #2a5298;
+            background: #f0f3ff;
+        }
+
+        .speed-calc-module-container .checkbox-item input[type="radio"] {
+            accent-color: #2a5298;
+            width: 16px;
+            height: 16px;
+        }
+
+        .speed-calc-module-container .result-box {
+            background: #f4f6f9;
+            border-radius: 12px;
+            padding: 20px;
+            margin-top: 25px;
+            border-left: 5px solid #2a5298;
+        }
+
+        .speed-calc-module-container .result-final {
+            text-align: center;
+            margin-bottom: 15px;
+            padding-bottom: 15px;
+            border-bottom: 1px dashed #cbd5e1;
+        }
+
+        .speed-calc-module-container .result-final .label {
+            font-size: 0.95rem;
+            color: #64748b;
+            margin-bottom: 8px;
+        }
+
+        .speed-calc-module-container .result-final .value {
+            font-size: 2rem;
+            font-weight: 800;
+            color: #1e3c72;
+            direction: ltr;
+        }
+
+        .speed-calc-module-container .result-final .unit {
+            font-size: 1rem;
+            font-weight: 400;
+            color: #64748b;
+            direction: rtl;
+        }
+
+        .speed-calc-module-container .result-row {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 8px 0;
+            font-size: 0.88rem;
+            color: #475569;
+            border-bottom: 1px dashed #e2e8f0;
+        }
+
+        .speed-calc-module-container .result-row:last-of-type { 
+            border-bottom: none; 
+        }
+
+        .speed-calc-module-container .result-row span:last-child {
+            font-weight: 600;
+            color: #1e293b;
+            direction: ltr;
+        }
+
+        .speed-calc-module-container .result-sub-title {
+            font-size: 0.85rem;
+            font-weight: 700;
+            color: #2a5298;
+            margin-top: 15px;
+            margin-bottom: 5px;
+            padding-top: 10px;
+            border-top: 2px solid #e2e8f0;
+        }
+
+        .speed-calc-module-container .error-msg {
+            color: #e74c3c;
+            font-size: 0.82rem;
+            margin-top: 6px;
+            display: none;
+            background: #fdf2f2;
+            padding: 8px;
+            border-radius: 6px;
+        }
+
+        .speed-calc-module-container .error-msg.show { 
+            display: block; 
+        }
+
+        .speed-calc-module-container details {
+            margin-top: 20px;
+            font-size: 0.78rem;
+            color: #64748b;
+            line-height: 1.8;
+            background: #f8fafc;
+            padding: 12px;
+            border-radius: 8px;
+        }
+
+        .speed-calc-module-container details summary {
+            cursor: pointer;
+            font-weight: 700;
+            color: #2a5298;
+        }
+
+        .speed-calc-module-container details ul {
+            padding-right: 18px;
+            margin: 8px 0 0 0;
+        }
+
+        /* =========================================================
+           ماژول محاسبه اجرت المثل (تم سورمه‌ای)
+           ========================================================= */
+        .ejrat-page {
+            background-color: #f2f6fa;
+        }
+
+        .ejrat-header {
+            background-color: #23468c;
+            color: white;
+        }
+
+        .ejrat-container {
+            background-color: #fff;
+            border-radius: 16px;
+            box-shadow: 0 8px 24px rgba(35, 70, 140, 0.1);
+            padding: 25px;
+            width: 100%;
+            max-width: 600px;
+            margin: 0 auto;
+            border: 1px solid #b8c7d9;
+        }
+
+        .ejrat-container h2 {
+            text-align: center;
+            color: #23468c;
+            margin-bottom: 20px;
+            border-bottom: 2px solid #b8c7d9;
+            padding-bottom: 10px;
+            font-size: 20px;
+        }
+
+        .ejrat-form-group {
+            margin-bottom: 18px;
+        }
+
+        .ejrat-form-group label {
+            display: block;
+            margin-bottom: 8px;
+            font-weight: bold;
+            color: #23468c;
+            font-size: 15px;
+        }
+
+        .ejrat-form-group input[type="text"], 
+        .ejrat-form-group input[type="number"] {
+            width: 100%;
+            padding: 12px 15px;
+            border: 1.5px solid #b8c7d9;
+            border-radius: 10px;
+            font-family: inherit;
+            font-size: 15px;
+            transition: all 0.3s;
+            background-color: #f8fafd;
+            color: #333;
+        }
+
+        .ejrat-form-group input:focus {
+            border-color: #23468c;
+            outline: none;
+            background-color: #fff;
+            box-shadow: 0 0 0 3px rgba(35, 70, 140, 0.1);
+        }
+
+        .ejrat-rate-checkboxes {
+            display: flex;
+            flex-direction: column;
+            gap: 8px;
+            margin-top: 10px;
+            padding: 12px;
+            background: #f8fafd;
+            border-radius: 10px;
+            border: 1px dashed #b8c7d9;
+        }
+
+        .ejrat-rate-checkbox-item {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            background: #fff;
+            padding: 10px 14px;
+            border-radius: 8px;
+            border: 1px solid #b8c7d9;
+            cursor: pointer;
+            font-size: 14px;
+            color: #23468c;
+            font-weight: 600;
+            transition: all 0.2s;
+        }
+
+        .ejrat-rate-checkbox-item:hover {
+            border-color: #23468c;
+            background: #eaf0f8;
+        }
+
+        .ejrat-rate-checkbox-item input[type="checkbox"] {
+            accent-color: #23468c;
+            width: 18px;
+            height: 18px;
+            cursor: pointer;
+        }
+
+        .ejrat-rate-checkbox-item.active-checkbox {
+            background: #eaf0f8;
+            border-color: #23468c;
+        }
+
+        .ejrat-result-box {
+            margin-top: 25px;
+            padding: 20px;
+            background-color: #eaf0f8;
+            border: 2px dashed #23468c;
+            border-radius: 12px;
+            text-align: center;
+        }
+
+        .ejrat-result-row {
+            display: flex;
+            justify-content: space-between;
+            margin-bottom: 10px;
+            font-size: 14px;
+            color: #5a7184;
+        }
+
+        .ejrat-result-row span:last-child {
+            font-weight: bold;
+            color: #23468c;
+            direction: ltr;
+        }
+
+        .ejrat-result-final {
+            font-size: 18px;
+            font-weight: bold;
+            color: #1f447a;
+            margin-top: 15px;
+            padding-top: 15px;
+            border-top: 1px solid #b8c7d9;
+        }
+
+        .ejrat-result-final .value {
+            font-size: 24px;
+            color: #23468c;
+            display: block;
+            margin-top: 8px;
+            direction: ltr;
+        }
+
+        .ejrat-hint {
+            font-size: 12px;
+            color: #95a5a6;
+            margin-top: 5px;
+        }
+
+        /* =========================================================
+           استایل‌های صفحه دستورالعمل‌ها (تم آبی)
+           ========================================================= */
+        .guidelines-page {
+            background-color: #f4f7fa;
+        }
+
+        .guidelines-header {
+            background-color: #23468c;
+        }
+
+        .guidelines-list {
+            display: flex;
+            flex-direction: column;
+            gap: 15px;
+            width: 100%;
+        }
+
+        .guidelines-item {
+            background-color: #ffffff;
+            border-radius: 15px;
+            padding: 20px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            text-decoration: none;
+            color: #222;
+            font-weight: bold;
+            box-shadow: 0 3px 10px rgba(0,0,0,0.04);
+            transition: transform 0.2s, box-shadow 0.2s, background-color 0.2s;
+            border: 1px solid #e0e6f0;
+            cursor: pointer;
+        }
+
+        .guidelines-item:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 6px 15px rgba(0,0,0,0.08);
+            background-color: #f8fafd;
+            border-color: #cddff0;
+        }
+
+        .guidelines-item-text {
+            font-size: 16px;
+            color: #1a3a6b;
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+
+        .guidelines-item-icon {
+            font-size: 22px;
+            color: #23468c;
+        }
+
+        /* =========================================================
+           استایل‌های صفحه محاسبه دستمزد کارشناسی (تم آبی/بنفش)
+           ========================================================= */
+        .fee-calc-page {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+        }
+
+        .fee-header {
+            background-color: #ffffff;
+            color: #222;
+        }
+
+        .fee-container {
+            background: #fff;
+            border-radius: 16px;
+            box-shadow: 0 20px 60px rgba(0, 0, 0, 0.3);
+            padding: 30px;
+            width: 100%;
+            max-width: 620px;
+            margin: 0 auto;
+        }
+
+        .fee-dark-banner {
+            background-color: #23468c;
+            color: white;
+            border-radius: 12px;
+            padding: 20px;
+            text-align: center;
+            margin-bottom: 25px;
+            box-shadow: 0 4px 15px rgba(35, 70, 140, 0.3);
+        }
+
+        .fee-dark-banner h2 {
+            color: white;
+            margin: 0 0 8px 0;
+            font-size: 1.3rem;
+            font-weight: bold;
+        }
+
+        .fee-dark-banner .fee-subtitle {
+            color: #cbd5e1;
+            font-size: 0.82rem;
+            margin: 0;
+        }
+
+        .fee-section-title {
+            font-size: 0.9rem;
+            font-weight: 700;
+            color: #667eea;
+            margin: 22px 0 12px 0;
+            padding-bottom: 6px;
+            border-bottom: 2px solid #e8ecf1;
+        }
+
+        .fee-form-group {
+            margin-bottom: 16px;
+        }
+
+        .fee-form-group label {
+            display: block;
+            margin-bottom: 6px;
+            font-weight: 600;
+            color: #34495e;
+            font-size: 0.9rem;
+        }
+
+        .fee-form-group input[type="text"] {
+            width: 100%;
+            padding: 12px 14px;
+            border: 2px solid #e0e0e0;
+            border-radius: 10px;
+            font-family: inherit;
+            font-size: 15px;
+            transition: border-color 0.3s;
+            direction: ltr;
+            text-align: left;
+        }
+
+        .fee-form-group input[type="text"]:focus {
+            border-color: #667eea;
+            outline: none;
+        }
+
+        .fee-hint {
+            font-size: 0.75rem;
+            color: #95a5a6;
+            margin-top: 4px;
+        }
+
+        .fee-checkbox-group {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 10px;
+            margin-top: 8px;
+        }
+
+        .fee-checkbox-item {
+            display: flex;
+            align-items: center;
+            gap: 6px;
+            background: #f8f9fa;
+            padding: 8px 12px;
+            border-radius: 8px;
+            border: 1px solid #e0e0e0;
+            cursor: pointer;
+            font-size: 0.85rem;
+            transition: all 0.2s;
+        }
+
+        .fee-checkbox-item:hover {
+            border-color: #667eea;
+            background: #f0f3ff;
+        }
+
+        .fee-checkbox-item input[type="checkbox"] {
+            accent-color: #667eea;
+            width: 16px;
+            height: 16px;
+        }
+
+        .fee-checkbox-item.highlight {
+            background: #eef2ff;
+            border-color: #c7d2fe;
+            color: #4338ca;
+            font-weight: bold;
+        }
+        .fee-checkbox-item.highlight input[type="checkbox"] {
+            accent-color: #4338ca;
+        }
+
+        .fee-result-box {
+            background: #f8f9fa;
+            border-radius: 12px;
+            padding: 20px;
+            margin-top: 22px;
+        }
+
+        .fee-result-row {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 9px 0;
+            border-bottom: 1px dashed #dee2e6;
+            font-size: 0.88rem;
+            color: #555;
+        }
+
+        .fee-result-row:last-of-type {
+            border-bottom: none;
+        }
+
+        .fee-result-row span:last-child {
+            font-weight: 600;
+            color: #2c3e50;
+            direction: ltr;
+            text-align: left;
+        }
+
+        .fee-final-dark-box {
+            margin-top: 14px;
+            padding: 20px;
+            background-color: #23468c;
+            border-radius: 12px;
+            text-align: center;
+            box-shadow: 0 4px 15px rgba(35, 70, 140, 0.3);
+        }
+
+        .fee-final-dark-box .label {
+            font-size: 0.9rem;
+            color: #cbd5e1;
+            margin-bottom: 8px;
+        }
+
+        .fee-final-dark-box .value {
+            font-size: 1.8rem;
+            font-weight: 800;
+            color: #fce883;
+            direction: ltr;
+        }
+
+        .fee-final-dark-box .value .currency {
+            font-size: 1rem;
+            font-weight: 400;
+            color: #fce883;
+            direction: rtl;
+        }
+
+        .fee-note-box {
+            display: none;
+            margin-top: 12px;
+            padding: 10px 14px;
+            background: #fff3cd;
+            border-radius: 8px;
+            font-size: 0.8rem;
+            color: #856404;
+            text-align: center;
+        }
+
+        .fee-note-box.show {
+            display: block;
+        }
+
+        .fee-error-msg {
+            color: #e74c3c;
+            font-size: 0.82rem;
+            margin-top: 6px;
+            display: none;
+        }
+
+        .fee-error-msg.show {
+            display: block;
+        }
+
+        .fee-details {
+            margin-top: 20px;
+            font-size: 0.75rem;
+            color: #7f8c8d;
+            line-height: 1.8;
+        }
+
+        .fee-details summary {
+            cursor: pointer;
+            font-weight: 600;
+            color: #667eea;
+        }
+
+        .fee-details ul {
+            padding-right: 18px;
+            margin: 8px 0 0 0;
+        }
+
+        /* =========================================================
+           استایل‌های صفحه محاسبه افت قیمت (تم آبی)
+           ========================================================= */
+        .depreciation-page {
+            background-color: #f2f6fa;
+        }
+
+        .depreciation-header {
+            background-color: #23468c;
+        }
+
+        .depreciation-container {
+            background-color: #fff;
+            border-radius: 12px;
+            box-shadow: 0 8px 24px rgba(0, 0, 0, 0.1);
+            padding: 25px;
+            width: 100%;
+            max-width: 500px;
+            margin: 0 auto;
+        }
+
+        .depreciation-container h2 {
+            text-align: center;
+            color: #1f447a;
+            margin-bottom: 25px;
+            border-bottom: 2px solid #3b5f8e;
+            padding-bottom: 10px;
+            font-size: 20px;
+        }
+
+        .form-group {
+            margin-bottom: 15px;
+        }
+
+        .form-group label {
+            display: block;
+            margin-bottom: 8px;
+            font-weight: bold;
+            color: #1f447a;
+            font-size: 15px;
+        }
+
+        .form-group input[type="text"], 
+        .form-group input[type="number"], 
+        .form-group select {
+            width: 100%;
+            padding: 12px;
+            border: 1px solid #b8c7d9;
+            border-radius: 8px;
+            box-sizing: border-box;
+            font-family: inherit;
+            font-size: 14px;
+            transition: border-color 0.3s;
+            background-color: #fff;
+            color: #333;
+            direction: ltr;
+        }
+
+        .form-group select {
+            direction: rtl;
+        }
+
+        .form-group input[type="number"]:focus, 
+        .form-group input[type="text"]:focus,
+        .form-group select:focus {
+            border-color: #23468c;
+            outline: none;
+            box-shadow: 0 0 0 3px rgba(35, 70, 140, 0.1);
+        }
+
+        .result-box {
+            margin-top: 25px;
+            padding: 20px;
+            background-color: #eaf0f8;
+            border: 2px dashed #23468c;
+            border-radius: 8px;
+            text-align: center;
+        }
+
+        .result-row {
+            display: flex;
+            justify-content: space-between;
+            margin-bottom: 10px;
+            font-size: 14px;
+            color: #5a7184;
+        }
+
+        .result-row span:last-child {
+            font-weight: bold;
+            color: #23468c;
+        }
+
+        .result-final {
+            font-size: 18px;
+            font-weight: bold;
+            color: #1f447a;
+            margin-top: 15px;
+            padding-top: 15px;
+            border-top: 1px solid #b8c7d9;
+        }
+
+        .error-msg {
+            color: #e74c3c;
+            font-size: 13px;
+            margin-top: 5px;
+            display: none;
+        }
+
+        /* =========================================================
+           مدال‌های PDF و مواد
+           ========================================================= */
+        .modal-page {
+            position: fixed;
+            top: 0;
+            left: 0;
+            right: 0;
+            bottom: 0;
+            z-index: 3000;
+            display: none;
+            flex-direction: column;
+            background-color: #fff;
+            animation: fadeIn 0.3s ease-out;
+        }
+
+        .modal-page.active {
+            display: flex;
+        }
+
+        .modal-page-header {
+            background-color: #23468c;
+            color: white;
+            padding: 15px 20px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            box-shadow: 0 2px 10px rgba(0,0,0,0.1);
+            flex-shrink: 0;
+        }
+
+        .modal-page-title {
+            font-size: 18px;
+            font-weight: bold;
+            flex-grow: 1;
+            text-align: center;
+        }
+
+        .modal-page-close {
+            background-color: rgba(255,255,255,0.2);
+            border: none;
+            color: white;
+            width: 35px;
+            height: 35px;
+            border-radius: 50%;
+            font-size: 20px;
+            cursor: pointer;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            transition: background-color 0.2s;
+            flex-shrink: 0;
+        }
+
+        .modal-page-close:hover {
+            background-color: rgba(255,255,255,0.4);
+        }
+
+        .modal-page-body {
+            flex-grow: 1;
+            overflow-y: auto;
+            padding: 20px;
+            background-color: #f8fafd;
+        }
+
+        .modal-page-body iframe {
+            width: 100%;
+            height: 100%;
+            border: none;
+            border-radius: 10px;
+            background-color: #fff;
+        }
+
+        .modal-page-body .article-wrapper {
+            max-width: 800px;
+            margin: 0 auto;
+            background-color: #fff;
+            border-radius: 15px;
+            padding: 25px;
+            box-shadow: 0 4px 15px rgba(0,0,0,0.05);
+        }
+
+        .article-section {
+            margin-bottom: 30px;
+        }
+
+        .article-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 20px;
+            border-bottom: 1px solid #eee;
+            padding-bottom: 15px;
+        }
+
+        .article-title {
+            font-size: 24px;
+            font-weight: 900;
+            color: #23468c;
+            white-space: nowrap;
+            margin-left: 15px;
+        }
+
+        .article-badge {
+            background-color: #e6ecf5;
+            color: #23468c;
+            padding: 10px 20px;
+            border-radius: 8px;
+            font-size: 16px;
+            font-weight: bold;
+            text-align: center;
+            flex-grow: 1;
+        }
+
+        .article-body {
+            font-size: 16px;
+            line-height: 1.9;
+            color: #333;
+            text-align: justify;
+        }
+
+        .article-text {
+            margin-bottom: 20px;
+            font-weight: bold;
+        }
+
+        .article-list {
+            list-style-type: none;
+            padding-right: 10px;
+            margin-bottom: 20px;
+        }
+
+        .article-list > li {
+            margin-bottom: 15px;
+            display: flex;
+            align-items: flex-start;
+        }
+
+        .article-list > li > span.num {
+            margin-left: 10px;
+            font-weight: bold;
+            color: #23468c;
+            flex-shrink: 0;
+        }
+
+        .article-list > li > div.content {
+            flex-grow: 1;
+        }
+
+        .note-box {
+            background-color: #f8f9fa;
+            border-radius: 12px;
+            padding: 20px;
+            margin-bottom: 15px;
+            line-height: 1.8;
+            border: 1px solid #eef0f2;
+        }
+
+        .note-title {
+            color: #6c2c48;
+            font-weight: 900;
+            font-size: 17px;
+            margin-left: 5px;
+        }
+
+        .sub-list {
+            list-style-type: none;
+            padding-right: 15px;
+            margin-top: 15px;
+        }
+
+        .sub-list > li {
+            margin-bottom: 15px;
+            position: relative;
+            padding-right: 15px;
+            line-height: 1.8;
+        }
+
+        .sub-list > li::before {
+            content: "•";
+            position: absolute;
+            right: 0;
+            color: #23468c;
+            font-weight: bold;
+        }
+
+        @media (max-width: 650px) {
+            .cards-grid {
+                grid-template-columns: 1fr;
+            }
+            .header-title {
+                font-size: 20px;
+            }
+            .header-banner {
+                padding: 40px 20px;
+            }
+            .card {
+                padding: 25px 20px;
+            }
+            .article-header {
+                flex-direction: column;
+                align-items: stretch;
+                gap: 15px;
+            }
+            .article-title {
+                margin-left: 0;
+                text-align: center;
+            }
+            
+            .speed-calc-module-container {
+                padding: 20px;
+            }
+            .speed-calc-module-container .row {
+                flex-direction: column;
+                gap: 16px;
+            }
+            
+            .depreciation-container {
+                padding: 15px;
+            }
+            .fee-container {
+                padding: 20px;
+            }
+            .ejrat-container {
+                padding: 15px;
+            }
+        }
+    </style>
+</head>
+<body>
+
+    <div class="container">
+        
+        <div class="header-banner">
+            <div class="header-title">اصول و فرمول های محاسبات کارشناسی</div>
+        </div>
+
+        <div class="cards-grid">
+            
+            <div class="card" onclick="openEjratPage()">
+                <span class="card-title">محاسبه اجرت المثل</span>
+                <div class="card-icon">🏛️</div>
+            </div>
+
+            <div class="card" onclick="openDepreciationPage()">
+                <span class="card-title">محاسبه افت قیمت وسیله نقلیه</span>
+                <div class="card-icon">📄</div>
+            </div>
+
+            <div class="card" onclick="openSpeedPage()">
+                <span class="card-title">محاسبه سرعت در کارشناسی تصادفات</span>
+                <div class="card-icon">⚙️</div>
+            </div>
+
+            <div class="card" onclick="openGuidelinesPage()">
+                <span class="card-title">دستورالعمل های کارشناسی</span>
+                <div class="card-icon">📝</div>
+            </div>
+
+            <div class="card" onclick="openFeePage()">
+                <span class="card-title">محاسبه دستمزد کارشناسی</span>
+                <div class="card-icon">💰</div>
+            </div>
+
+        </div>
+
+    </div>
+
+    <!-- ==================== صفحه محاسبه اجرت المثل ==================== -->
+    <div class="full-page-section ejrat-page" id="ejrat-section">
+        <div class="full-page-inner">
+            <div class="page-header ejrat-header">
+                <div class="page-header-back" onclick="closeEjratPage()">→</div>
+                <div class="page-header-title">محاسبه اجرت المثل</div>
+                <div style="width: 24px;"></div>
+            </div>
+
+            <div class="ejrat-container">
+                <h2>محاسبه‌گر اجرت المثل خودرو</h2>
+
+                <div class="ejrat-form-group">
+                    <label for="carValue">ارزش روز خودرو (تومان):</label>
+                    <input type="text" id="carValue" placeholder="مثلاً 500,000,000" value="" inputmode="numeric" oninput="handleEjratInput(this)">
+                    <div class="ejrat-hint">ارزش خودرو در زمان توقف را به تومان وارد کنید.</div>
+                </div>
+
+                <div class="ejrat-form-group">
+                    <label>نوع خودرو (برای تعیین درصد افت):</label>
+                    
+                    <div class="ejrat-rate-checkboxes">
+                        <label class="ejrat-rate-checkbox-item" id="rateItem1">
+                            <input type="checkbox" id="chkRatePassenger" onchange="selectRate('passenger', 0.03)">
+                            سواری و پیکاپ
+                        </label>
+                        <label class="ejrat-rate-checkbox-item" id="rateItem2">
+                            <input type="checkbox" id="chkRateTaxi" onchange="selectRate('taxi', 0.05)">
+                            تاکسی، وانت، ون
+                        </label>
+                        <label class="ejrat-rate-checkbox-item" id="rateItem3">
+                            <input type="checkbox" id="chkRateHeavy" onchange="selectRate('heavy', 0.05)">
+                            سنگین و نیمه سنگین باری/مسافری
+                        </label>
+                    </div>
+                </div>
+
+                <div class="ejrat-form-group">
+                    <label for="daysStopped">تعداد روزهای توقف (تعمیر/توقیف):</label>
+                    <input type="number" id="daysStopped" placeholder="مثلاً 30" step="1" value="" oninput="calculateEjrat()">
+                </div>
+
+                <div class="ejrat-result-box">
+                    <div class="ejrat-result-row">
+                        <span>ارزش روز خودرو:</span>
+                        <span id="ejratCarValueDisplay">—</span>
+                    </div>
+                    <div class="ejrat-result-row">
+                        <span>نوع خودرو (درصد افت):</span>
+                        <span id="ejratRateDisplay">—</span>
+                    </div>
+                    <div class="ejrat-result-row">
+                        <span>تعداد روز:</span>
+                        <span id="ejratDaysDisplay">—</span>
+                    </div>
+                    <div class="ejrat-result-final">
+                        مبلغ اجرت المثل:
+                        <span class="value" id="ejratFinalValue">۰ تومان</span>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- ==================== صفحه محاسبه افت قیمت ==================== -->
+    <div class="full-page-section depreciation-page" id="depreciation-section">
+        <div class="full-page-inner">
+            <div class="page-header depreciation-header">
+                <div class="page-header-back" onclick="closeDepreciationPage()">→</div>
+                <div class="page-header-title">محاسبه افت قیمت خودرو</div>
+                <div style="width: 24px;"></div>
+            </div>
+
+            <div class="depreciation-container">
+                <h2>محاسبه‌گر افت قیمت خودرو</h2>
+
+                <div class="form-group">
+                    <label for="carPrice">قیمت خودرو (تومان):</label>
+                    <input type="text" id="carPrice" placeholder="قیمت خودرو را وارد کنید..." value="" inputmode="numeric" oninput="handleDepreciationInput(this)">
+                    <div id="priceError" class="error-msg">لطفاً قیمت معتبر وارد کنید.</div>
+                </div>
+
+                <div class="form-group">
+                    <label for="part">قطعه آسیب‌دیده:</label>
+                    <select id="part" onchange="calculateDepreciation()">
+                        <option value="" disabled selected>انتخاب کنید...</option>
+                        <option value="1">سقف</option>
+                        <option value="2">کلاف</option>
+                        <option value="3">ستون</option>
+                        <option value="4">درب موتور</option>
+                        <option value="5">سینی جلو</option>
+                        <option value="6">شاسی جلو</option>
+                        <option value="7">گلگیر جلو</option>
+                        <option value="8">درب جلو</option>
+                        <option value="9">درب عقب</option>
+                        <option value="10">رکاب</option>
+                        <option value="11">گلگیر عقب</option>
+                        <option value="12">درب صندوق</option>
+                        <option value="13">سینی عقب</option>
+                        <option value="14">سینی کف صندوق</option>
+                        <option value="15">شاسی عقب</option>
+                        <option value="16">کف اتاق</option>
+                        <option value="17">بلوک سیلندر</option>
+                    </select>
+                </div>
+
+                <div class="form-group">
+                    <label for="damageSeverity">شدت خسارت:</label>
+                    <select id="damageSeverity" onchange="calculateDepreciation()">
+                        <option value="" disabled selected>انتخاب کنید...</option>
+                        <option value="0">جزئی</option>
+                        <option value="1">متوسط</option>
+                        <option value="2">شدید</option>
+                    </select>
+                </div>
+
+                <div class="form-group">
+                    <label for="carAge">سن خودرو (مدل):</label>
+                    <select id="carAge" onchange="calculateDepreciation()">
+                        <option value="" disabled selected>انتخاب کنید...</option>
+                        <option value="3">مدل سال (0 سال)</option>
+                        <option value="2.9">تا یک سال پایین‌تر (1 سال)</option>
+                        <option value="2.8">تا دو سال پایین‌تر (2 سال)</option>
+                        <option value="2.7">تا سه سال پایین‌تر (3 سال)</option>
+                        <option value="2.6">تا چهار سال پایین‌تر (4 سال)</option>
+                        <option value="2.5">تا پنج سال پایین‌تر (5 سال)</option>
+                        <option value="2.4">تا شش سال پایین‌تر (6 سال)</option>
+                        <option value="2.3">تا هفت سال پایین‌تر (7 سال)</option>
+                        <option value="2.2">تا هشت سال پایین‌تر (8 سال)</option>
+                        <option value="2.1">تا نه سال پایین‌تر (9 سال)</option>
+                        <option value="2.05">تا ده سال پایین‌تر (10 سال)</option>
+                        <option value="2.03">بیش از ده سال</option>
+                    </select>
+                </div>
+
+                <div class="result-box">
+                    <div class="result-row">
+                        <span>ضریب تصادف:</span>
+                        <span id="factorDamage">-</span>
+                    </div>
+                    <div class="result-row">
+                        <span>ضریب سن:</span>
+                        <span id="factorAge">-</span>
+                    </div>
+                    <div class="result-row">
+                        <span>ضریب ثابت:</span>
+                        <span>400</span>
+                    </div>
+                    <div class="result-final">
+                        مبلغ افت قیمت: <br>
+                        <span id="depreciationValue">0</span> تومان
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- ==================== صفحه محاسبه سرعت ==================== -->
+    <div class="full-page-section speed-calc-page" id="speed-calc-section">
+        <div class="full-page-inner">
+            <div class="page-header speed-header">
+                <div class="page-header-back" onclick="closeSpeedPage()">→</div>
+                <div class="page-header-title">محاسبه سرعت خودرو</div>
+                <div style="width: 24px;"></div>
+            </div>
+
+            <div class="speed-calc-module-container">
+                <div class="speed-dark-banner">
+                    <h2>محاسبه‌گر جامع سرعت خودرو</h2>
+                    <div class="subtitle">خط ترمز + پرتاب شیشه + پارامترهای خودرو</div>
+                </div>
+
+                <div class="section-title">۱) اطلاعات جاده</div>
+
+                <div class="form-group">
+                    <label for="surface">نوع جاده و شرایط سطح:</label>
+                    <select id="surface" onchange="calculateSpeed()">
+                        <option value="" disabled selected>انتخاب کنید...</option>
+                        <option value="0.8">آسفالت خشک (ضریب اصطکاک ۰.۸)</option>
+                        <option value="0.5">آسفالت خیس (ضریب اصطکاک ۰.۵)</option>
+                        <option value="0.3">برفی (ضریب اصطکاک ۰.۳)</option>
+                        <option value="0.15">یخی (ضریب اصطکاک ۰.۱۵)</option>
+                    </select>
+                </div>
+
+                <div class="row">
+                    <div class="form-group">
+                        <label for="skidMark">مسافت خط ترمز (متر):</label>
+                        <input type="number" id="skidMark" min="0" step="0.1" placeholder="مثلاً ۳۰" value="" oninput="calculateSpeed()">
+                    </div>
+                    <div class="form-group">
+                        <label for="slope">درصد شیب جاده (٪):</label>
+                        <input type="number" id="slope" step="0.1" placeholder="۰ برای مسطح" value="" oninput="calculateSpeed()">
+                        <div class="checkbox-group" style="margin-top: 8px;">
+                            <label class="checkbox-item">
+                                <input type="radio" name="slopeType" value="uphill" onchange="calculateSpeed()">
+                                سربالایی
+                            </label>
+                            <label class="checkbox-item">
+                                <input type="radio" name="slopeType" value="downhill" onchange="calculateSpeed()">
+                                سرپایینی
+                            </label>
+                        </div>
+                    </div>
+                </div>
+                <div class="hint" style="margin-bottom:15px;">درصد شیب را وارد کرده و نوع آن (سربالایی یا سرپایینی) را انتخاب کنید. مسطح = ۰</div>
+
+                <div class="section-title">۲) مشخصات خودرو و لاستیک</div>
+
+                <div class="form-group">
+                    <label>سیستم ترمز:</label>
+                    <div class="checkbox-group">
+                        <label class="checkbox-item">
+                            <input type="radio" name="abs" value="1" onchange="calculateSpeed()">
+                            مجهز به ABS
+                        </label>
+                        <label class="checkbox-item">
+                            <input type="radio" name="abs" value="0" onchange="calculateSpeed()">
+                            فاقد ABS
+                        </label>
+                    </div>
+                </div>
+
+                <div class="form-group">
+                    <label for="tire">وضعیت لاستیک:</label>
+                    <select id="tire" onchange="calculateSpeed()">
+                        <option value="" disabled selected>انتخاب کنید...</option>
+                        <option value="1.0">سالم (ضریب اصلاحی ۱.۰)</option>
+                        <option value="0.85">فرسوده (ضریب اصلاحی ۰.۸۵)</option>
+                        <option value="0.7">لاستیک زمستانی (ضریب اصلاحی ۰.۷۰)</option>
+                    </select>
+                </div>
+
+                <div class="form-group">
+                    <label for="reactionTime">زمان واکنش راننده (ثانیه):</label>
+                    <input type="number" id="reactionTime" min="0" step="0.1" placeholder="مثلاً 1" value="" oninput="calculateSpeed()">
+                    <div class="hint">زمان بین مشاهده خطر تا فشردن ترمز (معمولاً ۱ تا ۱.۵ ثانیه).</div>
+                </div>
+
+                <div class="section-title">۳) اطلاعات پرتاب شیشه (اختیاری)</div>
+
+                <div class="row" style="margin-bottom:10px;">
+                    <div class="form-group">
+                        <label for="launchDistance">مسافت پرتاب افقی (متر):</label>
+                        <input type="number" id="launchDistance" min="0" step="0.1" placeholder="در صورت وجود" value="" oninput="calculateSpeed()">
+                    </div>
+                    <div class="form-group">
+                        <label for="launchHeight">ارتفاع پرتاب (متر):</label>
+                        <input type="number" id="launchHeight" min="0.1" step="0.1" placeholder="مثلاً 1" value="" oninput="calculateSpeed()">
+                    </div>
+                </div>
+                <div class="hint" style="margin-bottom:15px;">ارتفاع پرتاب معمولاً بین ۱ تا ۱.۵ متر (ارتفاع شیشه از سطح زمین).</div>
+
+                <div id="speedErrorMsg" class="error-msg"></div>
+
+                <div class="result-box">
+                    <div class="result-final">
+                        <div class="label">سرعت خودرو در لحظه شروع ترمز (خط ترمز)</div>
+                        <div class="value">
+                            <span id="speedKmh">۰</span> <span class="unit">کیلومتر بر ساعت</span>
+                        </div>
+                    </div>
+                    <div class="result-row">
+                        <span>سرعت بر حسب متر بر ثانیه:</span>
+                        <span><span id="speedMs">۰</span> m/s</span>
+                    </div>
+                    <div class="result-row">
+                        <span>ضریب اصطکاک موثر:</span>
+                        <span><span id="effectiveMu">۰</span></span>
+                    </div>
+                    <div class="result-row">
+                        <span>مسافت طی‌شده در زمان واکنش:</span>
+                        <span><span id="reactionDist">۰</span> متر</span>
+                    </div>
+                    <div class="result-row">
+                        <span>مسافت کل توقف (واکنش + ترمز):</span>
+                        <span><span id="totalDist">۰</span> متر</span>
+                    </div>
+
+                    <div id="launchSection" style="display:none;">
+                        <div class="result-sub-title">تخمین سرعت از پرتاب شیشه (مقایسه‌ای):</div>
+                        <div class="result-row">
+                            <span>سرعت تخمینی از پرتابه:</span>
+                            <span><span id="launchSpeedKmh">—</span> km/h</span>
+                        </div>
+                        <div class="result-row">
+                            <span>اختلاف با نتیجه خط ترمز:</span>
+                            <span><span id="launchDiff">—</span> km/h</span>
+                        </div>
+                    </div>
+                </div>
+
+                <details>
+                    <summary>مبنای محاسبه فیزیکی</summary>
+                    <ul>
+                        <li><strong>خط ترمز:</strong> V = √(2 × g × d × (μ_eff × cosθ - sinθ))</li>
+                        <li><strong>ضریب اصطکاک موثر:</strong> μ_eff = μ_جاده × ضریب_لاستیک × ضریب_ABS</li>
+                        <li>ABS ضریب اصطکاک را حدود ۱۰٪ بهبود می‌دهد (ضریب ۱.۱). فاقد ABS ضریب ۱.۰.</li>
+                        <li>لاستیک سالم ۱.۰، فرسوده ۰.۸۵، لاستیک زمستانی ۰.۷۰.</li>
+                        <li><strong>پرتاب شیشه:</strong> V = d × √(g / (2 × h)) — حرکت پرتابه افقی</li>
+                        <li>پرتاب شیشه تنها یک تخمین کمکی است و به عواملی مانند زاویه برخورد و آیرودینامیک بستگی دارد.</li>
+                    </ul>
+                </details>
+            </div>
+        </div>
+    </div>
+
+    <!-- ==================== صفحه دستورالعمل‌های کارشناسی ==================== -->
+    <div class="full-page-section guidelines-page" id="guidelines-section">
+        <div class="full-page-inner">
+            <div class="page-header guidelines-header">
+                <div class="page-header-back" onclick="closeGuidelinesPage()">→</div>
+                <div class="page-header-title">دستورالعمل های کارشناسی</div>
+                <div style="width: 24px;"></div>
+            </div>
+
+            <div class="guidelines-list">
+                <div class="guidelines-item" onclick="openPdfPage()">
+                    <span class="guidelines-item-text">
+                        <span class="guidelines-item-icon">📥</span>
+                        کلیه دستورالعمل های کارشناسی (PDF)
+                    </span>
+                </div>
+                <div class="guidelines-item" onclick="openArticlesPage()">
+                    <span class="guidelines-item-text">
+                        <span class="guidelines-item-icon">📖</span>
+                        دستورالعمل حوزه وسایل نقلیه (مواد ۳۱ و ۳۲)
+                    </span>
+                </div>
+                <!-- آیتم جدید: دستورالعمل بیمه در حوزه محاسبه افت قیمت -->
+                <a href="https://B2n.ir/bz6268" target="_blank" rel="noopener noreferrer" class="guidelines-item">
+                    <span class="guidelines-item-text">
+                        <span class="guidelines-item-icon">🛡️</span>
+                        دستورالعمل بیمه در حوزه محاسبه افت قیمت
+                    </span>
+                </a>
+            </div>
+        </div>
+    </div>
+
+    <!-- ==================== صفحه محاسبه دستمزد کارشناسی ==================== -->
+    <div class="full-page-section fee-calc-page" id="fee-calc-section">
+        <div class="full-page-inner">
+            <div class="page-header fee-header">
+                <div class="page-header-back" onclick="closeFeePage()">←</div>
+                <div class="page-header-title">محاسبه تعرفه</div>
+                <div style="width: 24px;"></div>
+            </div>
+
+            <div class="fee-container">
+                <div class="fee-dark-banner">
+                    <h2>محاسبه‌گر جامع دستمزد کارشناسی</h2>
+                    <div class="fee-subtitle">بر اساس تعرفه مصوب ۱۴۰۵ (ماده ۱۱ و ماده ۳۱) - به تومان</div>
+                </div>
+
+                <div class="fee-section-title">۱) ارزیابی ارزش موضوع (ماده ۱۱)</div>
+
+                <div class="fee-form-group">
+                    <label for="baseValue">ارزش موضوع کارشناسی (تومان):</label>
+                    <input type="text" id="baseValue" placeholder="مبلغ را وارد کنید..." value="" inputmode="numeric" oninput="handleInput(this)">
+                    <div class="fee-hint">در صورت نیاز به ارزیابی، مبلغ را به تومان وارد کنید. در غیر این صورت خالی بگذارید.</div>
+                    <div id="feeErrorMsg" class="fee-error-msg">لطفاً یک مبلغ معتبر وارد کنید.</div>
+                </div>
+
+                <div class="fee-checkbox-group" style="margin-bottom: 20px;">
+                    <label class="fee-checkbox-item highlight">
+                        <input type="checkbox" id="chkPanel" onchange="calculateFee()">
+                        هیات کارشناسی (۳۰٪ تخفیف - حداقل ۲,۰۰۰,۰۰۰ تومان)
+                    </label>
+                </div>
+
+                <div class="fee-section-title">۲) موضوعات تخصصی خودرو (ماده ۳۱)</div>
+
+                <div class="fee-form-group">
+                    <label>موضوعات درخواستی (می‌توانید چند مورد انتخاب کنید):</label>
+                    <div class="fee-checkbox-group">
+                        <label class="fee-checkbox-item">
+                            <input type="checkbox" id="chkOriginality" onchange="calculateFee()">
+                            تعیین اصالت خودرو
+                        </label>
+                        <label class="fee-checkbox-item">
+                            <input type="checkbox" id="chkAccident" onchange="calculateFee()">
+                            تعیین علت تصادف و مقصر
+                        </label>
+                        <label class="fee-checkbox-item">
+                            <input type="checkbox" id="chkTonnage" onchange="calculateFee()">
+                            تعیین تناژ و مدل
+                        </label>
+                    </div>
+                    <div class="fee-hint">هر مورد به تنهایی ۲,۰۰۰,۰۰۰ تومان. انتخاب همزمان هر سه مورد، سقف ۳,۰۰۰,۰۰۰ تومان.</div>
+                </div>
+
+                <div class="fee-result-box">
+                    <div class="fee-result-row">
+                        <span>دستمزد ارزیابی (ماده ۱۱):</span>
+                        <span id="baseFee">—</span>
+                    </div>
+                    <div class="fee-result-row">
+                        <span>دستمزد موضوعات خودرو (ماده ۳۱):</span>
+                        <span id="vehicleFee">—</span>
+                    </div>
+                    <div class="fee-result-row" id="discountRow" style="display: none; color: #e74c3c;">
+                        <span>تخفیف هیات کارشناسی (۳۰٪):</span>
+                        <span id="discountAmount">—</span>
+                    </div>
+                    <div class="fee-result-row">
+                        <span>وضعیت سقف:</span>
+                        <span id="capStatus">—</span>
+                    </div>
+                </div>
+
+                <div class="fee-final-dark-box">
+                    <div class="label">دستمزد نهایی (پیش از مالیات و مأموریت)</div>
+                    <div class="value"><span id="finalFee">۰</span> <span class="currency">تومان</span></div>
+                </div>
+
+                <div id="feeCapNote" class="fee-note-box">سقف تعرفه اعمال شد.</div>
+                <div id="feeMinNote" class="fee-note-box" style="background: #d4edda; color: #155724;">حداقل دستمزد هیات کارشناسی (۲,۰۰۰,۰۰۰ تومان) اعمال شد.</div>
+
+                <details class="fee-details">
+                    <summary>مبنای محاسبه (تعرفه ۱۴۰۵)</summary>
+                    <ul>
+                        <li><strong>ماده ۱۱:</strong> ارزیابی پلکانی (مقطوع ۲ میلیون برای تا ۵۰ میلیون، سپس درصدهای پلکانی)</li>
+                        <li><strong>ماده ۳۱:</strong> تعیین اصالت، علت تصادف و مقصر، تناژ و مدل: هر کدام ۲,۰۰۰,۰۰۰ تومان</li>
+                        <li><strong>تبصره ۱ ماده ۳۱:</strong> اگر هر سه موضوع همزمان برای یک خودرو درخواست شود، سقف دستمزد ۳,۰۰۰,۰۰۰ تومان است.</li>
+                        <li><strong>هیات کارشناسی:</strong> در صورت انتخاب، ۳۰٪ از کل دستمزد کسر می‌شود (حداقل ۲,۰۰۰,۰۰۰ تومان).</li>
+                    </ul>
+                </details>
+            </div>
+        </div>
+    </div>
+
+    <!-- ==================== صفحه تمام صفحه PDF ==================== -->
+    <div class="modal-page" id="pdf-page">
+        <div class="modal-page-header">
+            <div class="modal-page-title">کلیه دستورالعمل های کارشناسی (PDF)</div>
+            <button class="modal-page-close" onclick="closePdfPage()">✕</button>
+        </div>
+        <div class="modal-page-body">
+            <iframe src="https://static.accpress.com/file/@ACCPress574.pdf" title="دستورالعمل های کارشناسی"></iframe>
+        </div>
+    </div>
+
+    <!-- ==================== صفحه تمام صفحه مواد ۳۱ و ۳۲ ==================== -->
+    <div class="modal-page" id="articles-page">
+        <div class="modal-page-header">
+            <div class="modal-page-title">دستورالعمل حوزه وسایل نقلیه (مواد ۳۱ و ۳۲)</div>
+            <button class="modal-page-close" onclick="closeArticlesPage()">✕</button>
+        </div>
+        <div class="modal-page-body">
+            <div class="article-wrapper">
+                
+                <div class="article-section">
+                    <div class="article-header">
+                        <div class="article-title">ماده ۳۱</div>
+                        <div class="article-badge">وسایل نقلیه موتوری زمینی</div>
+                    </div>
+
+                    <div class="article-body">
+                        <div class="article-text">
+                            دستمزد کارشناسی وسایل نقلیه موتوری زمینی به شرح ذیل است:
+                        </div>
+
+                        <ul class="article-list">
+                            <li>
+                                <span class="num">۱.</span>
+                                <div class="content">رسیدگی به اصالت خودرو ۲۰,۰۰۰,۰۰۰ ریال، در صورتی که موضوع کارشناسی صرفاً همین موضوع باشد. در غیر این صورت تعرفه این بند مستهلک در سایر بندها بوده و دستمزد جداگانه پرداخت نمی‌شود؛</div>
+                            </li>
+                            <li>
+                                <span class="num">۲.</span>
+                                <div class="content">رسیدگی و تعیین علت تصادف و مقصر یا مقصران، ۲۰,۰۰۰,۰۰۰ ریال؛</div>
+                            </li>
+                            <li>
+                                <span class="num">۳.</span>
+                                <div class="content">اظهارنظر فنی تعیین تنازع و مدل، ۲۰,۰۰۰,۰۰۰ ریال.</div>
+                            </li>
+                        </ul>
+
+                        <div class="note-box">
+                            <span class="note-title">تبصره ۱:</span> 
+                            در صورتی که تعیین اصالت، تنازع، مدل، علت تصادف و مقصر یا مقصران و سایر موضوعات کارشناسی به جز میزان خسارت همگی مربوط به یک خودرو باشد، حداکثر دستمزد ۳۰,۰۰۰,۰۰۰ ریال است.
+                        </div>
+
+                        <div class="note-box">
+                            <span class="note-title">تبصره ۲:</span> 
+                            ارزیابی و تعیین خسارت وسایل نقلیه موتوری زمینی طبق ماده ۱۱ این تعرفه می‌باشد.
+                        </div>
+
+                        <div class="note-box">
+                            <span class="note-title">تبصره ۳:</span> 
+                            دستمزد کارشناسی برای هر خودرو جداگانه محاسبه و حداکثر دستمزد دریافتی در مجموع بندها و تبصره‌های فوق ۷۰,۰۰۰,۰۰۰ ریال می‌باشد.
+                        </div>
+                    </div>
+                </div>
+
+                <hr style="border: 0; border-top: 1px dashed #ccc; margin: 30px 0;">
+
+                <div class="article-section">
+                    <div class="article-header">
+                        <div class="article-title">ماده ۳۲</div>
+                        <div class="article-badge">وسایل نقلیه دریایی، غواصی و حمل و نقل</div>
+                    </div>
+
+                    <div class="article-body">
+                        <div class="article-text">
+                            تعرفه دستمزد وسایل نقلیه دریایی و غواصی و رشته امور حمل و نقل:
+                        </div>
+
+                        <ul class="article-list">
+                            <li>
+                                <span class="num">۱.</span>
+                                <div class="content">برای دعاوی مربوط به حمل و نقل (مسئولیت صادرکننده اسناد حمل) با توجه به مبلغ خواسته مطابق ماده ۱۱ است.</div>
+                            </li>
+                            <li>
+                                <span class="num">۲.</span>
+                                <div class="content">تعیین ارزش وسایل نقلیه آبی بر اساس ماده ۱۱ این تعرفه است.</div>
+                            </li>
+                            <li>
+                                <span class="num">۳.</span>
+                                <div class="content">
+                                    تعیین علت در تصادم دریایی یا تصادم در آب‌های داخلی به شرح زیر می‌باشد:
+                                    <ul class="sub-list">
+                                        <li>الف- در صورت تصادم بین قایق‌های تفریحی و مسافربری در آب‌های داخلی: در هر مورد ۲۰,۰۰۰,۰۰۰ ریال؛</li>
+                                        <li>
+                                            ب- در صورت تصادم بین دو یا چند فروند شناور در دریا:
+                                            <ul style="list-style-type: none; padding-right: 20px; margin-top: 10px; color: #444;">
+                                                <li style="margin-bottom: 10px;">برای شناورهای با ظرفیت بار کمتر از ۵۰۰ تن (ظرفیت ناخالص یا Gt)، مبلغ ۳۵,۰۰۰,۰۰۰ ریال در هر مورد؛</li>
+                                                <li>برای شناورهای با ظرفیت بار بالاتر از ۵۰۰ تن (ظرفیت ناخالص یا Gt)، مبلغ ۷۰,۰۰۰,۰۰۰ ریال در هر مورد؛</li>
+                                            </ul>
+                                        </li>
+                                    </ul>
+                                </div>
+                            </li>
+                            <li>
+                                <span class="num">۴.</span>
+                                <div class="content">در مورد غواصی و عملیات زیرآبی، ماده ۹ این تعرفه ملاک عمل خواهد بود.</div>
+                            </li>
+                        </ul>
+
+                        <div class="note-box">
+                            <span class="note-title">تبصره ۱:</span> 
+                            در صورت نیاز به استفاده از لوازم و وسایل خاص، هزینه تهیه و اجاره لوازم به‌طور مجزا پرداخت می‌شود.
+                        </div>
+
+                        <div class="note-box">
+                            <span class="note-title">تبصره ۲:</span> 
+                            دستمزد تعیین خسارت و ارزیابی‌های وسایل نقلیه هوایی، ریلی و زمینی برابر ماده ۱۱ این تعرفه خواهد بود.
+                        </div>
+
+                        <div class="note-box">
+                            <span class="note-title">تبصره ۳:</span> 
+                            در صورت نیاز به استفاده از لوازم و وسایل خاص، هزینه تهیه و اجاره لوازم به‌طور مجزا پرداخت می‌شود.
+                        </div>
+                    </div>
+                </div>
+
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // =========================================================
+        // ماژول محاسبه اجرت المثل
+        // =========================================================
+        function formatFaNumber(num) {
+            return num.toLocaleString('fa-IR');
+        }
+
+        function handleEjratInput(input) {
+            let rawValue = input.value.replace(/[^\d]/g, '');
+            if (rawValue === '') {
+                input.value = '';
+            } else {
+                const numberValue = parseInt(rawValue, 10);
+                input.value = numberValue.toLocaleString('en-US'); 
+            }
+            calculateEjrat();
+        }
+
+        let currentRateValue = 0;
+
+        function selectRate(type, rateValue) {
+            const chkPassenger = document.getElementById('chkRatePassenger');
+            const chkTaxi = document.getElementById('chkRateTaxi');
+            const chkHeavy = document.getElementById('chkRateHeavy');
+            
+            const item1 = document.getElementById('rateItem1');
+            const item2 = document.getElementById('rateItem2');
+            const item3 = document.getElementById('rateItem3');
+
+            if (type === 'passenger' && chkPassenger.checked) {
+                chkTaxi.checked = false;
+                chkHeavy.checked = false;
+                currentRateValue = rateValue;
+                
+                item1.classList.add('active-checkbox');
+                item2.classList.remove('active-checkbox');
+                item3.classList.remove('active-checkbox');
+            } else if (type === 'taxi' && chkTaxi.checked) {
+                chkPassenger.checked = false;
+                chkHeavy.checked = false;
+                currentRateValue = rateValue;
+                
+                item1.classList.remove('active-checkbox');
+                item2.classList.add('active-checkbox');
+                item3.classList.remove('active-checkbox');
+            } else if (type === 'heavy' && chkHeavy.checked) {
+                chkPassenger.checked = false;
+                chkTaxi.checked = false;
+                currentRateValue = rateValue;
+                
+                item1.classList.remove('active-checkbox');
+                item2.classList.remove('active-checkbox');
+                item3.classList.add('active-checkbox');
+            } else {
+                currentRateValue = 0;
+                item1.classList.remove('active-checkbox');
+                item2.classList.remove('active-checkbox');
+                item3.classList.remove('active-checkbox');
+            }
+            
+            calculateEjrat();
+        }
+
+        function calculateEjrat() {
+            const carValueStr = document.getElementById('carValue').value.replace(/,/g, '');
+            const carValue = parseFloat(carValueStr) || 0;
+            
+            const daysStopped = parseFloat(document.getElementById('daysStopped').value) || 0;
+
+            const displayCarValue = document.getElementById('ejratCarValueDisplay');
+            const displayRate = document.getElementById('ejratRateDisplay');
+            const displayDays = document.getElementById('ejratDaysDisplay');
+            const finalValue = document.getElementById('ejratFinalValue');
+
+            displayCarValue.innerText = carValue > 0 ? formatFaNumber(carValue) + ' تومان' : '—';
+            
+            if (currentRateValue > 0) {
+                let rateText = '—';
+                if (document.getElementById('chkRatePassenger').checked) rateText = 'سواری و پیکاپ';
+                else if (document.getElementById('chkRateTaxi').checked) rateText = 'تاکسی، وانت، ون';
+                else if (document.getElementById('chkRateHeavy').checked) rateText = 'سنگین و نیمه سنگین';
+                displayRate.innerText = rateText;
+            } else {
+                displayRate.innerText = '—';
+            }
+            
+            displayDays.innerText = daysStopped > 0 ? formatFaNumber(daysStopped) + ' روز' : '—';
+
+            if (carValue > 0 && currentRateValue > 0 && daysStopped > 0) {
+                const rateDecimal = currentRateValue / 100;
+                const totalEjrat = carValue * rateDecimal * daysStopped;
+                finalValue.innerText = formatFaNumber(Math.round(totalEjrat)) + ' تومان';
+            } else {
+                finalValue.innerText = '۰ تومان';
+            }
+        }
+
+        function openEjratPage() {
+            document.getElementById('ejrat-section').classList.add('active');
+            document.body.style.overflow = 'hidden';
+            
+            document.getElementById('chkRatePassenger').checked = false;
+            document.getElementById('chkRateTaxi').checked = false;
+            document.getElementById('chkRateHeavy').checked = false;
+            currentRateValue = 0;
+            document.getElementById('rateItem1').classList.remove('active-checkbox');
+            document.getElementById('rateItem2').classList.remove('active-checkbox');
+            document.getElementById('rateItem3').classList.remove('active-checkbox');
+            
+            calculateEjrat();
+        }
+
+        function closeEjratPage() {
+            document.getElementById('ejrat-section').classList.remove('active');
+            document.body.style.overflow = '';
+        }
+
+        // =========================================================
+        // تنظیمات و متغیرهای محاسبه افت قیمت
+        // =========================================================
+        const damageFactors = {
+            1: [3, 5, 7], 2: [2, 3, 4], 3: [2, 3, 4], 4: [2, 3, 4],
+            5: [1, 2, 3], 6: [3, 5, 7], 7: [1, 2, 3], 8: [1, 2, 3],
+            9: [1, 2, 3], 10: [1, 2, 3], 11: [2, 3, 5], 12: [1, 3, 5],
+            13: [2, 3, 5], 14: [2, 4, 5], 15: [2, 4, 6], 16: [4, 6, 8],
+            17: [0, 0, 3]
+        };
+
+        function handleDepreciationInput(input) {
+            let rawValue = input.value.replace(/[^\d]/g, '');
+            if (rawValue === '') {
+                input.value = '';
+            } else {
+                const numberValue = parseInt(rawValue, 10);
+                input.value = numberValue.toLocaleString('en-US');
+            }
+            calculateDepreciation();
+        }
+
+        function calculateDepreciation() {
+            const priceInput = document.getElementById('carPrice');
+            const carPriceStr = priceInput.value.replace(/,/g, '');
+            const carPrice = parseFloat(carPriceStr) || 0;
+            
+            const partId = document.getElementById('part').value;
+            const severityIndex = document.getElementById('damageSeverity').value;
+            const ageFactorStr = document.getElementById('carAge').value;
+
+            const priceError = document.getElementById('priceError');
+
+            if (carPrice <= 0 || !partId || severityIndex === "" || ageFactorStr === "") {
+                if (carPrice <= 0 && priceInput.value !== '') {
+                    priceError.style.display = 'block';
+                } else {
+                    priceError.style.display = 'none';
+                }
+                document.getElementById('factorDamage').innerText = '-';
+                document.getElementById('factorAge').innerText = '-';
+                document.getElementById('depreciationValue').innerText = '0';
+                return;
+            } else {
+                priceError.style.display = 'none';
+            }
+
+            const ageFactor = parseFloat(ageFactorStr);
+            const fixedFactor = 400;
+            const dmgFactor = damageFactors[partId][parseInt(severityIndex)];
+
+            let depreciation = (carPrice * dmgFactor * ageFactor) / fixedFactor;
+            const maxDepreciation = carPrice * 0.20;
+            let isCapped = false;
+            
+            if (depreciation > maxDepreciation) {
+                depreciation = maxDepreciation;
+                isCapped = true;
+            }
+
+            document.getElementById('factorDamage').innerText = dmgFactor;
+            document.getElementById('factorAge').innerText = ageFactor;
+            
+            let finalResult = Math.round(depreciation).toLocaleString('fa-IR');
+            if (isCapped) {
+                finalResult += " (سقف ۲۰٪ اعمال شد)";
+            }
+            
+            document.getElementById('depreciationValue').innerText = finalResult;
+        }
+
+        function openDepreciationPage() {
+            document.getElementById('depreciation-section').classList.add('active');
+            document.body.style.overflow = 'hidden';
+            calculateDepreciation();
+        }
+
+        function closeDepreciationPage() {
+            document.getElementById('depreciation-section').classList.remove('active');
+            document.body.style.overflow = '';
+        }
+
+        // =========================================================
+        // تنظیمات و متغیرهای محاسبه دستمزد (تومان)
+        // =========================================================
+        const TIERS = [
+            { upper: 50_000_000, rate: null, fixed: 2_000_000 },
+            { upper: 100_000_000, rate: 0.0045 },
+            { upper: 500_000_000, rate: 0.004 },
+            { upper: 3_000_000_000, rate: 0.002 },
+            { upper: 15_000_000_000, rate: 0.0012 },
+            { upper: 50_000_000_000, rate: 0.0009 },
+            { upper: 100_000_000_000, rate: 0.00031 },
+            { upper: 200_000_000_000, rate: 0.00023 },
+            { upper: 400_000_000_000, rate: 0.000185 },
+            { upper: Infinity, rate: 0.00015 }
+        ];
+
+        const CAP_ARTICLE_11 = 135_000_000;
+        const VEHICLE_ITEM_FEE = 2_000_000;
+        const VEHICLE_COMBINED_CAP = 3_000_000;
+        const PANEL_DISCOUNT_RATE = 0.30;
+        const PANEL_MIN_FEE = 2_000_000;
+
+        function formatWithCommas(num) {
+            return num.toString().replace(/\B(?=(\d{3})+(?!\d))/g, ",");
+        }
+
+        function handleInput(input) {
+            let rawValue = input.value.replace(/[^\d]/g, '');
+            if (rawValue === '') {
+                input.value = '';
+            } else {
+                const numberValue = parseInt(rawValue, 10);
+                input.value = formatWithCommas(numberValue);
+            }
+            calculateFee();
+        }
+
+        function calculateFee() {
+            const input = document.getElementById('baseValue');
+            const raw = input.value.replace(/,/g, '');
+            const baseValue = parseFloat(raw) || 0;
+
+            const chkOriginality = document.getElementById('chkOriginality').checked;
+            const chkAccident = document.getElementById('chkAccident').checked;
+            const chkTonnage = document.getElementById('chkTonnage').checked;
+            const chkPanel = document.getElementById('chkPanel').checked;
+
+            const errorMsg = document.getElementById('feeErrorMsg');
+            const baseFeeEl = document.getElementById('baseFee');
+            const vehicleFeeEl = document.getElementById('vehicleFee');
+            const finalFeeEl = document.getElementById('finalFee');
+            const capStatusEl = document.getElementById('capStatus');
+            const capNote = document.getElementById('feeCapNote');
+            const minNote = document.getElementById('feeMinNote');
+            const discountRow = document.getElementById('discountRow');
+            const discountAmountEl = document.getElementById('discountAmount');
+
+            if (input.value !== '' && (isNaN(baseValue) || baseValue <= 0)) {
+                errorMsg.classList.add('show');
+                return;
+            }
+            errorMsg.classList.remove('show');
+
+            let baseFee = 0;
+            if (baseValue > 0) {
+                let remaining = baseValue;
+                for (let i = 0; i < TIERS.length; i++) {
+                    const tier = TIERS[i];
+                    const prevUpper = i === 0 ? 0 : TIERS[i - 1].upper;
+                    const tierSize = (tier.upper === Infinity ? Infinity : tier.upper) - prevUpper;
+
+                    if (remaining <= 0) break;
+
+                    if (tier.fixed !== undefined && i === 0) {
+                        baseFee = tier.fixed;
+                        remaining = Math.max(0, baseValue - tier.upper);
+                    } else {
+                        const amountInTier = Math.min(remaining, tierSize);
+                        baseFee += amountInTier * tier.rate;
+                        remaining -= amountInTier;
+                    }
+                }
+                baseFee = Math.round(baseFee);
+                if (baseFee > CAP_ARTICLE_11) baseFee = CAP_ARTICLE_11;
+            }
+
+            const selectedItems = [chkOriginality, chkAccident, chkTonnage].filter(Boolean);
+            const selectedCount = selectedItems.length;
+            let vehicleFee = 0;
+            let isCombinedCapApplied = false;
+
+            if (selectedCount === 1 || selectedCount === 2) {
+                vehicleFee = VEHICLE_ITEM_FEE;
+            } else if (selectedCount === 3) {
+                vehicleFee = VEHICLE_COMBINED_CAP;
+                isCombinedCapApplied = true;
+            }
+
+            let totalFee = baseFee + vehicleFee;
+            const combinedCap = CAP_ARTICLE_11 + VEHICLE_COMBINED_CAP;
+            let isCapped = false;
+            if (totalFee > combinedCap) {
+                totalFee = combinedCap;
+                isCapped = true;
+            }
+
+            let discount = 0;
+            let isMinApplied = false;
+            
+            if (chkPanel && totalFee > 0) {
+                discount = Math.round(totalFee * PANEL_DISCOUNT_RATE);
+                let discountedFee = totalFee - discount;
+                
+                if (discountedFee < PANEL_MIN_FEE) {
+                    discountedFee = PANEL_MIN_FEE;
+                    discount = totalFee - discountedFee;
+                    isMinApplied = true;
+                }
+                
+                totalFee = discountedFee;
+                discountRow.style.display = 'flex';
+                discountAmountEl.innerText = '-' + formatWithCommas(discount) + ' تومان';
+            } else {
+                discountRow.style.display = 'none';
+            }
+
+            if (isMinApplied) {
+                minNote.classList.add('show');
+            } else {
+                minNote.classList.remove('show');
+            }
+
+            baseFeeEl.innerText = baseValue > 0 ? formatWithCommas(baseFee) + ' تومان' : '—';
+            vehicleFeeEl.innerText = selectedCount > 0 ? formatWithCommas(vehicleFee) + ' تومان' : '—';
+            finalFeeEl.innerText = formatWithCommas(totalFee);
+            
+            if (isCombinedCapApplied) {
+                capStatusEl.innerText = 'سقف ترکیبی (۳ میلیون تومان)';
+                capNote.classList.add('show');
+            } else if (isCapped) {
+                capStatusEl.innerText = 'سقف کل اعمال شد';
+                capNote.classList.add('show');
+            } else {
+                capStatusEl.innerText = totalFee > 0 ? 'عادی' : '—';
+                capNote.classList.remove('show');
+            }
+        }
+
+        function openFeePage() {
+            document.getElementById('fee-calc-section').classList.add('active');
+            document.body.style.overflow = 'hidden';
+            calculateFee();
+        }
+
+        function closeFeePage() {
+            document.getElementById('fee-calc-section').classList.remove('active');
+            document.body.style.overflow = '';
+        }
+
+        // =========================================================
+        // توابع صفحه محاسبه سرعت
+        // =========================================================
+        function formatSpeedNumber(num, decimals = 1) {
+            if (isNaN(num) || !isFinite(num)) return '۰';
+            return num.toLocaleString('fa-IR', { maximumFractionDigits: decimals });
+        }
+
+        function calculateSpeed() {
+            const muBaseValue = document.getElementById('surface').value;
+            const dValue = document.getElementById('skidMark').value;
+            const slopeValue = document.getElementById('slope').value;
+            const slopeTypeInput = document.querySelector('input[name="slopeType"]:checked');
+            const absInput = document.querySelector('input[name="abs"]:checked');
+            const tireValue = document.getElementById('tire').value;
+            const reactionValue = document.getElementById('reactionTime').value;
+
+            const errorMsg = document.getElementById('speedErrorMsg');
+
+            if (muBaseValue === "" || dValue === "" || !slopeTypeInput || !absInput || tireValue === "") {
+                document.getElementById('speedKmh').innerText = '۰';
+                document.getElementById('speedMs').innerText = '۰';
+                document.getElementById('effectiveMu').innerText = '۰';
+                document.getElementById('reactionDist').innerText = '۰';
+                document.getElementById('totalDist').innerText = '۰';
+                document.getElementById('launchSection').style.display = 'none';
+                errorMsg.classList.remove('show');
+                return;
+            }
+
+            const muBase = parseFloat(muBaseValue);
+            const d = parseFloat(dValue);
+            let slopePercent = parseFloat(slopeValue) || 0;
+            const slopeType = slopeTypeInput.value;
+            
+            if (slopeType === 'downhill') {
+                slopePercent = -Math.abs(slopePercent);
+            } else {
+                slopePercent = Math.abs(slopePercent);
+            }
+
+            const tReaction = parseFloat(reactionValue) || 0;
+            const tireFactor = parseFloat(tireValue);
+            const absFactor = absInput.value === '1' ? 1.1 : 1.0;
+            
+            if (isNaN(d) || d < 0) {
+                errorMsg.innerText = 'لطفاً یک مسافت خط ترمز معتبر (بزرگتر یا مساوی صفر) وارد کنید.';
+                errorMsg.classList.add('show');
+                return;
+            }
+            errorMsg.classList.remove('show');
+
+            const muEff = muBase * tireFactor * absFactor;
+            const theta = Math.atan(slopePercent / 100);
+            const g = 9.81;
+            const effectiveDeceleration = g * (muEff * Math.cos(theta) - Math.sin(theta));
+
+            let speedMs = 0;
+            if (effectiveDeceleration > 0) {
+                speedMs = Math.sqrt(2 * effectiveDeceleration * d);
+            } else {
+                errorMsg.innerText = 'با این شرایط جاده و شیب، خودرو قادر به توقف کامل نیست (اصطکاک کافی نیست).';
+                errorMsg.classList.add('show');
+                document.getElementById('speedKmh').innerText = '۰';
+                document.getElementById('speedMs').innerText = '۰';
+                document.getElementById('effectiveMu').innerText = formatSpeedNumber(muEff, 2);
+                document.getElementById('reactionDist').innerText = '۰';
+                document.getElementById('totalDist').innerText = '۰';
+                return;
+            }
+
+            const speedKmh = speedMs * 3.6;
+            const reactionDist = speedMs * tReaction;
+            const totalDist = reactionDist + d;
+
+            document.getElementById('speedKmh').innerText = formatSpeedNumber(speedKmh);
+            document.getElementById('speedMs').innerText = formatSpeedNumber(speedMs);
+            document.getElementById('effectiveMu').innerText = formatSpeedNumber(muEff, 2);
+            document.getElementById('reactionDist').innerText = formatSpeedNumber(reactionDist);
+            document.getElementById('totalDist').innerText = formatSpeedNumber(totalDist);
+
+            const launchDistInput = document.getElementById('launchDistance').value;
+            const launchHeight = parseFloat(document.getElementById('launchHeight').value) || 1.0;
+            const launchSection = document.getElementById('launchSection');
+
+            if (launchDistInput !== '' && !isNaN(parseFloat(launchDistInput)) && parseFloat(launchDistInput) > 0) {
+                const launchDist = parseFloat(launchDistInput);
+                const launchSpeedMs = launchDist * Math.sqrt(g / (2 * launchHeight));
+                const launchSpeedKmh = launchSpeedMs * 3.6;
+                const diff = Math.abs(launchSpeedKmh - speedKmh);
+
+                document.getElementById('launchSpeedKmh').innerText = formatSpeedNumber(launchSpeedKmh);
+                document.getElementById('launchDiff').innerText = formatSpeedNumber(diff);
+                launchSection.style.display = 'block';
+            } else {
+                launchSection.style.display = 'none';
+            }
+        }
+
+        function openSpeedPage() {
+            document.getElementById('speed-calc-section').classList.add('active');
+            document.body.style.overflow = 'hidden';
+            calculateSpeed();
+        }
+
+        function closeSpeedPage() {
+            document.getElementById('speed-calc-section').classList.remove('active');
+            document.body.style.overflow = '';
+        }
+
+        // =========================================================
+        // توابع صفحه دستورالعمل‌ها
+        // =========================================================
+        function openGuidelinesPage() {
+            document.getElementById('guidelines-section').classList.add('active');
+            document.body.style.overflow = 'hidden';
+        }
+
+        function closeGuidelinesPage() {
+            document.getElementById('guidelines-section').classList.remove('active');
+            document.body.style.overflow = '';
+        }
+
+        // =========================================================
+        // توابع باز کردن PDF و مواد
+        // =========================================================
+        function openPdfPage() {
+            document.getElementById('pdf-page').classList.add('active');
+        }
+
+        function closePdfPage() {
+            document.getElementById('pdf-page').classList.remove('active');
+        }
+
+        function openArticlesPage() {
+            document.getElementById('articles-page').classList.add('active');
+        }
+
+        function closeArticlesPage() {
+            document.getElementById('articles-page').classList.remove('active');
+        }
+    </script>
+
+</body>
+</html>

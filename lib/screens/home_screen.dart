@@ -30,6 +30,7 @@ import 'auth_screen.dart';
 import 'document_screen.dart';
 import 'unverified_cars_screen.dart';
 import 'knowledge_screen.dart';
+import 'expert_calculations_screen.dart';
 import 'notification_screen.dart';
 import 'administrative_letters_screen.dart';
 import 'contract_screen.dart';
@@ -754,6 +755,17 @@ class _HomeScreenState extends State<HomeScreen> {
     );
   }
 
+  void _navigateToExpertCalculations() {
+    if (!_isAppPurchased || !_hasSubscription) {
+      _showForceSubscriptionDialog();
+      return;
+    }
+    Navigator.push(
+      context,
+      MaterialPageRoute(builder: (_) => const ExpertCalculationsScreen()),
+    );
+  }
+
   void _showSearchCarDialog() {
     if (!_isAppPurchased) {
       _showForceSubscriptionDialog();
@@ -1316,7 +1328,9 @@ class _HomeScreenState extends State<HomeScreen> {
         ),
         Padding(
           padding: const EdgeInsets.symmetric(horizontal: 16),
-          child: GestureDetector(
+          child: Row(
+            children: [
+              Expanded(child: GestureDetector(
             onTap: _navigateToKnowledge,
             child: Container(
               padding: const EdgeInsets.all(16),
@@ -1383,6 +1397,30 @@ class _HomeScreenState extends State<HomeScreen> {
                 ],
               ),
             ),
+          )),
+          const SizedBox(width: 10),
+          Expanded(child: GestureDetector(
+            onTap: _navigateToExpertCalculations,
+            child: Container(
+              padding: const EdgeInsets.all(16),
+              decoration: BoxDecoration(
+                gradient: const LinearGradient(colors: [Color(0xFF23468C), Color(0xFF3566B5)]),
+                borderRadius: BorderRadius.circular(16),
+              ),
+              child: Column(
+                children: [
+                  const Icon(Icons.calculate_outlined, color: Colors.white, size: 38),
+                  const SizedBox(height: 10),
+                  const Text('اصول و فرمول‌ها', textAlign: TextAlign.center, style: TextStyle(fontFamily: 'Peyda', fontSize: 14, fontWeight: FontWeight.w700, color: Colors.white)),
+                  const SizedBox(height: 4),
+                  Text('محاسبات کارشناسی', textAlign: TextAlign.center, style: TextStyle(fontFamily: 'Peyda', fontSize: 11, color: Colors.white.withOpacity(0.8))),
+                  const SizedBox(height: 8),
+                  const Icon(Icons.lock_outline, color: Colors.white70, size: 16),
+                ],
+              ),
+            ),
+          )),
+            ],
           ),
         ),
         const SizedBox(height: 8),
