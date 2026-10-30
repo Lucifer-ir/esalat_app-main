@@ -75,3 +75,33 @@ class _ExpertCalculationsScreenState extends State<ExpertCalculationsScreen> {
   Widget _guides()=>Card(child:ExpansionTile(title:const Text('دستورالعمل‌های کارشناسی و مواد قانونی',style:TextStyle(fontFamily:'Peyda',fontWeight:FontWeight.w700)),children:const [ListTile(leading:Text('📥'),title:Text('کلیه دستورالعمل‌های کارشناسی (PDF)',style:TextStyle(fontFamily:'Peyda')),subtitle:Text('مرجع دستورالعمل‌های کارشناسی خودرو',style:TextStyle(fontFamily:'Peyda'))),ListTile(leading:Text('📖'),title:Text('دستورالعمل حوزه وسایل نقلیه (مواد ۳۱ و ۳۲)',style:TextStyle(fontFamily:'Peyda')),subtitle:Text('تعرفه و موضوعات تخصصی خودرو',style:TextStyle(fontFamily:'Peyda'))),ListTile(leading:Text('🛡️'),title:Text('دستورالعمل بیمه در حوزه محاسبه افت قیمت',style:TextStyle(fontFamily:'Peyda')))]));
   @override void dispose(){for(final c in [carValue,days,price,skid,slope,reaction,launchDistance,launchHeight,baseValue]){c.dispose();}super.dispose();}
 }
+
+// فرم‌های این صفحه عمداً به‌صورت ثابت باز هستند؛ هر ابزار در صفحه مستقل خود نمایش داده می‌شود.
+class ExpansionTile extends StatelessWidget {
+  final Widget title;
+  final List<Widget> children;
+  final bool initiallyExpanded;
+  const ExpansionTile({Key? key, required this.title, required this.children, this.initiallyExpanded = true}) : super(key: key);
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 12),
+      child: Container(
+        decoration: BoxDecoration(
+          color: Theme.of(context).cardColor,
+          borderRadius: BorderRadius.circular(18),
+          boxShadow: [BoxShadow(color: Colors.black.withOpacity(.06), blurRadius: 14, offset: const Offset(0, 5))],
+        ),
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(16, 18, 16, 18),
+          child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+            DefaultTextStyle.merge(style: const TextStyle(fontFamily: 'Peyda', fontSize: 17), child: title),
+            const SizedBox(height: 18),
+            ...children,
+          ]),
+        ),
+      ),
+    );
+  }
+}
