@@ -2,6 +2,7 @@
 
 import 'dart:convert';
 import 'dart:typed_data';
+import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -85,6 +86,9 @@ class HomeScreen extends StatefulWidget {
 }
 
 class _HomeScreenState extends State<HomeScreen> {
+  final PageController _knowledgeCarouselController = PageController();
+  Timer? _knowledgeCarouselTimer;
+  int _knowledgeCarouselIndex = 0;
   bool _isUnlocked = false;
   bool _checkingLock = true;
   bool _needsLockScreen = false;
@@ -177,7 +181,19 @@ class _HomeScreenState extends State<HomeScreen> {
   @override
   void initState() {
     super.initState();
+    _knowledgeCarouselTimer = Timer.periodic(const Duration(seconds: 5), (_) {
+      if (!mounted || !_knowledgeCarouselController.hasClients) return;
+      final next = (_knowledgeCarouselIndex + 1) % 2;
+      _knowledgeCarouselController.animateToPage(next, duration: const Duration(milliseconds: 500), curve: Curves.easeInOut);
+    });
     _checkLockStatus();
+  }
+
+  @override
+  void dispose() {
+    _knowledgeCarouselTimer?.cancel();
+    _knowledgeCarouselController.dispose();
+    super.dispose();
   }
 
   void _checkLockStatus() async {
@@ -1428,6 +1444,26 @@ class _HomeScreenState extends State<HomeScreen> {
     );
   }
 
+  Widget _buildKnowledgeCarousel(bool isDark) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Padding(padding: const EdgeInsets.fromLTRB(16, 24, 16, 8), child: Text('مطالب کاربردی', style: TextStyle(fontFamily: 'Peyda', fontSize: 16, fontWeight: FontWeight.w700, color: isDark ? Colors.white : Colors.grey[800]))),
+        SizedBox(height: 132, child: PageView(controller: _knowledgeCarouselController, onPageChanged: (i) => setState(() => _knowledgeCarouselIndex = i), children: [
+          _buildCarouselCard(Icons.lightbulb_outline, 'دانستنی‌های خودرویی', 'دانستنی‌های مفید و کاربردی در مورد خودرو', const [Color(0xFF6D28D9), Color(0xFF7C3AED)], _navigateToKnowledge),
+          _buildCarouselCard(Icons.calculate_outlined, 'اصول و فرمول‌های محاسبات کارشناسی', 'محاسبه‌گرها و فرمول‌های تخصصی کارشناسی', const [Color(0xFF23468C), Color(0xFF3566B5)], _navigateToExpertCalculations),
+        ])),
+        const SizedBox(height: 8),
+        Row(mainAxisAlignment: MainAxisAlignment.center, children: List.generate(2, (i) => AnimatedContainer(duration: const Duration(milliseconds: 250), margin: const EdgeInsets.symmetric(horizontal: 3), width: _knowledgeCarouselIndex == i ? 18 : 6, height: 6, decoration: BoxDecoration(color: _knowledgeCarouselIndex == i ? AppColors.primary : Colors.grey.shade400, borderRadius: BorderRadius.circular(8))))),
+        const SizedBox(height: 8),
+      ],
+    );
+  }
+
+  Widget _buildCarouselCard(IconData icon, String title, String subtitle, List<Color> colors, VoidCallback onTap) {
+    return Padding(padding: const EdgeInsets.symmetric(horizontal: 16), child: GestureDetector(onTap: onTap, child: Container(padding: const EdgeInsets.all(16), decoration: BoxDecoration(gradient: LinearGradient(colors: colors), borderRadius: BorderRadius.circular(16), boxShadow: [BoxShadow(color: colors.first.withOpacity(.25), blurRadius: 12, offset: const Offset(0, 5))]), child: Row(children: [Container(width: 52, height: 52, decoration: BoxDecoration(color: Colors.white.withOpacity(.15), borderRadius: BorderRadius.circular(14)), child: Icon(icon, color: Colors.white, size: 29)), const SizedBox(width: 13), Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisAlignment: MainAxisAlignment.center, children: [Text(title, style: const TextStyle(fontFamily: 'Peyda', color: Colors.white, fontSize: 15, fontWeight: FontWeight.w700)), const SizedBox(height: 5), Text(subtitle, style: TextStyle(fontFamily: 'Peyda', color: Colors.white.withOpacity(.8), fontSize: 12))])), const Icon(Icons.arrow_forward_ios, color: Colors.white70, size: 17)]))));
+  }
+
   Widget _buildHeaderIcon({
     required IconData icon,
     required VoidCallback onTap,
@@ -1756,7 +1792,7 @@ class _HomeScreenState extends State<HomeScreen> {
             ),
           ),
 
-          _buildKnowledgeSection(isDark),
+          _buildKnowledgeCarousel(isDark),
 
           Padding(
             padding: const EdgeInsets.fromLTRB(16, 8, 16, 8),

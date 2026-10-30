@@ -1,38 +1,39 @@
+import 'dart:math' as math;
 import 'package:flutter/material.dart';
-import 'package:webview_flutter/webview_flutter.dart';
-
 import '../core/app_theme.dart';
 
 class ExpertCalculationsScreen extends StatefulWidget {
   const ExpertCalculationsScreen({Key? key}) : super(key: key);
-
-  @override
-  State<ExpertCalculationsScreen> createState() => _ExpertCalculationsScreenState();
+  @override State<ExpertCalculationsScreen> createState() => _ExpertCalculationsScreenState();
 }
 
 class _ExpertCalculationsScreenState extends State<ExpertCalculationsScreen> {
-  late final WebViewController _controller;
+  final carValue = TextEditingController(), days = TextEditingController(), price = TextEditingController(), skid = TextEditingController(), slope = TextEditingController(), reaction = TextEditingController(), launchDistance = TextEditingController(), launchHeight = TextEditingController(), baseValue = TextEditingController();
+  String? rate, part, severity, age, surface, tire, slopeType, abs, feeStatus;
+  bool originality = false, accident = false, tonnage = false, panel = false;
+  double ejrat = 0, depreciation = 0, speed = 0, baseFee = 0, vehicleFee = 0, finalFee = 0, discount = 0;
+  String speedError = '';
+  final factors = <String, List<int>>{'1':[3,5,7],'2':[2,3,4],'3':[2,3,4],'4':[2,3,4],'5':[1,2,3],'6':[3,5,7],'7':[1,2,3],'8':[1,2,3],'9':[1,2,3],'10':[1,2,3],'11':[2,3,5],'12':[1,3,5],'13':[2,3,5],'14':[2,4,5],'15':[2,4,6],'16':[4,6,8],'17':[0,0,3]};
+  String money(double n) => n.round().toString().replaceAllMapped(RegExp(r'(?<!^)(?=(\d{3})+$)'), (_) => ',');
+  double val(TextEditingController c) => double.tryParse(c.text.replaceAll(',', '').replaceAll('٬', '')) ?? 0;
+  Widget input(String label, TextEditingController c, {String hint = '', bool number = true}) => Padding(padding: const EdgeInsets.only(bottom: 10), child: TextField(controller: c, keyboardType: number ? const TextInputType.numberWithOptions(decimal: true) : TextInputType.text, onChanged: (_) => setState(() {}), decoration: InputDecoration(labelText: label, hintText: hint, border: const OutlineInputBorder(), labelStyle: const TextStyle(fontFamily: 'Peyda'), hintStyle: const TextStyle(fontFamily: 'Peyda', fontSize: 12))));
+  Widget select(String label, String? value, List<DropdownMenuItem<String>> items, ValueChanged<String?> change) => Padding(padding: const EdgeInsets.only(bottom: 10), child: DropdownButtonFormField<String>(value: value, isExpanded: true, decoration: InputDecoration(labelText: label, border: const OutlineInputBorder(), labelStyle: const TextStyle(fontFamily: 'Peyda')), items: items, onChanged: (v) { change(v); setState(() {}); }));
+  DropdownMenuItem<String> item(String value, String text) => DropdownMenuItem(value: value, child: Text(text, style: const TextStyle(fontFamily: 'Peyda', fontSize: 13)));
+  Widget result(String title, String value) => ListTile(title: Text(title, style: const TextStyle(fontFamily: 'Peyda')), trailing: Text(value, style: const TextStyle(fontFamily: 'Peyda', fontWeight: FontWeight.w700, color: AppColors.primary)));
 
-  @override
-  void initState() {
-    super.initState();
-    _controller = WebViewController()
-      ..setJavaScriptMode(JavaScriptMode.unrestricted)
-      ..setBackgroundColor(Theme.of(context).scaffoldBackgroundColor)
-      ..loadFlutterAsset('assets/expert_calculations.html');
-  }
+  void calcEjrat() { final c=val(carValue), d=val(days), r=double.tryParse(rate ?? '') ?? 0; ejrat = c > 0 && d > 0 && r > 0 ? c * r / 100 * d : 0; }
+  void calcDep() { final c=val(price), f=double.tryParse(age ?? '') ?? 0, s=int.tryParse(severity ?? '') ?? -1, p=factors[part]; if(c>0 && f>0 && s>=0 && p!=null) depreciation=math.min(c*p[s]*f/400,c*.2).toDouble(); else depreciation=0; }
+  void calcSpeed() { final mu=double.tryParse(surface ?? '') ?? 0, d=val(skid), sl=val(slope), t=val(reaction), tf=double.tryParse(tire ?? '') ?? 0, ab=abs=='1'?1.1:1.0; if(mu==0 || d<0 || tire==null || abs==null || slopeType==null){speed=0; speedError=''; return;} final percent=slopeType=='downhill'?-sl.abs():sl.abs(), theta=math.atan(percent/100), effective=9.81*(mu*tf*ab*math.cos(theta)-math.sin(theta)); if(effective<=0){speed=0; speedError='با این شرایط جاده و شیب، خودرو قادر به توقف کامل نیست (اصطکاک کافی نیست).'; return;} speed=math.sqrt(2*effective*d); speedError=''; }
+  void calcFee() { const upper=[50000000,100000000,500000000,3000000000,15000000000,50000000000,100000000000,200000000000,400000000000,double.infinity], rates=[0,.0045,.004,.002,.0012,.0009,.00031,.00023,.000185,.00015]; final b=val(baseValue); baseFee=0; var rem=b, prev=0; for(var i=0;i<upper.length&&rem>0;i++){if(i==0){baseFee=2000000; rem=math.max(0,b-upper[0]).toDouble();}else{final part=math.min(rem,upper[i]-prev);baseFee+=part*rates[i];rem-=part;}prev=upper[i];} baseFee=math.min(baseFee.roundToDouble(),135000000).toDouble(); final count=[originality,accident,tonnage].where((x)=>x).length; vehicleFee=count==3?3000000:(count>0?2000000:0); var total=math.min(baseFee+vehicleFee,138000000).toDouble(); discount=panel&&total>0?(total*.3).roundToDouble():0; if(panel){total=math.max(total-discount,2000000).toDouble();discount=baseFee+vehicleFee-total;} finalFee=total; feeStatus=count==3?'سقف ترکیبی (۳ میلیون تومان)':total>0?'عادی':'—'; }
 
-  @override
-  Widget build(BuildContext context) {
-    return Scaffold(
-      backgroundColor: Theme.of(context).scaffoldBackgroundColor,
-      appBar: AppBar(
-        title: const Text('اصول و فرمول‌های محاسبات کارشناسی', style: TextStyle(fontFamily: 'Peyda')),
-        centerTitle: true,
-        backgroundColor: AppColors.primary,
-        foregroundColor: Colors.white,
-      ),
-      body: WebViewWidget(controller: _controller),
-    );
-  }
+  @override Widget build(BuildContext context) => Scaffold(appBar: AppBar(title: const Text('اصول و فرمول‌های محاسبات کارشناسی', style: TextStyle(fontFamily:'Peyda')), centerTitle:true, backgroundColor:AppColors.primary, foregroundColor:Colors.white), body: ListView(padding: const EdgeInsets.all(14), children: [
+    _header(), _ejrat(), _dep(), _speed(), _fee(), _guides(),
+  ]);
+  Widget _header()=>Container(padding:const EdgeInsets.all(18),margin:const EdgeInsets.only(bottom:12),decoration:BoxDecoration(gradient:const LinearGradient(colors:[Color(0xFF23468C),Color(0xFF3566B5)]),borderRadius:BorderRadius.circular(18)),child:const Text('پنل جامع محاسبات کارشناسی\nتمام محاسبه‌گرها و فرمول‌های تخصصی خودرو',style:TextStyle(fontFamily:'Peyda',color:Colors.white,fontSize:18,height:1.8,fontWeight:FontWeight.w700)));
+  Widget _ejrat()=>Card(child:ExpansionTile(title:const Text('محاسبه اجرت‌المثل خودرو',style:TextStyle(fontFamily:'Peyda',fontWeight:FontWeight.w700)),children:[Padding(padding:const EdgeInsets.all(14),child:Column(children:[input('ارزش روز خودرو (تومان)',carValue,hint:'مثلاً 500,000,000'),select('نوع خودرو (برای تعیین درصد افت)',rate,[item('0.03','سواری و پیکاپ (۳٪)'),item('0.05','تاکسی، وانت، ون (۵٪)'),item('0.05','سنگین و نیمه سنگین (۵٪)')],(v)=>rate=v),input('تعداد روزهای توقف',days,hint:'مثلاً 30'),ElevatedButton(onPressed:(){setState(calcEjrat);},child:const Text('محاسبه',style:TextStyle(fontFamily:'Peyda'))),result('مبلغ اجرت‌المثل', '${money(ejrat)} تومان')]))]));
+  Widget _dep()=>Card(child:ExpansionTile(title:const Text('محاسبه افت قیمت وسیله نقلیه',style:TextStyle(fontFamily:'Peyda',fontWeight:FontWeight.w700)),children:[Padding(padding:const EdgeInsets.all(14),child:Column(children:[input('قیمت خودرو (تومان)',price),select('قطعه آسیب‌دیده',part,factors.keys.map((k)=>item(k,{'1':'سقف','2':'کلاف','3':'ستون','4':'درب موتور','5':'سینی جلو','6':'شاسی جلو','7':'گلگیر جلو','8':'درب جلو','9':'درب عقب','10':'رکاب','11':'گلگیر عقب','12':'درب صندوق','13':'سینی عقب','14':'سینی کف صندوق','15':'شاسی عقب','16':'کف اتاق','17':'بلوک سیلندر'}[k]!)).toList(),(v)=>part=v),select('شدت خسارت',severity,[item('0','جزئی'),item('1','متوسط'),item('2','شدید')],(v)=>severity=v),select('سن خودرو (مدل)',age,[item('3','مدل سال (۰ سال)'),...['2.9','2.8','2.7','2.6','2.5','2.4','2.3','2.2','2.1','2.05','2.03'].asMap().entries.map((e)=>item(e.value,'تا ${e.key+1} سال پایین‌تر'))],(v)=>age=v),ElevatedButton(onPressed:(){setState(calcDep);},child:const Text('محاسبه',style:TextStyle(fontFamily:'Peyda'))),result('مبلغ افت قیمت', '${money(depreciation)} تومان (سقف ۲۰٪)')]))]));
+  Widget _speed()=>Card(child:ExpansionTile(title:const Text('محاسبه سرعت در کارشناسی تصادفات',style:TextStyle(fontFamily:'Peyda',fontWeight:FontWeight.w700)),children:[Padding(padding:const EdgeInsets.all(14),child:Column(children:[select('نوع جاده و شرایط سطح',surface,[item('.8','آسفالت خشک (ضریب ۰.۸)'),item('.5','آسفالت خیس (ضریب ۰.۵)'),item('.3','برفی (ضریب ۰.۳)'),item('.15','یخی (ضریب ۰.۱۵)')],(v)=>surface=v),input('مسافت خط ترمز (متر)',skid),input('درصد شیب جاده (٪)',slope),select('نوع شیب',slopeType,[item('uphill','سربالایی'),item('downhill','سرپایینی')],(v)=>slopeType=v),select('سیستم ترمز',abs,[item('1','مجهز به ABS'),item('0','فاقد ABS')],(v)=>abs=v),select('وضعیت لاستیک',tire,[item('1','سالم (ضریب ۱.۰)'),item('.85','فرسوده (ضریب ۰.۸۵)'),item('.7','لاستیک زمستانی (ضریب ۰.۷۰)')],(v)=>tire=v),input('زمان واکنش راننده (ثانیه)',reaction),input('مسافت پرتاب افقی (اختیاری)',launchDistance),input('ارتفاع پرتاب (اختیاری)',launchHeight),ElevatedButton(onPressed:(){setState(calcSpeed);},child:const Text('محاسبه',style:TextStyle(fontFamily:'Peyda'))),if(speedError.isNotEmpty)Text(speedError,style:const TextStyle(fontFamily:'Peyda',color:Colors.red)),result('سرعت خودرو در لحظه شروع ترمز','${money(speed*3.6)} کیلومتر بر ساعت'),result('سرعت بر حسب متر بر ثانیه','${speed.toStringAsFixed(1)} m/s'),result('ضریب اصطکاک موثر',((double.tryParse(surface??'0')??0)*(double.tryParse(tire??'0')??0)*(abs=='1'?1.1:1)).toStringAsFixed(2)),result('مسافت واکنش','${(speed*val(reaction)).toStringAsFixed(1)} متر'),result('مسافت کل توقف','${(speed*val(reaction)+val(skid)).toStringAsFixed(1)} متر'),if(val(launchDistance)>0)result('سرعت تخمینی از پرتابه','${(val(launchDistance)*math.sqrt(9.81/(2*(val(launchHeight)>0?val(launchHeight):1)))*3.6).toStringAsFixed(1)} km/h')]))]));
+  Widget _fee()=>Card(child:ExpansionTile(title:const Text('محاسبه دستمزد کارشناسی',style:TextStyle(fontFamily:'Peyda',fontWeight:FontWeight.w700)),children:[Padding(padding:const EdgeInsets.all(14),child:Column(children:[input('ارزش موضوع کارشناسی (تومان)',baseValue),CheckboxListTile(value:panel,onChanged:(v){setState((){panel=v??false;});},title:const Text('هیات کارشناسی (۳۰٪ تخفیف - حداقل ۲,۰۰۰,۰۰۰ تومان)',style:TextStyle(fontFamily:'Peyda',fontSize:12))),CheckboxListTile(value:originality,onChanged:(v){setState((){originality=v??false;});},title:const Text('تعیین اصالت خودرو',style:TextStyle(fontFamily:'Peyda')),),CheckboxListTile(value:accident,onChanged:(v){setState((){accident=v??false;});},title:const Text('تعیین علت تصادف و مقصر',style:TextStyle(fontFamily:'Peyda'))),CheckboxListTile(value:tonnage,onChanged:(v){setState((){tonnage=v??false;});},title:const Text('تعیین تناژ و مدل',style:TextStyle(fontFamily:'Peyda'))),ElevatedButton(onPressed:(){setState(calcFee);},child:const Text('محاسبه',style:TextStyle(fontFamily:'Peyda'))),result('دستمزد ارزش موضوع','${money(baseFee)} تومان'),result('دستمزد موضوعات خودرو','${money(vehicleFee)} تومان'),result('تخفیف هیات','-${money(discount)} تومان'),result('مبلغ نهایی','${money(finalFee)} تومان'),result('وضعیت سقف',feeStatus??'—')]))]));
+  Widget _guides()=>Card(child:ExpansionTile(title:const Text('دستورالعمل‌های کارشناسی و مواد قانونی',style:TextStyle(fontFamily:'Peyda',fontWeight:FontWeight.w700)),children:const [ListTile(leading:Text('📥'),title:Text('کلیه دستورالعمل‌های کارشناسی (PDF)',style:TextStyle(fontFamily:'Peyda')),subtitle:Text('مرجع دستورالعمل‌های کارشناسی خودرو',style:TextStyle(fontFamily:'Peyda'))),ListTile(leading:Text('📖'),title:Text('دستورالعمل حوزه وسایل نقلیه (مواد ۳۱ و ۳۲)',style:TextStyle(fontFamily:'Peyda')),subtitle:Text('تعرفه و موضوعات تخصصی خودرو',style:TextStyle(fontFamily:'Peyda'))),ListTile(leading:Text('🛡️'),title:Text('دستورالعمل بیمه در حوزه محاسبه افت قیمت',style:TextStyle(fontFamily:'Peyda')))]));
+  @override void dispose(){for(final c in [carValue,days,price,skid,slope,reaction,launchDistance,launchHeight,baseValue]){c.dispose();}super.dispose();}
 }
