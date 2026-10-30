@@ -7,6 +7,25 @@ import 'screens/home_screen.dart';
 import 'screens/payment_result_screen.dart';
 import 'screens/damage_form_screen.dart'; 
 import 'screens/reports_list_screen.dart'; 
+import 'package:flutter/services.dart';
+
+const MethodChannel _capturePolicyChannel = MethodChannel('esalat_car/screenshot_policy');
+
+class ScreenshotPolicyObserver extends NavigatorObserver {
+  void _apply(Route<dynamic>? route) {
+    final allowed = route?.settings.name == '/home';
+    _capturePolicyChannel.invokeMethod<void>('setAllowed', allowed).catchError((_) {});
+  }
+
+  @override
+  void didPush(Route<dynamic> route, Route<dynamic>? previousRoute) => _apply(route);
+
+  @override
+  void didPop(Route<dynamic> route, Route<dynamic>? previousRoute) => _apply(previousRoute);
+
+  @override
+  void didReplace({Route<dynamic>? newRoute, Route<dynamic>? oldRoute}) => _apply(newRoute);
+}
 
 final ValueNotifier<ThemeMode> themeNotifier = ValueNotifier(ThemeMode.light);
 final GlobalKey<NavigatorState> navigatorKey = GlobalKey<NavigatorState>();
@@ -92,6 +111,7 @@ class _MyAppState extends State<MyApp> {
           darkTheme: AppTheme.darkTheme,
           themeMode: currentMode,
           navigatorKey: navigatorKey,
+          navigatorObservers: [ScreenshotPolicyObserver()],
           home: const AuthScreen(),
           routes: {
             '/home': (context) => HomeScreen(themeNotifier: themeNotifier),
