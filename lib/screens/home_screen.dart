@@ -1444,6 +1444,11 @@ class _HomeScreenState extends State<HomeScreen> {
     );
   }
 
+  Widget _buildCompactKnowledgeSection(bool isDark) {
+    Widget card(String title, String subtitle, List<Color> colors, VoidCallback onTap) => Expanded(child: GestureDetector(onTap: onTap, child: Container(padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 13), decoration: BoxDecoration(gradient: LinearGradient(colors: colors), borderRadius: BorderRadius.circular(14)), child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [Text(title, textAlign: TextAlign.center, maxLines: 2, overflow: TextOverflow.ellipsis, style: const TextStyle(fontFamily: 'Peyda', color: Colors.white, fontSize: 13, fontWeight: FontWeight.w700)), const SizedBox(height: 5), Text(subtitle, textAlign: TextAlign.center, maxLines: 2, overflow: TextOverflow.ellipsis, style: TextStyle(fontFamily: 'Peyda', color: Colors.white70, fontSize: 10))]))));
+    return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [Padding(padding: const EdgeInsets.fromLTRB(16, 18, 16, 7), child: Text('مطالب کاربردی', style: TextStyle(fontFamily: 'Peyda', fontSize: 16, fontWeight: FontWeight.w700, color: isDark ? Colors.white : Colors.grey[800]))), Padding(padding: const EdgeInsets.symmetric(horizontal: 12), child: Row(children: [card('دانستنی‌های خودرویی', 'دانستنی‌های مفید خودرو', const [Color(0xFF6D28D9), Color(0xFF7C3AED)], _navigateToKnowledge), const SizedBox(width: 8), card('اصول و فرمول‌های کارشناسی', 'محاسبه‌گرهای تخصصی', const [Color(0xFF23468C), Color(0xFF3566B5)], _navigateToExpertCalculations)])), const SizedBox(height: 8)]);
+  }
+
   Widget _buildKnowledgeCarousel(bool isDark) {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -1792,7 +1797,7 @@ class _HomeScreenState extends State<HomeScreen> {
             ),
           ),
 
-          _buildKnowledgeCarousel(isDark),
+          _buildCompactKnowledgeSection(isDark),
 
           Padding(
             padding: const EdgeInsets.fromLTRB(16, 8, 16, 8),
