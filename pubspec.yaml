@@ -47,7 +47,7 @@ dev_dependencies:
 # Keep the image/archive pair compatible with the Flutter SDK used by CI.
 # image 4.11 calls ZLibDecoder.decodeLazy, which is unavailable in archive 4.0.9.
 dependency_overrides:
-  image: 4.9.1
+  image: 4.8.0
   archive: 4.0.9
 
 flutter:
