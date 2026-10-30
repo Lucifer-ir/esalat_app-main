@@ -35,7 +35,38 @@ class _ExpertCalculationsScreenState extends State<ExpertCalculationsScreen> {
   }
   String _title(String s) => {'ejrat':'محاسبه اجرت‌المثل خودرو','dep':'محاسبه افت قیمت خودرو','speed':'محاسبه سرعت خودرو','fee':'محاسبه دستمزد کارشناسی','guides':'دستورالعمل‌های کارشناسی'}[s] ?? 'محاسبات کارشناسی';
   Widget _sectionBody(String s) { switch(s){case 'ejrat': return _ejrat(); case 'dep': return _dep(); case 'speed': return _speed(); case 'fee': return _fee(); default: return _guides();} }
-  Widget _menuCard(String section,String title,String subtitle,IconData icon,Color color) => Padding(padding: const EdgeInsets.only(bottom: 14), child: Material(color: Colors.transparent, child: InkWell(borderRadius: BorderRadius.circular(20), onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => ExpertCalculationsScreen(section: section))), child: Container(padding: const EdgeInsets.all(19), decoration: BoxDecoration(color: Theme.of(context).cardColor, borderRadius: BorderRadius.circular(20), boxShadow: [BoxShadow(color: color.withOpacity(.13), blurRadius: 16, offset: const Offset(0,6))]), child: Row(children: [Container(width:58,height:58,decoration:BoxDecoration(color:color.withOpacity(.12),borderRadius:BorderRadius.circular(16)),child:Icon(icon,color:color,size:30)), const SizedBox(width:16), Expanded(child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[Text(title,style:const TextStyle(fontFamily:'Peyda',fontSize:16,fontWeight:FontWeight.w700)),const SizedBox(height:7),Text(subtitle,style:TextStyle(fontFamily:'Peyda',fontSize:12,height:1.6,color:Theme.of(context).textTheme.bodySmall?.color))])),Icon(Icons.arrow_forward_ios_rounded,color:color,size:18)]))));
+  Widget _menuCard(String section, String title, String subtitle, IconData icon, Color color) {
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 14),
+      child: Material(
+        color: Colors.transparent,
+        child: InkWell(
+          borderRadius: BorderRadius.circular(20),
+          onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => ExpertCalculationsScreen(section: section))),
+          child: Container(
+            padding: const EdgeInsets.all(19),
+            decoration: BoxDecoration(
+              color: Theme.of(context).cardColor,
+              borderRadius: BorderRadius.circular(20),
+              boxShadow: [BoxShadow(color: color.withOpacity(.13), blurRadius: 16, offset: const Offset(0, 6))],
+            ),
+            child: Row(
+              children: [
+                Container(width: 58, height: 58, decoration: BoxDecoration(color: color.withOpacity(.12), borderRadius: BorderRadius.circular(16)), child: Icon(icon, color: color, size: 30)),
+                const SizedBox(width: 16),
+                Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  Text(title, style: const TextStyle(fontFamily: 'Peyda', fontSize: 16, fontWeight: FontWeight.w700)),
+                  const SizedBox(height: 7),
+                  Text(subtitle, style: TextStyle(fontFamily: 'Peyda', fontSize: 12, height: 1.6, color: Theme.of(context).textTheme.bodySmall?.color)),
+                ])),
+                Icon(Icons.arrow_forward_ios_rounded, color: color, size: 18),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
   Widget _header()=>Container(padding:const EdgeInsets.all(18),margin:const EdgeInsets.only(bottom:12),decoration:BoxDecoration(gradient:const LinearGradient(colors:[Color(0xFF23468C),Color(0xFF3566B5)]),borderRadius:BorderRadius.circular(18)),child:const Text('پنل جامع محاسبات کارشناسی\nتمام محاسبه‌گرها و فرمول‌های تخصصی خودرو',style:TextStyle(fontFamily:'Peyda',color:Colors.white,fontSize:18,height:1.8,fontWeight:FontWeight.w700)));
   Widget _ejrat()=>Card(child:ExpansionTile(title:const Text('محاسبه اجرت‌المثل خودرو',style:TextStyle(fontFamily:'Peyda',fontWeight:FontWeight.w700)),children:[Padding(padding:const EdgeInsets.all(14),child:Column(children:[input('ارزش روز خودرو (تومان)',carValue,hint:'مثلاً 500,000,000'),select('نوع خودرو (برای تعیین درصد افت)',rate,[item('passenger','سواری و پیکاپ (۳٪)'),item('taxi','تاکسی، وانت، ون (۵٪)'),item('heavy','سنگین و نیمه سنگین (۵٪)')],(v)=>rate=v),input('تعداد روزهای توقف',days,hint:'مثلاً 30'),ElevatedButton(onPressed:(){setState(calcEjrat);},child:const Text('محاسبه',style:TextStyle(fontFamily:'Peyda'))),result('مبلغ اجرت‌المثل', '${money(ejrat)} تومان')]))]));
   Widget _dep()=>Card(child:ExpansionTile(title:const Text('محاسبه افت قیمت وسیله نقلیه',style:TextStyle(fontFamily:'Peyda',fontWeight:FontWeight.w700)),children:[Padding(padding:const EdgeInsets.all(14),child:Column(children:[input('قیمت خودرو (تومان)',price),select('قطعه آسیب‌دیده',part,factors.keys.map((k)=>item(k,{'1':'سقف','2':'کلاف','3':'ستون','4':'درب موتور','5':'سینی جلو','6':'شاسی جلو','7':'گلگیر جلو','8':'درب جلو','9':'درب عقب','10':'رکاب','11':'گلگیر عقب','12':'درب صندوق','13':'سینی عقب','14':'سینی کف صندوق','15':'شاسی عقب','16':'کف اتاق','17':'بلوک سیلندر'}[k]!)).toList(),(v)=>part=v),select('شدت خسارت',severity,[item('0','جزئی'),item('1','متوسط'),item('2','شدید')],(v)=>severity=v),select('سن خودرو (مدل)',age,[item('3','مدل سال (۰ سال)'),...['2.9','2.8','2.7','2.6','2.5','2.4','2.3','2.2','2.1','2.05','2.03'].asMap().entries.map((e)=>item(e.value,'تا ${e.key+1} سال پایین‌تر'))],(v)=>age=v),ElevatedButton(onPressed:(){setState(calcDep);},child:const Text('محاسبه',style:TextStyle(fontFamily:'Peyda'))),result('مبلغ افت قیمت', '${money(depreciation)} تومان (سقف ۲۰٪)')]))]));
