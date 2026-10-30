@@ -112,6 +112,35 @@ class ExpansionTile extends StatelessWidget {
 
 class _VehicleArticlesPage extends StatelessWidget {
   const _VehicleArticlesPage();
-  Widget section(String title, String badge, List<String> items, List<String> notes) => Container(margin: const EdgeInsets.only(bottom: 22), padding: const EdgeInsets.all(18), decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(16), boxShadow: [BoxShadow(color: Colors.black.withOpacity(.06), blurRadius: 12)]), child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [Text(title, style: const TextStyle(fontFamily:'Peyda', fontSize: 20, fontWeight: FontWeight.w800, color: AppColors.primary)), const SizedBox(height: 6), Text(badge, style: const TextStyle(fontFamily:'Peyda', color: Colors.blueGrey)), const SizedBox(height: 16), ...items.asMap().entries.map((e) => Padding(padding: const EdgeInsets.only(bottom: 12), child: Text('${e.key + 1}. ${e.value}', textDirection: TextDirection.rtl, style: const TextStyle(fontFamily:'Peyda', height: 1.8))),), ...notes.map((n) => Container(width: double.infinity, margin: const EdgeInsets.only(top: 8), padding: const EdgeInsets.all(12), decoration: BoxDecoration(color: const Color(0xFFF1F5F9), borderRadius: BorderRadius.circular(10)), child: Text(n, style: const TextStyle(fontFamily:'Peyda', height: 1.8)))],));
-  @override Widget build(BuildContext context) => Scaffold(appBar: AppBar(title: const Text('دستورالعمل حوزه وسایل نقلیه (مواد ۳۱ و ۳۲)', style: TextStyle(fontFamily:'Peyda', fontSize: 15)), backgroundColor: AppColors.primary, foregroundColor: Colors.white), body: ListView(padding: const EdgeInsets.all(16), children: [section('ماده ۳۱', 'وسایل نقلیه موتوری زمینی', ['رسیدگی به اصالت خودرو ۲۰,۰۰۰,۰۰۰ ریال، در صورتی که موضوع کارشناسی صرفاً همین موضوع باشد؛ در غیر این صورت تعرفه این بند مستهلک در سایر بندها بوده و دستمزد جداگانه پرداخت نمی‌شود.', 'رسیدگی و تعیین علت تصادف و مقصر یا مقصران، ۲۰,۰۰۰,۰۰۰ ریال.', 'اظهارنظر فنی تعیین تنازع و مدل، ۲۰,۰۰۰,۰۰۰ ریال.'], ['تبصره ۱: در صورتی که تعیین اصالت، تنازع، مدل، علت تصادف و مقصر یا مقصران مربوط به یک خودرو باشد، حداکثر دستمزد ۳۰,۰۰۰,۰۰۰ ریال است.', 'تبصره ۲: ارزیابی و تعیین خسارت وسایل نقلیه موتوری زمینی طبق ماده ۱۱ تعرفه است.', 'تبصره ۳: دستمزد هر خودرو جداگانه محاسبه و حداکثر دستمزد مجموع بندها ۷۰,۰۰۰,۰۰۰ ریال است.']), section('ماده ۳۲', 'وسایل نقلیه دریایی، غواصی و حمل و نقل', ['برای دعاوی مربوط به حمل و نقل، با توجه به مبلغ خواسته مطابق ماده ۱۱ است.', 'تعیین ارزش وسایل نقلیه آبی بر اساس ماده ۱۱ این تعرفه است.', 'در تصادم بین قایق‌های تفریحی و مسافربری در آب‌های داخلی، در هر مورد ۲۰,۰۰۰,۰۰۰ ریال.', 'در تصادم بین شناورها، برای ظرفیت کمتر از ۵۰۰ تن مبلغ ۳۵,۰۰۰,۰۰۰ ریال و برای ظرفیت بالاتر از ۵۰۰ تن مبلغ ۷۰,۰۰۰,۰۰۰ ریال است.', 'در مورد غواصی و عملیات زیرآبی، ماده ۹ تعرفه ملاک عمل است.'], ['تبصره ۱: هزینه تهیه و اجاره لوازم خاص جداگانه پرداخت می‌شود.', 'تبصره ۲: دستمزد تعیین خسارت وسایل نقلیه هوایی، ریلی و زمینی برابر ماده ۱۱ است.', 'تبصره ۳: هزینه لوازم خاص جداگانه محاسبه می‌شود.'])])]);
+
+  Widget section(String title, String badge, List<String> items, List<String> notes) {
+    return Container(
+      margin: const EdgeInsets.only(bottom: 22),
+      padding: const EdgeInsets.all(18),
+      decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(16), boxShadow: [BoxShadow(color: Colors.black.withOpacity(.06), blurRadius: 12)]),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Text(title, style: const TextStyle(fontFamily: 'Peyda', fontSize: 20, fontWeight: FontWeight.w800, color: AppColors.primary)),
+        const SizedBox(height: 6),
+        Text(badge, style: const TextStyle(fontFamily: 'Peyda', color: Colors.blueGrey)),
+        const SizedBox(height: 16),
+        ...items.asMap().entries.map((e) => Padding(padding: const EdgeInsets.only(bottom: 12), child: Text('\${e.key + 1}. \${e.value}', textDirection: TextDirection.rtl, style: const TextStyle(fontFamily: 'Peyda', height: 1.8)))),
+        ...notes.map((n) => Container(width: double.infinity, margin: const EdgeInsets.only(top: 8), padding: const EdgeInsets.all(12), decoration: BoxDecoration(color: const Color(0xFFF1F5F9), borderRadius: BorderRadius.circular(10)), child: Text(n, style: const TextStyle(fontFamily: 'Peyda', height: 1.8)))),
+      ]),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      appBar: AppBar(title: const Text('دستورالعمل حوزه وسایل نقلیه (مواد ۳۱ و ۳۲)', style: TextStyle(fontFamily: 'Peyda', fontSize: 15)), backgroundColor: AppColors.primary, foregroundColor: Colors.white),
+      body: ListView(padding: const EdgeInsets.all(16), children: [
+        section('ماده ۳۱', 'وسایل نقلیه موتوری زمینی',
+          ['رسیدگی به اصالت خودرو ۲۰,۰۰۰,۰۰۰ ریال، در صورتی که موضوع کارشناسی صرفاً همین موضوع باشد؛ در غیر این صورت تعرفه این بند مستهلک در سایر بندها بوده و دستمزد جداگانه پرداخت نمی‌شود.', 'رسیدگی و تعیین علت تصادف و مقصر یا مقصران، ۲۰,۰۰۰,۰۰۰ ریال.', 'اظهارنظر فنی تعیین تنازع و مدل، ۲۰,۰۰۰,۰۰۰ ریال.'],
+          ['تبصره ۱: در صورتی که تعیین اصالت، تنازع، مدل، علت تصادف و مقصر یا مقصران مربوط به یک خودرو باشد، حداکثر دستمزد ۳۰,۰۰۰,۰۰۰ ریال است.', 'تبصره ۲: ارزیابی و تعیین خسارت وسایل نقلیه موتوری زمینی طبق ماده ۱۱ تعرفه است.', 'تبصره ۳: دستمزد هر خودرو جداگانه محاسبه و حداکثر دستمزد مجموع بندها ۷۰,۰۰۰,۰۰۰ ریال است.']),
+        section('ماده ۳۲', 'وسایل نقلیه دریایی، غواصی و حمل و نقل',
+          ['برای دعاوی مربوط به حمل و نقل، با توجه به مبلغ خواسته مطابق ماده ۱۱ است.', 'تعیین ارزش وسایل نقلیه آبی بر اساس ماده ۱۱ این تعرفه است.', 'در تصادم بین قایق‌های تفریحی و مسافربری در آب‌های داخلی، در هر مورد ۲۰,۰۰۰,۰۰۰ ریال.', 'در تصادم بین شناورها، برای ظرفیت کمتر از ۵۰۰ تن مبلغ ۳۵,۰۰۰,۰۰۰ ریال و برای ظرفیت بالاتر از ۵۰۰ تن مبلغ ۷۰,۰۰۰,۰۰۰ ریال است.', 'در مورد غواصی و عملیات زیرآبی، ماده ۹ تعرفه ملاک عمل است.'],
+          ['تبصره ۱: هزینه تهیه و اجاره لوازم خاص جداگانه پرداخت می‌شود.', 'تبصره ۲: دستمزد تعیین خسارت وسایل نقلیه هوایی، ریلی و زمینی برابر ماده ۱۱ است.', 'تبصره ۳: هزینه لوازم خاص جداگانه محاسبه می‌شود.']),
+      ]),
+    );
+  }
 }
