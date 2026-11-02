@@ -119,14 +119,14 @@ class _VehicleArticlesPage extends StatelessWidget {
     return Container(
       margin: const EdgeInsets.only(bottom: 22),
       padding: const EdgeInsets.all(18),
-      decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(16), boxShadow: [BoxShadow(color: Colors.black.withOpacity(.06), blurRadius: 12)]),
+      decoration: BoxDecoration(color: Theme.of(context).cardColor, borderRadius: BorderRadius.circular(16), boxShadow: [BoxShadow(color: Colors.black.withOpacity(.20), blurRadius: 12)]),
       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
         Text(title, style: const TextStyle(fontFamily: 'Peyda', fontSize: 20, fontWeight: FontWeight.w800, color: AppColors.primary)),
         const SizedBox(height: 6),
-        Text(badge, style: const TextStyle(fontFamily: 'Peyda', color: Colors.blueGrey)),
+        Text(badge, style: TextStyle(fontFamily: 'Peyda', color: Theme.of(context).textTheme.bodySmall?.color)),
         const SizedBox(height: 16),
         ...items.asMap().entries.map((e) => Padding(padding: const EdgeInsets.only(bottom: 12), child: Text('${e.key + 1}. ${e.value}', textDirection: TextDirection.rtl, style: const TextStyle(fontFamily: 'Peyda', height: 1.8)))),
-        ...notes.map((n) => Container(width: double.infinity, margin: const EdgeInsets.only(top: 8), padding: const EdgeInsets.all(12), decoration: BoxDecoration(color: const Color(0xFFF1F5F9), borderRadius: BorderRadius.circular(10)), child: Text(n, style: const TextStyle(fontFamily: 'Peyda', height: 1.8)))),
+        ...notes.map((n) => Container(width: double.infinity, margin: const EdgeInsets.only(top: 8), padding: const EdgeInsets.all(12), decoration: BoxDecoration(color: Theme.of(context).brightness == Brightness.dark ? const Color(0xFF263449) : const Color(0xFFF1F5F9), borderRadius: BorderRadius.circular(10)), child: Text(n, style: TextStyle(fontFamily: 'Peyda', height: 1.8, color: Theme.of(context).textTheme.bodyMedium?.color)))),
       ]),
     );
   }
