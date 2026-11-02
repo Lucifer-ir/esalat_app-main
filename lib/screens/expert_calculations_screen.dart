@@ -115,7 +115,7 @@ class ExpansionTile extends StatelessWidget {
 class _VehicleArticlesPage extends StatelessWidget {
   const _VehicleArticlesPage();
 
-  Widget section(String title, String badge, List<String> items, List<String> notes) {
+  Widget section(BuildContext context, String title, String badge, List<String> items, List<String> notes) {
     return Container(
       margin: const EdgeInsets.only(bottom: 22),
       padding: const EdgeInsets.all(18),
@@ -136,10 +136,10 @@ class _VehicleArticlesPage extends StatelessWidget {
     return Scaffold(
       appBar: AppBar(title: const Text('دستورالعمل حوزه وسایل نقلیه (مواد ۳۱ و ۳۲)', style: TextStyle(fontFamily: 'Peyda', fontSize: 15)), backgroundColor: AppColors.primary, foregroundColor: Colors.white),
       body: ListView(padding: const EdgeInsets.all(16), children: [
-        section('ماده ۳۱', 'وسایل نقلیه موتوری زمینی',
+        section(context, 'ماده ۳۱', 'وسایل نقلیه موتوری زمینی',
           ['رسیدگی به اصالت خودرو ۲۰,۰۰۰,۰۰۰ ریال، در صورتی که موضوع کارشناسی صرفاً همین موضوع باشد؛ در غیر این صورت تعرفه این بند مستهلک در سایر بندها بوده و دستمزد جداگانه پرداخت نمی‌شود.', 'رسیدگی و تعیین علت تصادف و مقصر یا مقصران، ۲۰,۰۰۰,۰۰۰ ریال.', 'اظهارنظر فنی تعیین تناژ و مدل، ۲۰,۰۰۰,۰۰۰ ریال.'],
           ['تبصره ۱: در صورتی که تعیین اصالت، تناژ، مدل، علت تصادف و مقصر یا مقصران مربوط به یک خودرو باشد، حداکثر دستمزد ۳۰,۰۰۰,۰۰۰ ریال است.', 'تبصره ۲: ارزیابی و تعیین خسارت وسایل نقلیه موتوری زمینی طبق ماده ۱۱ تعرفه است.', 'تبصره ۳: دستمزد هر خودرو جداگانه محاسبه و حداکثر دستمزد مجموع بندها ۷۰,۰۰۰,۰۰۰ ریال است.']),
-        section('ماده ۳۲', 'وسایل نقلیه دریایی، غواصی و حمل و نقل',
+        section(context, 'ماده ۳۲', 'وسایل نقلیه دریایی، غواصی و حمل و نقل',
           ['برای دعاوی مربوط به حمل و نقل، با توجه به مبلغ خواسته مطابق ماده ۱۱ است.', 'تعیین ارزش وسایل نقلیه آبی بر اساس ماده ۱۱ این تعرفه است.', 'در تصادم بین قایق‌های تفریحی و مسافربری در آب‌های داخلی، در هر مورد ۲۰,۰۰۰,۰۰۰ ریال.', 'در تصادم بین شناورها، برای ظرفیت کمتر از ۵۰۰ تن مبلغ ۳۵,۰۰۰,۰۰۰ ریال و برای ظرفیت بالاتر از ۵۰۰ تن مبلغ ۷۰,۰۰۰,۰۰۰ ریال است.', 'در مورد غواصی و عملیات زیرآبی، ماده ۹ تعرفه ملاک عمل است.'],
           ['تبصره ۱: هزینه تهیه و اجاره لوازم خاص جداگانه پرداخت می‌شود.', 'تبصره ۲: دستمزد تعیین خسارت وسایل نقلیه هوایی، ریلی و زمینی برابر ماده ۱۱ است.', 'تبصره ۳: هزینه لوازم خاص جداگانه محاسبه می‌شود.']),
       ]),
