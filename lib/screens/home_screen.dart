@@ -181,18 +181,11 @@ class _HomeScreenState extends State<HomeScreen> {
   @override
   void initState() {
     super.initState();
-    _knowledgeCarouselTimer = Timer.periodic(const Duration(seconds: 5), (_) {
-      if (!mounted || !_knowledgeCarouselController.hasClients) return;
-      final next = (_knowledgeCarouselIndex + 1) % 2;
-      _knowledgeCarouselController.animateToPage(next, duration: const Duration(milliseconds: 500), curve: Curves.easeInOut);
-    });
     _checkLockStatus();
   }
 
   @override
   void dispose() {
-    _knowledgeCarouselTimer?.cancel();
-    _knowledgeCarouselController.dispose();
     super.dispose();
   }
 
@@ -1761,106 +1754,65 @@ class _HomeScreenState extends State<HomeScreen> {
   }
 
   Widget _buildMobileLayout(bool isDark, ThemeData theme) {
+    final surface = isDark ? const Color(0xFF1E293B) : Colors.white;
+    final muted = isDark ? Colors.white70 : const Color(0xFF64748B);
+    Widget sectionTitle(String text) => Padding(
+      padding: const EdgeInsets.fromLTRB(16, 22, 16, 10),
+      child: Text(text, style: TextStyle(fontFamily: 'Peyda', fontSize: 16, fontWeight: FontWeight.w800, color: isDark ? Colors.white : const Color(0xFF1F2937))),
+    );
     return SingleChildScrollView(
-      padding: const EdgeInsets.only(bottom: 30),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          _buildTopButtons(isDark),
-
-          Padding(
-            padding: const EdgeInsets.fromLTRB(16, 8, 16, 8),
-            child: Text(
-              'فرم ها و خدمات تخصصی',
-              style: TextStyle(
-                fontFamily: 'Peyda',
-                fontSize: 16,
-                fontWeight: FontWeight.w700,
-                color: isDark ? Colors.white : Colors.grey[800],
-              ),
-            ),
-          ),
-          Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 16),
-            child: GridView.builder(
-              shrinkWrap: true,
-              physics: const NeverScrollableScrollPhysics(),
-              gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
-                crossAxisCount: 4,
-                crossAxisSpacing: 10,
-                mainAxisSpacing: 12,
-              ),
-              itemCount: _mainActions.length,
-              itemBuilder: (context, index) {
-                return _buildServiceCard(_mainActions[index], isDark);
-              },
-            ),
-          ),
-
-          _buildCompactKnowledgeSection(isDark),
-
-          Padding(
-            padding: const EdgeInsets.fromLTRB(16, 8, 16, 8),
-            child: Text(
-              'برندهای خودرو',
-              style: TextStyle(
-                fontFamily: 'Peyda',
-                fontSize: 16,
-                fontWeight: FontWeight.w700,
-                color: isDark ? Colors.white : Colors.grey[800],
-              ),
-            ),
-          ),
-          Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 16),
-            child: _isLoadingGroups
-                ? _buildSkeletonGrid(isDark)
-                : GridView.builder(
-                    shrinkWrap: true,
-                    physics: const NeverScrollableScrollPhysics(),
-                    gridDelegate:
-                        const SliverGridDelegateWithFixedCrossAxisCount(
-                          crossAxisCount: 3,
-                          crossAxisSpacing: 12,
-                          mainAxisSpacing: 14,
-                        ),
-                    itemCount: _carBrands.length,
-                    itemBuilder: (context, index) {
-                      return _buildBrandCard(_carBrands[index], isDark);
-                    },
-                  ),
-          ),
-          if (_userCars.isNotEmpty) ...[
-            Padding(
-              padding: const EdgeInsets.fromLTRB(16, 24, 16, 8),
-              child: Text(
-                'خودروهای من',
-                style: TextStyle(
-                  fontFamily: 'Peyda',
-                  fontSize: 16,
-                  fontWeight: FontWeight.w700,
-                  color: isDark ? Colors.white : Colors.grey[800],
-                ),
-              ),
-            ),
-            Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 16),
-              child: ListView.builder(
-                shrinkWrap: true,
-                physics: const NeverScrollableScrollPhysics(),
-                itemCount: _userCars.length,
-                itemBuilder: (context, index) {
-                  final car = _userCars[index];
-                  return _buildUserCarCard(car, isDark);
-                },
-              ),
-            ),
-          ],
+      padding: const EdgeInsets.only(bottom: 24),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Padding(padding: const EdgeInsets.fromLTRB(16,16,16,4), child: Container(
+          width: double.infinity, padding: const EdgeInsets.all(18),
+          decoration: BoxDecoration(color: isDark ? const Color(0xFF1E3A8A) : const Color(0xFF2757A3), borderRadius: BorderRadius.circular(22)),
+          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Row(children: [const Icon(Icons.directions_car_filled, color: Colors.white, size: 30), const SizedBox(width: 10), Expanded(child: Text('پیشخوان اصالت خودرو',style: const TextStyle(fontFamily:'Peyda',color:Colors.white,fontWeight:FontWeight.w800,fontSize:18))) ]),
+            const SizedBox(height: 8), Text('مرجع تخصصی ابزارها و اطلاعات کارشناسی خودرو',style:TextStyle(fontFamily:'Peyda',fontSize:12,color:Colors.white.withOpacity(.78))),
+            const SizedBox(height: 16),
+            Row(children:[
+              Expanded(child: _dashboardStat('اشتراک',_hasSubscription ? 'فعال' : 'غیرفعال',Icons.verified_user, isDark)),
+              const SizedBox(width:8),
+              Expanded(child: _dashboardStat('اعتبار',_daysLeft > 0 ? '$_daysLeft روز' : '—',Icons.timelapse, isDark)),
+            ])
+          ]),
+        )),
+        Padding(padding: const EdgeInsets.symmetric(horizontal:16,vertical:12),child: _buildTopButtons(isDark)),
+        sectionTitle('خدمات و فرم‌های تخصصی'),
+        Padding(padding: const EdgeInsets.symmetric(horizontal:16), child: GridView.builder(
+          shrinkWrap:true, physics:const NeverScrollableScrollPhysics(), itemCount:_mainActions.length,
+          gridDelegate:const SliverGridDelegateWithFixedCrossAxisCount(crossAxisCount:3,crossAxisSpacing:12,mainAxisSpacing:12,childAspectRatio:.95),
+          itemBuilder:(context,index)=>_buildServiceCard(_mainActions[index],isDark),
+        )),
+        sectionTitle('مطالب و ابزارهای کاربردی'),
+        Padding(padding:const EdgeInsets.symmetric(horizontal:16),child:Row(children:[
+          Expanded(child: _dashboardTile('دانستنی‌های خودرو','قوانین و مطالب',Icons.lightbulb_outline,const Color(0xFF7C3AED),_navigateToKnowledge)),
+          const SizedBox(width:12),
+          Expanded(child: _dashboardTile('محاسبات کارشناسی','فرمول‌های تخصصی',Icons.calculate_outlined,const Color(0xFF2757A3),_navigateToExpertCalculations)),
+        ])),
+        sectionTitle('گروه‌های خودرو'),
+        Padding(padding:const EdgeInsets.symmetric(horizontal:16),child:_isLoadingGroups ? _buildSkeletonGrid(isDark) : GridView.builder(
+          shrinkWrap:true,physics:const NeverScrollableScrollPhysics(),itemCount:_carBrands.length,
+          gridDelegate:const SliverGridDelegateWithFixedCrossAxisCount(crossAxisCount:3,crossAxisSpacing:12,mainAxisSpacing:12,childAspectRatio:1.1),
+          itemBuilder:(context,index)=>_buildBrandCard(_carBrands[index],isDark),
+        )),
+        if(_userCars.isNotEmpty) ...[
+          sectionTitle('خودروهای ثبت‌شده من'),
+          Padding(padding:const EdgeInsets.symmetric(horizontal:16),child:ListView.builder(shrinkWrap:true,physics:const NeverScrollableScrollPhysics(),itemCount:_userCars.length,itemBuilder:(context,index)=>_buildUserCarCard(_userCars[index],isDark))),
         ],
-      ),
+      ]),
     );
   }
 
+  Widget _dashboardStat(String title,String value,IconData icon,bool isDark) => Container(
+    padding:const EdgeInsets.symmetric(vertical:12,horizontal:10),
+    decoration:BoxDecoration(color:Colors.white.withOpacity(.12),borderRadius:BorderRadius.circular(14)),
+    child:Row(children:[Icon(icon,color:Colors.white,size:19),const SizedBox(width:8),Expanded(child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[Text(title,style:TextStyle(fontFamily:'Peyda',fontSize:10,color:Colors.white70)),Text(value,style:const TextStyle(fontFamily:'Peyda',fontSize:13,fontWeight:FontWeight.w700,color:Colors.white))]))]),
+  );
+
+  Widget _dashboardTile(String title,String subtitle,IconData icon,Color color,VoidCallback onTap) => Material(
+    color:Colors.transparent,child:InkWell(onTap:onTap,borderRadius:BorderRadius.circular(18),child:Container(padding:const EdgeInsets.all(16),decoration:BoxDecoration(color:color,borderRadius:BorderRadius.circular(18)),child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[Icon(icon,color:Colors.white,size:28),const SizedBox(height:14),Text(title,style:const TextStyle(fontFamily:'Peyda',fontWeight:FontWeight.w800,fontSize:14,color:Colors.white)),const SizedBox(height:5),Text(subtitle,style:TextStyle(fontFamily:'Peyda',fontSize:11,color:Colors.white.withOpacity(.75)))]))),
+  );
   Widget _buildUserCarCard(Map<String, dynamic> car, bool isDark) {
     return Container(
       margin: const EdgeInsets.only(bottom: 12),
