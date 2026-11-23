@@ -2,7 +2,8 @@ name: اصالت خودرو - Build & Release
 
 on:
   push:
-    branches: [main]
+    branches:
+      - main
   workflow_dispatch:
     inputs:
       version:
@@ -22,51 +23,91 @@ on:
 permissions:
   contents: write
 
+concurrency:
+  group: esalatcar-build-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
   build:
+    name: Build Esalat Car
     runs-on: ubuntu-latest
+
     steps:
-      - name: Checkout
+      - name: Checkout source
         uses: actions/checkout@v4
         with:
           fetch-depth: 0
-      - name: Setup JDK
+
+      - name: Set up Java
         uses: actions/setup-java@v4
         with:
           distribution: temurin
-          java-version: 17
-      - name: Setup Flutter
+          java-version: '17'
+
+      - name: Set up Flutter
         uses: subosito/flutter-action@v2
         with:
           flutter-version: '3.41.9'
           cache: true
-      - name: Install packages
+
+      - name: Install dependencies
         run: flutter pub get
-      - name: Configure signing
+
+      - name: Configure Android signing
+        shell: bash
+        env:
+          KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
+          KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+          KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
         run: |
-          echo "${{ secrets.KEYSTORE_BASE64 }}" | base64 --decode > android/app/upload-keystore.jks
-          echo "storePassword=${{ secrets.KEYSTORE_PASSWORD }}" > android/key.properties
-          echo "keyPassword=${{ secrets.KEY_PASSWORD }}" >> android/key.properties
-          echo "keyAlias=${{ secrets.KEY_ALIAS }}" >> android/key.properties
-          echo "storeFile=app/upload-keystore.jks" >> android/key.properties
-      - name: Build APKs and AAB
-        run: |
-          flutter build apk --release --no-tree-shake-icons --obfuscate --split-debug-info=debug_symbols
-          flutter build apk --release --no-tree-shake-icons --obfuscate --split-debug-info=debug_symbols --split-per-abi
-          flutter build appbundle --release --no-tree-shake-icons --obfuscate --split-debug-info=debug_symbols
+          set -euo pipefail
+
+          if [[ -z "${KEYSTORE_BASE64}" || -z "${KEYSTORE_PASSWORD}" || -z "${KEY_PASSWORD}" || -z "${KEY_ALIAS}" ]]; then
+            echo "::error::Android signing secrets are missing. Configure KEYSTORE_BASE64, KEYSTORE_PASSWORD, KEY_PASSWORD and KEY_ALIAS."
+            exit 1
+          fi
+
+          mkdir -p android/app
+          printf '%s' "${KEYSTORE_BASE64}" | base64 --decode > android/app/upload-keystore.jks
+
+          cat > android/key.properties <<EOF
+          storePassword=${KEYSTORE_PASSWORD}
+          keyPassword=${KEY_PASSWORD}
+          keyAlias=${KEY_ALIAS}
+          storeFile=app/upload-keystore.jks
+          EOF
+
+      - name: Build universal APK
+        run: flutter build apk --release --no-tree-shake-icons
+
+      - name: Build split APKs
+        run: flutter build apk --release --no-tree-shake-icons --split-per-abi
+
+      - name: Build Android App Bundle
+        run: flutter build appbundle --release --no-tree-shake-icons
+
       - name: Prepare release files
+        shell: bash
         run: |
+          set -euo pipefail
+
           mkdir -p release_files
-          cp build/app/outputs/flutter-apk/app-release.apk release_files/EsalatCar-universal.apk
-          cp build/app/outputs/flutter-apk/app-arm64-v8a-release.apk release_files/EsalatCar-arm64.apk
-          cp build/app/outputs/bundle/release/app-release.aab release_files/EsalatCar.aab
-          if [ -d debug_symbols ]; then cp -r debug_symbols release_files/; fi
-      - name: Upload build artifacts
-        uses: actions/upload-artifact@v4
-        with:
-          name: EsalatCar-build-${{ github.run_number }}
-          path: release_files/*
-          retention-days: 30
+
+          cp build/app/outputs/flutter-apk/app-release.apk \
+            release_files/EsalatCar-universal.apk
+
+          cp build/app/outputs/flutter-apk/app-arm64-v8a-release.apk \
+            release_files/EsalatCar-arm64.apk
+
+          cp build/app/outputs/bundle/release/app-release.aab \
+            release_files/EsalatCar.aab
+
+          ls -lh release_files
+
+      # Artifacts are intentionally disabled on push builds to avoid consuming
+      # the repository's Actions artifact-storage quota. Release assets are
+      # uploaded directly to GitHub Releases on manual workflow dispatch.
       - name: Publish GitHub Release
         if: github.event_name == 'workflow_dispatch'
         env:
@@ -74,7 +115,19 @@ jobs:
           VERSION: ${{ inputs.version }}
           RELEASE_NAME: ${{ inputs.release_name }}
           PRERELEASE: ${{ inputs.prerelease }}
+        shell: bash
         run: |
+          set -euo pipefail
+
           TAG="v${VERSION}"
           TITLE="${RELEASE_NAME:-اصالت خودرو ${TAG}}"
-          gh release create "${TAG}" release_files/* --title "${TITLE}" --notes "نسخه ${TAG} اپلیکیشن اصالت خودرو" --prerelease="${PRERELEASE}"
+
+          if gh release view "${TAG}" >/dev/null 2>&1; then
+            echo "::error::Release tag ${TAG} already exists. Choose a new version."
+            exit 1
+          fi
+
+          gh release create "${TAG}" release_files/* \
+            --title "${TITLE}" \
+            --notes "نسخه ${TAG} اپلیکیشن اصالت خودرو" \
+            --prerelease="${PRERELEASE}"
