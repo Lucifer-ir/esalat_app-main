@@ -86,23 +86,25 @@ jobs:
           echo "label=$VERSION_NAME ($BUILD_NUMBER)" >> "$GITHUB_OUTPUT"
 
       - name: Build universal APK
-        run: flutter build apk --release --no-tree-shake-icons --build-name="${{ steps.app_version.outputs.name }}" --build-number="${{ steps.app_version.outputs.build }}"
+        run: |
+          flutter build apk --release --no-tree-shake-icons --build-name="${{ steps.app_version.outputs.name }}" --build-number="${{ steps.app_version.outputs.build }}"
+          mkdir -p release_files
+          cp build/app/outputs/flutter-apk/app-release.apk release_files/EsalatCar-universal.apk
 
       - name: Build split APKs
-        run: flutter build apk --release --no-tree-shake-icons --split-per-abi --build-name="${{ steps.app_version.outputs.name }}" --build-number="${{ steps.app_version.outputs.build }}"
+        run: |
+          flutter build apk --release --no-tree-shake-icons --split-per-abi --build-name="${{ steps.app_version.outputs.name }}" --build-number="${{ steps.app_version.outputs.build }}"
+          cp build/app/outputs/flutter-apk/app-arm64-v8a-release.apk release_files/EsalatCar-arm64.apk
 
       - name: Build Android App Bundle
-        run: flutter build appbundle --release --no-tree-shake-icons --build-name="${{ steps.app_version.outputs.name }}" --build-number="${{ steps.app_version.outputs.build }}"
+        run: |
+          flutter build appbundle --release --no-tree-shake-icons --build-name="${{ steps.app_version.outputs.name }}" --build-number="${{ steps.app_version.outputs.build }}"
+          cp build/app/outputs/bundle/release/app-release.aab release_files/EsalatCar.aab
 
       - name: Prepare release files
         shell: bash
         run: |
           set -euo pipefail
-          mkdir -p release_files
-
-          cp build/app/outputs/flutter-apk/app-release.apk release_files/EsalatCar-universal.apk
-          cp build/app/outputs/flutter-apk/app-arm64-v8a-release.apk release_files/EsalatCar-arm64.apk
-          cp build/app/outputs/bundle/release/app-release.aab release_files/EsalatCar.aab
 
           cat > release_files/BUILD-INFO.txt <<EOF
           Application: Esalat Car
@@ -180,7 +182,7 @@ jobs:
             fi
 
             ROW_BASE="${RAW_BASE}/${DIR}"
-            echo "| ${ROW_VERSION} | ${ROW_BUILD} | [دانلود] (${ROW_BASE}/EsalatCar-universal.apk) | [دانلود] (${ROW_BASE}/EsalatCar-arm64.apk) | [دانلود] (${ROW_BASE}/EsalatCar.aab) | [جزئیات] (${RUN_URL}) |" >> README.md
+            echo "| ${ROW_VERSION} | ${ROW_BUILD} | [دانلود](${ROW_BASE}/EsalatCar-universal.apk) | [دانلود] (${ROW_BASE}/EsalatCar-arm64.apk) | [دانلود] (${ROW_BASE}/EsalatCar.aab) | [جزئیات](${RUN_URL}) |" >> README.md
           done
 
           git add README.md
