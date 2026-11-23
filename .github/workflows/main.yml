@@ -1,31 +1,17 @@
-name: اصالت خودرو - Build & Release
+name: اصالت خودرو - Build & Publish Downloads
 
 on:
   push:
     branches:
       - main
   workflow_dispatch:
-    inputs:
-      version:
-        description: 'Release version (example: 1.2.0)'
-        required: true
-        type: string
-      release_name:
-        description: 'Release title'
-        required: false
-        type: string
-      prerelease:
-        description: 'Mark as pre-release'
-        required: false
-        type: boolean
-        default: false
 
 permissions:
   contents: write
 
 concurrency:
-  group: esalatcar-build-${{ github.ref }}
-  cancel-in-progress: true
+  group: esalatcar-build-main
+  cancel-in-progress: false
 
 jobs:
   build:
@@ -64,7 +50,7 @@ jobs:
           set -euo pipefail
 
           if [[ -z "${KEYSTORE_BASE64}" || -z "${KEYSTORE_PASSWORD}" || -z "${KEY_PASSWORD}" || -z "${KEY_ALIAS}" ]]; then
-            echo "::error::Android signing secrets are missing. Configure KEYSTORE_BASE64, KEYSTORE_PASSWORD, KEY_PASSWORD and KEY_ALIAS."
+            echo "::error::Android signing secrets are missing."
             exit 1
           fi
 
@@ -77,6 +63,21 @@ jobs:
           keyAlias=${KEY_ALIAS}
           storeFile=app/upload-keystore.jks
           EOF
+
+      - name: Read application version
+        id: app_version
+        shell: bash
+        run: |
+          set -euo pipefail
+          VERSION_LINE="$(grep -m1 '^version:' pubspec.yaml | sed 's/version:[[:space:]]*//')"
+          VERSION_NAME="${VERSION_LINE%%+*}"
+          BUILD_NUMBER="${VERSION_LINE#*+}"
+          if [[ "$BUILD_NUMBER" == "$VERSION_LINE" ]]; then
+            BUILD_NUMBER="$GITHUB_RUN_NUMBER"
+          fi
+          echo "name=$VERSION_NAME" >> "$GITHUB_OUTPUT"
+          echo "build=$BUILD_NUMBER" >> "$GITHUB_OUTPUT"
+          echo "label=$VERSION_NAME ($BUILD_NUMBER)" >> "$GITHUB_OUTPUT"
 
       - name: Build universal APK
         run: flutter build apk --release --no-tree-shake-icons
@@ -91,43 +92,82 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-
           mkdir -p release_files
 
-          cp build/app/outputs/flutter-apk/app-release.apk \
-            release_files/EsalatCar-universal.apk
+          cp build/app/outputs/flutter-apk/app-release.apk release_files/EsalatCar-universal.apk
+          cp build/app/outputs/flutter-apk/app-arm64-v8a-release.apk release_files/EsalatCar-arm64.apk
+          cp build/app/outputs/bundle/release/app-release.aab release_files/EsalatCar.aab
 
-          cp build/app/outputs/flutter-apk/app-arm64-v8a-release.apk \
-            release_files/EsalatCar-arm64.apk
+          cat > release_files/BUILD-INFO.txt <<EOF
+          Application: Esalat Car
+          Version: ${{ steps.app_version.outputs.name }}
+          Build: ${{ steps.app_version.outputs.build }}
+          Commit: ${GITHUB_SHA}
+          Workflow run: ${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/actions/runs/${GITHUB_RUN_ID}
+          EOF
 
-          cp build/app/outputs/bundle/release/app-release.aab \
-            release_files/EsalatCar.aab
-
+          (cd release_files && sha256sum *.apk *.aab > SHA256SUMS.txt)
           ls -lh release_files
 
-      # Artifacts are intentionally disabled on push builds to avoid consuming
-      # the repository's Actions artifact-storage quota. Release assets are
-      # uploaded directly to GitHub Releases on manual workflow dispatch.
-      - name: Publish GitHub Release
-        if: github.event_name == 'workflow_dispatch'
+      - name: Upload build files to repository
         env:
           GH_TOKEN: ${{ github.token }}
-          VERSION: ${{ inputs.version }}
-          RELEASE_NAME: ${{ inputs.release_name }}
-          PRERELEASE: ${{ inputs.prerelease }}
         shell: bash
         run: |
           set -euo pipefail
+          DEST="downloads/build-${GITHUB_RUN_NUMBER}"
+          mkdir -p "public/${DEST}"
+          cp release_files/* "public/${DEST}/"
 
-          TAG="v${VERSION}"
-          TITLE="${RELEASE_NAME:-اصالت خودرو ${TAG}}"
-
-          if gh release view "${TAG}" >/dev/null 2>&1; then
-            echo "::error::Release tag ${TAG} already exists. Choose a new version."
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add "public/${DEST}"
+          git commit -m "Publish Android build ${{ steps.app_version.outputs.label }}" || {
+            echo "::error::No downloadable build files were committed."
             exit 1
-          fi
+          }
+          git push origin HEAD:main
 
-          gh release create "${TAG}" release_files/* \
-            --title "${TITLE}" \
-            --notes "نسخه ${TAG} اپلیکیشن اصالت خودرو" \
-            --prerelease="${PRERELEASE}"
+      - name: Update downloads README
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          VERSION="${{ steps.app_version.outputs.name }}"
+          BUILD="${{ steps.app_version.outputs.build }}"
+          DEST="downloads/build-${GITHUB_RUN_NUMBER}"
+          APK_URL="https://github.com/${GITHUB_REPOSITORY}/raw/main/public/${DEST}/EsalatCar-universal.apk"
+          ARM64_URL="https://github.com/${GITHUB_REPOSITORY}/raw/main/public/${DEST}/EsalatCar-arm64.apk"
+          AAB_URL="https://github.com/${GITHUB_REPOSITORY}/raw/main/public/${DEST}/EsalatCar.aab"
+          SHA_URL="https://github.com/${GITHUB_REPOSITORY}/raw/main/public/${DEST}/SHA256SUMS.txt"
+          RUN_URL="${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/actions/runs/${GITHUB_RUN_ID}"
+
+          cat > README.md <<EOF
+          # اصالت خودرو | دانلود اپلیکیشن
+
+          دریافت نسخه‌های رسمی اپلیکیشن اصالت خودرو.
+
+          ## آخرین نسخه
+
+          **نسخه ${VERSION} — بیلد ${BUILD}**
+
+          | فایل | دانلود |
+          |---|---|
+          | APK عمومی (پیشنهادی برای اکثر گوشی‌ها) | [دانلود APK](${APK_URL}) |
+          | APK مخصوص ARM64 | [دانلود ARM64](${ARM64_URL}) |
+          | Android App Bundle | [دانلود AAB](${AAB_URL}) |
+          | کنترل صحت فایل‌ها | [SHA256](${SHA_URL}) |
+
+          ## تاریخچه نسخه‌ها
+
+          همه نسخه‌ها در پوشه [دانلودها](https://github.com/${GITHUB_REPOSITORY}/tree/main/public/downloads) نگهداری می‌شوند.
+
+          | نسخه | بیلد | فایل APK | فایل ARM64 | AAB | جزئیات ساخت |
+          |---|---:|---|---|---|---|
+          | ${VERSION} | ${BUILD} | [دانلود](${APK_URL}) | [دانلود](${ARM64_URL}) | [دانلود](${AAB_URL}) | [مشاهده اجرا](${RUN_URL}) |
+          EOF
+
+          git add README.md
+          git commit -m "Update downloads page for build ${GITHUB_RUN_NUMBER}"
+          git push origin HEAD:main
