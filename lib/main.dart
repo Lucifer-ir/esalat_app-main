@@ -1,12 +1,14 @@
-import 'package:flutter/material.dart';\nimport 'dart:async';
+import 'package:flutter/material.dart';
+import 'dart:async';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:app_links/app_links.dart';
 import 'core/app_theme.dart';
-import 'screens/auth_screen.dart';\nimport 'screens/auth_screen.dart';\nimport 'services/auth_service.dart';\nimport 'package:http/http.dart' as http;
+import 'services/auth_service.dart';
+import 'screens/auth_screen.dart';
 import 'screens/home_screen.dart';
 import 'screens/payment_result_screen.dart';
-import 'screens/damage_form_screen.dart'; 
-import 'screens/reports_list_screen.dart'; 
+import 'screens/damage_form_screen.dart';
+import 'screens/reports_list_screen.dart';
 
 final ValueNotifier<ThemeMode> themeNotifier = ValueNotifier(ThemeMode.light);
 final GlobalKey<NavigatorState> navigatorKey = GlobalKey<NavigatorState>();
