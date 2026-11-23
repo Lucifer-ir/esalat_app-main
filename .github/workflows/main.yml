@@ -182,7 +182,7 @@ jobs:
             fi
 
             ROW_BASE="${RAW_BASE}/${DIR}"
-            echo "| ${ROW_VERSION} | ${ROW_BUILD} | [دانلود](${ROW_BASE}/EsalatCar-universal.apk) | [دانلود] (${ROW_BASE}/EsalatCar-arm64.apk) | [دانلود] (${ROW_BASE}/EsalatCar.aab) | [جزئیات](${RUN_URL}) |" >> README.md
+            echo "| ${ROW_VERSION} | ${ROW_BUILD} | [دانلود](${ROW_BASE}/EsalatCar-universal.apk) | [دانلود](${ROW_BASE}/EsalatCar-arm64.apk) | [دانلود](${ROW_BASE}/EsalatCar.aab) | [جزئیات](${RUN_URL}) |" >> README.md
           done
 
           git add README.md
