@@ -121,6 +121,11 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
+
+          # A previous queued build may have updated main while this run was building.
+          git fetch origin main
+          git rebase origin/main
+
           DEST="public/downloads/build-${GITHUB_RUN_NUMBER}"
           mkdir -p "$DEST"
           cp release_files/* "$DEST/"
