@@ -4,6 +4,9 @@ on:
   push:
     branches:
       - main
+    paths-ignore:
+      - 'public/downloads/**'
+      - 'README.md'
   workflow_dispatch:
 
 permissions:
@@ -71,22 +74,25 @@ jobs:
           set -euo pipefail
           VERSION_LINE="$(grep -m1 '^version:' pubspec.yaml | sed 's/version:[[:space:]]*//')"
           VERSION_NAME="${VERSION_LINE%%+*}"
-          BUILD_NUMBER="${VERSION_LINE#*+}"
-          if [[ "$BUILD_NUMBER" == "$VERSION_LINE" ]]; then
-            BUILD_NUMBER="$GITHUB_RUN_NUMBER"
+          BUILD_NUMBER="$GITHUB_RUN_NUMBER"
+
+          if [[ -z "$VERSION_NAME" ]]; then
+            echo "::error::Could not read version from pubspec.yaml"
+            exit 1
           fi
+
           echo "name=$VERSION_NAME" >> "$GITHUB_OUTPUT"
           echo "build=$BUILD_NUMBER" >> "$GITHUB_OUTPUT"
           echo "label=$VERSION_NAME ($BUILD_NUMBER)" >> "$GITHUB_OUTPUT"
 
       - name: Build universal APK
-        run: flutter build apk --release --no-tree-shake-icons
+        run: flutter build apk --release --no-tree-shake-icons --build-name="${{ steps.app_version.outputs.name }}" --build-number="${{ steps.app_version.outputs.build }}"
 
       - name: Build split APKs
-        run: flutter build apk --release --no-tree-shake-icons --split-per-abi
+        run: flutter build apk --release --no-tree-shake-icons --split-per-abi --build-name="${{ steps.app_version.outputs.name }}" --build-number="${{ steps.app_version.outputs.build }}"
 
       - name: Build Android App Bundle
-        run: flutter build appbundle --release --no-tree-shake-icons
+        run: flutter build appbundle --release --no-tree-shake-icons --build-name="${{ steps.app_version.outputs.name }}" --build-number="${{ steps.app_version.outputs.build }}"
 
       - name: Prepare release files
         shell: bash
@@ -109,39 +115,29 @@ jobs:
           (cd release_files && sha256sum *.apk *.aab > SHA256SUMS.txt)
           ls -lh release_files
 
-      - name: Upload build files to repository
-        env:
-          GH_TOKEN: ${{ github.token }}
+      - name: Save this build permanently in the repository
         shell: bash
         run: |
           set -euo pipefail
-          DEST="downloads/build-${GITHUB_RUN_NUMBER}"
-          mkdir -p "public/${DEST}"
-          cp release_files/* "public/${DEST}/"
+          DEST="public/downloads/build-${GITHUB_RUN_NUMBER}"
+          mkdir -p "$DEST"
+          cp release_files/* "$DEST/"
 
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add "public/${DEST}"
-          git commit -m "Publish Android build ${{ steps.app_version.outputs.label }}" || {
-            echo "::error::No downloadable build files were committed."
-            exit 1
-          }
+          git add "$DEST"
+          git commit -m "Archive Android build ${{ steps.app_version.outputs.label }}"
           git push origin HEAD:main
 
-      - name: Update downloads README
-        env:
-          GH_TOKEN: ${{ github.token }}
+      - name: Generate README with all downloadable versions
         shell: bash
         run: |
           set -euo pipefail
+
           VERSION="${{ steps.app_version.outputs.name }}"
           BUILD="${{ steps.app_version.outputs.build }}"
-          DEST="downloads/build-${GITHUB_RUN_NUMBER}"
-          APK_URL="https://github.com/${GITHUB_REPOSITORY}/raw/main/public/${DEST}/EsalatCar-universal.apk"
-          ARM64_URL="https://github.com/${GITHUB_REPOSITORY}/raw/main/public/${DEST}/EsalatCar-arm64.apk"
-          AAB_URL="https://github.com/${GITHUB_REPOSITORY}/raw/main/public/${DEST}/EsalatCar.aab"
-          SHA_URL="https://github.com/${GITHUB_REPOSITORY}/raw/main/public/${DEST}/SHA256SUMS.txt"
-          RUN_URL="${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/actions/runs/${GITHUB_RUN_ID}"
+          CURRENT_DIR="public/downloads/build-${GITHUB_RUN_NUMBER}"
+          RAW_BASE="https://raw.githubusercontent.com/${GITHUB_REPOSITORY}/main"
 
           cat > README.md <<EOF
           # اصالت خودرو | دانلود اپلیکیشن
@@ -152,22 +148,41 @@ jobs:
 
           **نسخه ${VERSION} — بیلد ${BUILD}**
 
-          | فایل | دانلود |
+          | فایل | لینک دانلود |
           |---|---|
-          | APK عمومی (پیشنهادی برای اکثر گوشی‌ها) | [دانلود APK](${APK_URL}) |
-          | APK مخصوص ARM64 | [دانلود ARM64](${ARM64_URL}) |
-          | Android App Bundle | [دانلود AAB](${AAB_URL}) |
-          | کنترل صحت فایل‌ها | [SHA256](${SHA_URL}) |
+          | APK عمومی (پیشنهادی برای اکثر گوشی‌ها) | [دانلود APK](${RAW_BASE}/${CURRENT_DIR}/EsalatCar-universal.apk) |
+          | APK مخصوص ARM64 | [دانلود ARM64](${RAW_BASE}/${CURRENT_DIR}/EsalatCar-arm64.apk) |
+          | Android App Bundle | [دانلود AAB](${RAW_BASE}/${CURRENT_DIR}/EsalatCar.aab) |
+          | بررسی صحت فایل‌ها | [SHA256](${RAW_BASE}/${CURRENT_DIR}/SHA256SUMS.txt) |
 
-          ## تاریخچه نسخه‌ها
+          ## تاریخچه تمام نسخه‌ها
 
-          همه نسخه‌ها در پوشه [دانلودها](https://github.com/${GITHUB_REPOSITORY}/tree/main/public/downloads) نگهداری می‌شوند.
+          فایل هر بیلد به‌صورت مستقل نگهداری می‌شود و لینک نسخه‌های قبلی حذف نخواهد شد.
 
-          | نسخه | بیلد | فایل APK | فایل ARM64 | AAB | جزئیات ساخت |
+          | نسخه | بیلد | APK عمومی | ARM64 | AAB | اطلاعات ساخت |
           |---|---:|---|---|---|---|
-          | ${VERSION} | ${BUILD} | [دانلود](${APK_URL}) | [دانلود](${ARM64_URL}) | [دانلود](${AAB_URL}) | [مشاهده اجرا](${RUN_URL}) |
           EOF
 
+          mapfile -t BUILD_DIRS < <(find public/downloads -mindepth 1 -maxdepth 1 -type d -name 'build-*' -print | sort -Vr)
+
+          for DIR in "${BUILD_DIRS[@]}"; do
+            INFO="$DIR/BUILD-INFO.txt"
+            BUILD_ID="${DIR##*build-}"
+
+            if [[ -f "$INFO" ]]; then
+              ROW_VERSION="$(sed -n 's/^Version: //p' "$INFO" | head -n1)"
+              ROW_BUILD="$(sed -n 's/^Build: //p' "$INFO" | head -n1)"
+              RUN_URL="$(sed -n 's/^Workflow run: //p' "$INFO" | head -n1)"
+            else
+              ROW_VERSION="نامشخص"
+              ROW_BUILD="$BUILD_ID"
+              RUN_URL="#"
+            fi
+
+            ROW_BASE="${RAW_BASE}/${DIR}"
+            echo "| ${ROW_VERSION} | ${ROW_BUILD} | [دانلود] (${ROW_BASE}/EsalatCar-universal.apk) | [دانلود] (${ROW_BASE}/EsalatCar-arm64.apk) | [دانلود] (${ROW_BASE}/EsalatCar.aab) | [جزئیات] (${RUN_URL}) |" >> README.md
+          done
+
           git add README.md
-          git commit -m "Update downloads page for build ${GITHUB_RUN_NUMBER}"
+          git commit -m "Update app download page"
           git push origin HEAD:main
