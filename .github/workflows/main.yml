@@ -115,7 +115,21 @@ jobs:
           EOF
 
           (cd release_files && sha256sum *.apk *.aab > SHA256SUMS.txt)
-          ls -lh release_files
+
+          # Keep a copy of every generated release file in the repository's outputs directory.
+          rm -rf outputs/*
+          mkdir -p outputs
+          cp -a release_files/. outputs/
+
+          ls -lh outputs
+
+      - name: Upload outputs as workflow artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: EsalatCar-outputs-${{ steps.app_version.outputs.name }}-${{ steps.app_version.outputs.build }}
+          path: outputs/
+          if-no-files-found: error
+          retention-days: 30
 
       - name: Generate build archive and downloads README
         env:
@@ -181,6 +195,6 @@ jobs:
             echo "| ${ROW_VERSION} | ${ROW_BUILD} | [دانلود](${ROW_BASE}/EsalatCar-universal.apk) | [دانلود](${ROW_BASE}/EsalatCar-arm64.apk) | [دانلود](${ROW_BASE}/EsalatCar.aab) | [جزئیات](${RUN_URL}) |" >> README.md
           done
 
-          git add "$DEST" README.md
+          git add "$DEST" README.md outputs/
           git commit -m "Publish Android build ${VERSION} (${BUILD})"
           git push origin HEAD:main
