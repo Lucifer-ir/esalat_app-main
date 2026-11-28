@@ -195,6 +195,16 @@ jobs:
             echo "| ${ROW_VERSION} | ${ROW_BUILD} | [دانلود](${ROW_BASE}/EsalatCar-universal.apk) | [دانلود](${ROW_BASE}/EsalatCar-arm64.apk) | [دانلود](${ROW_BASE}/EsalatCar.aab) | [جزئیات](${RUN_URL}) |" >> README.md
           done
 
+          # Re-copy generated outputs after switching back to the latest main branch.
+          # The checkout above resets the working tree and removes the earlier outputs/ copy.
+          mkdir -p outputs
+          rm -f outputs/*
+          cp -a release_files/. outputs/
+
+          # Configure a deterministic identity for commits created by GitHub Actions.
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+
           git add "$DEST" README.md outputs/
           git commit -m "Publish Android build ${VERSION} (${BUILD})"
           git push origin HEAD:main
