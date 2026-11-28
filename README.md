@@ -1,24 +1,22 @@
-# اصالت خودرو | دانلود اپلیکیشن اندروید
+# اصالت خودرو | دانلود اپلیکیشن
 
-صفحه رسمی دریافت نسخه‌های اپلیکیشن **اصالت خودرو**.
+دریافت نسخه‌های رسمی اپلیکیشن اصالت خودرو.
 
 ## آخرین نسخه
 
-اولین بیلد خودکار هنوز در حال آماده‌سازی است. پس از پایان موفق GitHub Actions، لینک دانلود APK و سایر خروجی‌ها در همین بخش قرار می‌گیرند.
+**نسخه 2.0.3 — بیلد 109**
 
-## تاریخچه نسخه‌ها
+| فایل | لینک دانلود |
+|---|---|
+| APK عمومی (پیشنهادی برای اکثر گوشی‌ها) | [دانلود APK](https://raw.githubusercontent.com/Lucifer-ir/esalat_app-main/main/public/downloads/build-109/EsalatCar-universal.apk) |
+| APK مخصوص ARM64 | [دانلود ARM64](https://raw.githubusercontent.com/Lucifer-ir/esalat_app-main/main/public/downloads/build-109/EsalatCar-arm64.apk) |
+| Android App Bundle | [دانلود AAB](https://raw.githubusercontent.com/Lucifer-ir/esalat_app-main/main/public/downloads/build-109/EsalatCar.aab) |
+| بررسی صحت فایل‌ها | [SHA256](https://raw.githubusercontent.com/Lucifer-ir/esalat_app-main/main/public/downloads/build-109/SHA256SUMS.txt) |
 
-همه بیلدهای موفق به‌صورت جداگانه نگهداری می‌شوند و لینک نسخه‌های قبلی در این جدول باقی می‌ماند.
+## تاریخچه تمام نسخه‌ها
 
-| نسخه | شماره بیلد | APK عمومی | APK مخصوص ARM64 | AAB | اطلاعات ساخت |
+فایل هر بیلد به‌صورت مستقل نگهداری می‌شود و لینک نسخه‌های قبلی حذف نخواهد شد.
+
+| نسخه | بیلد | APK عمومی | ARM64 | AAB | اطلاعات ساخت |
 |---|---:|---|---|---|---|
-| هنوز نسخه‌ای منتشر نشده است | — | — | — | — | — |
-
-## فایل‌ها
-
-- **APK عمومی:** برای نصب مستقیم روی اکثر دستگاه‌های اندرویدی
-- **APK ARM64:** نسخه مخصوص دستگاه‌های دارای پردازنده ARM64
-- **AAB:** خروجی مناسب انتشار در Google Play
-- **SHA256:** برای بررسی سلامت فایل‌های دانلودشده
-
-> با هر Push روی شاخه `main`، ساخت نسخه جدید به‌صورت خودکار انجام می‌شود و این صفحه با لینک آخرین بیلد و تاریخچه نسخه‌ها به‌روزرسانی خواهد شد.
+| 2.0.3 | 109 | [دانلود](https://raw.githubusercontent.com/Lucifer-ir/esalat_app-main/main/public/downloads/build-109/EsalatCar-universal.apk) | [دانلود](https://raw.githubusercontent.com/Lucifer-ir/esalat_app-main/main/public/downloads/build-109/EsalatCar-arm64.apk) | [دانلود](https://raw.githubusercontent.com/Lucifer-ir/esalat_app-main/main/public/downloads/build-109/EsalatCar.aab) | [جزئیات](https://github.com/Lucifer-ir/esalat_app-main/actions/runs/46122194353) |
