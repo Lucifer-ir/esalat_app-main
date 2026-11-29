@@ -83,57 +83,72 @@ class _UserInfoScreenState extends State<UserInfoScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final isDark = theme.brightness == Brightness.dark;
+    final foreground = theme.colorScheme.onSurface;
+    final secondary = isDark ? Colors.white70 : AppColors.textSecondary;
+    final fieldFill = isDark ? const Color(0xFF263244) : Colors.white;
+    final disabledFill = isDark ? const Color(0xFF1E293B) : AppColors.mattedGrey.withOpacity(0.5);
+
     return Scaffold(
-      backgroundColor: const Color(0xFFF5F7FA),
+      backgroundColor: theme.scaffoldBackgroundColor,
       appBar: AppBar(
-        backgroundColor: Colors.white, elevation: 0, centerTitle: true,
-        leading: IconButton(icon: const Icon(Icons.arrow_back, color: AppColors.textPrimary), onPressed: () => Navigator.pop(context)),
-        title: const Text('اطلاعات کاربری', style: TextStyle(color: AppColors.textPrimary, fontFamily: 'Peyda', fontWeight: FontWeight.w700)),
+        backgroundColor: theme.appBarTheme.backgroundColor,
+        elevation: 0,
+        centerTitle: true,
+        leading: IconButton(
+          icon: Icon(Icons.arrow_back, color: theme.appBarTheme.foregroundColor),
+          onPressed: () => Navigator.pop(context),
+        ),
+        title: Text('اطلاعات کاربری', style: TextStyle(color: theme.appBarTheme.foregroundColor, fontFamily: 'Peyda', fontWeight: FontWeight.w700)),
       ),
       body: Padding(
         padding: const EdgeInsets.all(24.0),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            const Text('نام و نام خانوادگی', style: TextStyle(fontFamily: 'Peyda', fontWeight: FontWeight.w500, color: AppColors.textSecondary)),
+            Text('نام و نام خانوادگی', style: TextStyle(fontFamily: 'Peyda', fontWeight: FontWeight.w500, color: secondary)),
             const SizedBox(height: 8),
             TextField(
               controller: _nameController,
-              style: const TextStyle(fontFamily: 'Peyda'),
+              style: TextStyle(fontFamily: 'Peyda', color: foreground),
               cursorColor: AppColors.primary,
               decoration: InputDecoration(
                 hintText: 'مثلا: علی محمدی',
-                filled: true, fillColor: Colors.white,
-                enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: const BorderSide(color: Colors.transparent)),
+                hintStyle: TextStyle(color: secondary),
+                filled: true,
+                fillColor: fieldFill,
+                enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: BorderSide(color: isDark ? Colors.white12 : Colors.transparent)),
                 focusedBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: const BorderSide(color: AppColors.primary, width: 2)),
               ),
             ),
             const SizedBox(height: 24),
-            const Text('شماره موبایل (غیرقابل تغییر)', style: TextStyle(fontFamily: 'Peyda', fontWeight: FontWeight.w500, color: AppColors.textSecondary)),
+            Text('شماره موبایل (غیرقابل تغییر)', style: TextStyle(fontFamily: 'Peyda', fontWeight: FontWeight.w500, color: secondary)),
             const SizedBox(height: 8),
             TextField(
               controller: _phoneController,
-              enabled: false, // غیرفعال بودن
-              style: const TextStyle(fontFamily: 'Peyda', color: AppColors.textSecondary),
+              enabled: false,
+              style: TextStyle(fontFamily: 'Peyda', color: secondary),
               decoration: InputDecoration(
-                filled: true, fillColor: AppColors.mattedGrey.withOpacity(0.5),
+                filled: true,
+                fillColor: disabledFill,
                 disabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: BorderSide.none),
               ),
             ),
             const Spacer(),
             SizedBox(
-              width: double.infinity, height: 50,
+              width: double.infinity,
+              height: 50,
               child: ElevatedButton(
                 onPressed: _isLoading ? null : _saveUserInfo,
                 style: ElevatedButton.styleFrom(backgroundColor: AppColors.primary, elevation: 0),
-                child: _isLoading 
-                  ? const SizedBox(width: 20, height: 20, child: CircularProgressIndicator(color: Colors.white, strokeWidth: 2))
-                  : const Text('ثبت اطلاعات', style: TextStyle(fontFamily: 'Peyda', color: Colors.white)),
+                child: _isLoading
+                    ? const SizedBox(width: 20, height: 20, child: CircularProgressIndicator(color: Colors.white, strokeWidth: 2))
+                    : const Text('ثبت اطلاعات', style: TextStyle(fontFamily: 'Peyda', color: Colors.white)),
               ),
             ),
           ],
         ),
       ),
     );
-  }
-}
+  }}
