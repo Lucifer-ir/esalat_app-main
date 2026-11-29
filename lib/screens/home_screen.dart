@@ -1717,8 +1717,7 @@ class _HomeScreenState extends State<HomeScreen> {
             ),
           ),
         ),
-      ),
-      : null,
+      ) : null,
 body: LayoutBuilder(
         builder: (context, constraints) {
           if (constraints.maxWidth > 800)
