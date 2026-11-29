@@ -25,10 +25,9 @@ class AuthService {
       SharedPreferences prefs = await SharedPreferences.getInstance();
       _sessionId = prefs.getString('PHPSESSID'); // خوندن سشن
       _userPhone = prefs.getString('userPhone');
-      _userPassword = prefs.getString('userPassword');
+      _userPassword = prefs.getString('userPassword') ?? '';
       _userId = prefs.getString('userId');
-      _isLoggedIn = (_userPhone != null && _userPhone!.isNotEmpty && 
-                     _userPassword != null && _userPassword!.isNotEmpty);
+      _isLoggedIn = (_userPhone != null && _userPhone!.isNotEmpty && _sessionId != null && _sessionId!.isNotEmpty);
     } catch (e) {
       print('Error loading credentials: $e');
       _isLoggedIn = false;
@@ -85,61 +84,10 @@ class AuthService {
   }
 
   // متد اصلی: هر بار با رمز عبور لاگین می‌کند و سشن تازه می‌گیرد و ذخیره می‌کند
+  // Session OTP ذخیره‌شده را برای ورود خودکار استفاده می‌کند.
   Future<bool> loginWithPassword() async {
-    if (_userPhone == null || _userPhone!.isEmpty || 
-        _userPassword == null || _userPassword!.isEmpty) {
-      return false;
-    }
-
-    try {
-      final response = await http.post(
-        Uri.parse('https://esalatcar.ir/app_login.php?action=auto_login'),
-        headers: {'Content-Type': 'application/x-www-form-urlencoded'},
-        body: {
-          'phone': _userPhone,
-          'password': _userPassword,
-        },
-      );
-
-      if (response.statusCode == 200) {
-        String cleanBody = response.body.trim();
-        if (cleanBody.startsWith('<')) {
-          return false; 
-        }
-
-        final data = jsonDecode(cleanBody);
-        
-        if (data['status'] == 'success') {
-          String? rawCookie = response.headers['set-cookie'];
-          String? newSessionId;
-          
-          if (rawCookie != null) {
-            final cookieParts = rawCookie.split(';');
-            for (var part in cookieParts) {
-              final trimmedPart = part.trim();
-              if (trimmedPart.startsWith('PHPSESSID=')) {
-                newSessionId = trimmedPart.substring('PHPSESSID='.length);
-                break;
-              }
-            }
-          }
-
-          if (newSessionId != null && newSessionId.isNotEmpty) {
-            _sessionId = newSessionId;
-            _isLoggedIn = true;
-            
-            // ذخیره خودکار سشن جدید در حافظه گوشی
-            SharedPreferences prefs = await SharedPreferences.getInstance();
-            await prefs.setString('PHPSESSID', newSessionId);
-            
-            return true;
-          }
-        }
-      }
-    } catch (e) {
-      print('Login with password failed: $e');
-    }
-    return false;
+    return _sessionId != null && _sessionId!.isNotEmpty &&
+        _userPhone != null && _userPhone!.isNotEmpty;
   }
 
   // ==========================================
