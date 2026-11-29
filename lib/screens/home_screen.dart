@@ -1717,8 +1717,9 @@ class _HomeScreenState extends State<HomeScreen> {
             ),
           ),
         ),
-      ), : null,
-      body: LayoutBuilder(
+      ),
+      : null,
+body: LayoutBuilder(
         builder: (context, constraints) {
           if (constraints.maxWidth > 800)
             return _buildDesktopLayout(isDark, theme);
@@ -1871,9 +1872,26 @@ class _HomeScreenState extends State<HomeScreen> {
         ),
         const SizedBox(height: 22),
         _buildTopButtons(isDark),
-        Material(color: Colors.transparent, child: InkWell(onTap: _showSearchCarDialog, borderRadius: BorderRadius.circular(22),
-          child: Container(padding: const EdgeInsets.symmetric(horizontal:16,vertical:16), decoration: BoxDecoration(color: isDark ? const Color(0xFF334155) : const Color(0xFFD9DCE3), borderRadius: BorderRadius.circular(22)),
-            child: Row(children: [Container(width:58,height:58,decoration:BoxDecoration(color:surface,borderRadius:BorderRadius.circular(18)),child:Icon(Icons.assignment,color:isDark?Colors.white:const Color(0xFF334155),size:28)),const SizedBox(width:14),Expanded(child:Column(crossAxisAlignment:CrossAxisAlignment.end,children:[Text('فرم‌های آماده کارشناسی',style:TextStyle(fontFamily:'Peyda',fontWeight:FontWeight.w800,fontSize:15,color:foreground)),const SizedBox(height:4),Text('برای مشاهده و انتخاب فرم مورد نظر لمس کنید',style:TextStyle(fontFamily:'Peyda',fontSize:11,color:muted))])),const Icon(Icons.chevron_left,size:28)]))),
+        GestureDetector(
+          onTap: _showSearchCarDialog,
+          child: Container(
+            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 16),
+            decoration: BoxDecoration(
+              color: isDark ? const Color(0xFF334155) : const Color(0xFFD9DCE3),
+              borderRadius: BorderRadius.circular(22),
+            ),
+            child: Row(children: [
+              Container(width: 58, height: 58, decoration: BoxDecoration(color: surface, borderRadius: BorderRadius.circular(18)), child: Icon(Icons.assignment, color: isDark ? Colors.white : const Color(0xFF334155), size: 28)),
+              const SizedBox(width: 14),
+              Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.end, children: [
+                Text('فرم‌های آماده کارشناسی', style: TextStyle(fontFamily: 'Peyda', fontWeight: FontWeight.w800, fontSize: 15, color: foreground)),
+                const SizedBox(height: 4),
+                Text('برای مشاهده و انتخاب فرم مورد نظر لمس کنید', style: TextStyle(fontFamily: 'Peyda', fontSize: 11, color: muted)),
+              ])),
+              const Icon(Icons.chevron_left, size: 28),
+            ]),
+          ),
+        ),
         sectionTitle('محاسبات و فرمول‌های کارشناسی'),
         Padding(padding: const EdgeInsets.symmetric(horizontal:4), child: GridView.count(shrinkWrap:true,physics:const NeverScrollableScrollPhysics(),crossAxisCount:3,crossAxisSpacing:12,mainAxisSpacing:12,childAspectRatio:.92,children:[
           tile('محاسبه اجرت المثل',Icons.layers,const Color(0xFF9B51E0),_navigateToExpertCalculations),
@@ -1899,7 +1917,7 @@ class _HomeScreenState extends State<HomeScreen> {
   Widget _buildBrandCardRounded(Map<String, dynamic> item, bool isDark) {
     final color = Color(item['color']); final isUnverified = item['isUnverified'] ?? false;
     return GestureDetector(onTap:()=>_handleBrandTap(item['name'],isUnverified:isUnverified),child:AspectRatio(aspectRatio:1,child:Container(
-      decoration:BoxDecoration(color:isUnverified?(isDark?const Color(0xFF3B1F2B):const Color(0xFFFFF3F4)):(isDark?const Color(0xFF1E293B):Colors.white),borderRadius:BorderRadius.circular(26),border:isUnverified?Border.all(color:Colors.red.withOpacity(.35),width:1.5):null,boxShadow:[BoxShadow(color:Colors.black.withOpacity(isDark?.12:.05),blurRadius:16,offset:const Offset(0,5))]),
+      decoration:BoxDecoration(color:isUnverified?(isDark?const Color(0xFF3B1F2B):const Color(0xFFFFF3F4)):(isDark?const Color(0xFF1E293B):Colors.white),borderRadius:BorderRadius.circular(26),border:isUnverified?Border.all(color:Colors.red.withOpacity(.35),width:1.5):null,boxShadow:[BoxShadow(color:Colors.black.withOpacity(isDark ? .12 : .05),blurRadius:16,offset:const Offset(0,5))]),
       child:Column(mainAxisAlignment:MainAxisAlignment.center,children:[Icon(isUnverified?Icons.lock:item['icon'],color:isUnverified?Colors.red:color,size:30),const SizedBox(height:10),Padding(padding:const EdgeInsets.symmetric(horizontal:5),child:Text(item['name'],textAlign:TextAlign.center,maxLines:2,overflow:TextOverflow.ellipsis,style:TextStyle(fontFamily:'Peyda',fontSize:12,fontWeight:FontWeight.w700,color:isDark?Colors.white:const Color(0xFF334155))))]),
     )));
   }
