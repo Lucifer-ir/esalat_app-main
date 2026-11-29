@@ -1725,6 +1725,7 @@ body: LayoutBuilder(
           return _buildMobileLayout(isDark, theme);
         },
       ),
+      ),
       bottomNavigationBar: MediaQuery.of(context).size.width <= 800
           ? _buildFloatingBottomNav(isDark)
           : null,
@@ -1839,7 +1840,7 @@ body: LayoutBuilder(
     );
     Widget headerIcon(IconData icon, VoidCallback onTap) => InkWell(
       onTap: onTap, borderRadius: BorderRadius.circular(30),
-      child: Container(width: 42, height: 42, decoration: BoxDecoration(color: Colors.white.withOpacity(.13), shape: BoxShape.circle), child: Icon(icon, color: Colors.white, size: 21)),
+      child: Container(width: 34, height: 34, decoration: BoxDecoration(color: isDark ? const Color(0xFF334155) : Colors.white.withOpacity(.22), shape: BoxShape.circle), child: Icon(icon, color: Colors.white, size: 17)),
     );
     Widget tile(String title, IconData icon, Color color, VoidCallback action) => Material(
       color: Colors.transparent, child: InkWell(onTap: action, borderRadius: BorderRadius.circular(22),
@@ -1850,44 +1851,44 @@ body: LayoutBuilder(
       ),
     );
     return SingleChildScrollView(
-      padding: const EdgeInsets.fromLTRB(12, 12, 12, 32),
+      padding: const EdgeInsets.fromLTRB(12, 8, 12, 32),
       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        Container(width: double.infinity, padding: const EdgeInsets.fromLTRB(18, 18, 18, 24),
+        Container(width: double.infinity, padding: const EdgeInsets.fromLTRB(12, 10, 12, 18),
           decoration: BoxDecoration(color: isDark ? const Color(0xFF1E3A8A) : const Color(0xFF2757A3), borderRadius: BorderRadius.circular(34)),
           child: Column(children: [
             Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
-              Container(padding: const EdgeInsets.all(5), decoration: BoxDecoration(color: Colors.white.withOpacity(.85), borderRadius: BorderRadius.circular(40)),
-                child: Row(children: [headerIcon(isDark ? Icons.light_mode : Icons.dark_mode, _toggleTheme), const SizedBox(width:5), headerIcon(Icons.notifications, () => Navigator.push(context, MaterialPageRoute(builder: (_) => const NotificationScreen()))), const SizedBox(width:5), headerIcon(Icons.person, () => Navigator.push(context, MaterialPageRoute(builder: (_) => const profile.ProfileScreen())))])),
-              Container(padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10), decoration: BoxDecoration(color: Colors.white.withOpacity(.9), borderRadius: BorderRadius.circular(28)),
-                child: Row(children: [const Icon(Icons.account_balance_wallet, color: Color(0xFF2757A3), size: 22), const SizedBox(width:8), Column(crossAxisAlignment: CrossAxisAlignment.start, children: [Text('کیف پول', style: TextStyle(fontFamily: 'Peyda', fontWeight: FontWeight.w700, fontSize: 11, color: Colors.blueGrey[800])), Text('موجودی حساب', style: TextStyle(fontFamily: 'Peyda', fontWeight: FontWeight.w800, fontSize: 12, color: Colors.blueGrey[900]))])])) ,
+              Container(padding: const EdgeInsets.all(3), decoration: BoxDecoration(color: isDark ? const Color(0xFF172554) : const Color(0xFF1D4E89), borderRadius: BorderRadius.circular(40)),
+                child: Row(children: [headerIcon(isDark ? Icons.light_mode : Icons.dark_mode, _toggleTheme), const SizedBox(width:3), headerIcon(Icons.notifications, () => Navigator.push(context, MaterialPageRoute(builder: (_) => const NotificationScreen()))), const SizedBox(width:5), headerIcon(Icons.person, () => Navigator.push(context, MaterialPageRoute(builder: (_) => const profile.ProfileScreen())))])),
+              Container(padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 6), decoration: BoxDecoration(color: isDark ? const Color(0xFF334155) : Colors.white.withOpacity(.95), borderRadius: BorderRadius.circular(22)),
+                child: Row(children: [const Icon(Icons.account_balance_wallet, color: isDark ? Colors.white : const Color(0xFF2757A3), size: 18), const SizedBox(width:5), Column(crossAxisAlignment: CrossAxisAlignment.start, children: [Text('کیف پول', style: TextStyle(fontFamily: 'Peyda', fontWeight: FontWeight.w700, fontSize: 10, color: isDark ? Colors.white70 : Colors.blueGrey[800])), Text('موجودی حساب', style: TextStyle(fontFamily: 'Peyda', fontWeight: FontWeight.w800, fontSize: 11, color: isDark ? Colors.white : Colors.blueGrey[900]))])])) ,
             ]),
-            const SizedBox(height: 28),
-            Container(width: 88, height: 88, decoration: const BoxDecoration(color: Colors.white, shape: BoxShape.circle), child: const Icon(Icons.directions_car_filled, color: Color(0xFFF28C28), size: 42)),
-            const SizedBox(height: 20),
-            const Text('اپلیکیشن اصالت خودرو', textAlign: TextAlign.center, style: TextStyle(fontFamily: 'Peyda', fontSize: 22, fontWeight: FontWeight.w900, color: Color(0xFFFFD400))),
+            const SizedBox(height: 14),
+            Container(width: 62, height: 62, decoration: const BoxDecoration(color: Colors.white, shape: BoxShape.circle), child: const Icon(Icons.directions_car_filled, color: Color(0xFFF28C28), size: 30)),
+            const SizedBox(height: 12),
+            const Text('اپلیکیشن اصالت خودرو', textAlign: TextAlign.center, style: TextStyle(fontFamily: 'Peyda', fontSize: 18, fontWeight: FontWeight.w900, color: Color(0xFFFFD400))),
             const SizedBox(height: 6),
-            Text('مرجع تخصصی اطلاعات خودرو', textAlign: TextAlign.center, style: TextStyle(fontFamily: 'Peyda', fontSize: 14, color: Colors.white.withOpacity(.8))),
+            Text('مرجع تخصصی اطلاعات خودرو', textAlign: TextAlign.center, style: TextStyle(fontFamily: 'Peyda', fontSize: 12, color: Colors.white.withOpacity(.8))),
           ]),
         ),
-        const SizedBox(height: 22),
+        const SizedBox(height: 12),
         _buildTopButtons(isDark),
         GestureDetector(
           onTap: _showSearchCarDialog,
           child: Container(
-            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 16),
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
             decoration: BoxDecoration(
               color: isDark ? const Color(0xFF334155) : const Color(0xFFD9DCE3),
               borderRadius: BorderRadius.circular(22),
             ),
             child: Row(children: [
-              Container(width: 58, height: 58, decoration: BoxDecoration(color: surface, borderRadius: BorderRadius.circular(18)), child: Icon(Icons.assignment, color: isDark ? Colors.white : const Color(0xFF334155), size: 28)),
+              Container(width: 42, height: 42, decoration: BoxDecoration(color: surface, borderRadius: BorderRadius.circular(18)), child: Icon(Icons.assignment, color: isDark ? Colors.white : const Color(0xFF334155), size: 28)),
               const SizedBox(width: 14),
               Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.end, children: [
                 Text('فرم‌های آماده کارشناسی', style: TextStyle(fontFamily: 'Peyda', fontWeight: FontWeight.w800, fontSize: 15, color: foreground)),
                 const SizedBox(height: 4),
                 Text('برای مشاهده و انتخاب فرم مورد نظر لمس کنید', style: TextStyle(fontFamily: 'Peyda', fontSize: 11, color: muted)),
               ])),
-              const Icon(Icons.chevron_left, size: 28),
+              const Icon(Icons.chevron_right, size: 24),
             ]),
           ),
         ),
@@ -1902,9 +1903,9 @@ body: LayoutBuilder(
         ])),
         sectionTitle('قوانین، دستورالعمل و دانستنی‌ها'),
         Padding(padding:const EdgeInsets.symmetric(horizontal:4),child:Row(children:[
-          Expanded(child:_dashboardTile('قوانین و مقررات و دانستنی‌های وسایل نقلیه','',Icons.menu_book,const Color(0xFF7C1FD1),_navigateToKnowledge)),
+          Expanded(child:_dashboardTileNoIcon('قوانین و مقررات و دانستنی‌های وسایل نقلیه',const Color(0xFF7C1FD1),_navigateToKnowledge)),
           const SizedBox(width:12),
-          Expanded(child:_dashboardTile('دستورالعمل‌های دستمزد و افت قیمت','',Icons.description_outlined,const Color(0xFF23418D),_navigateToExpertCalculations)),
+          Expanded(child:_dashboardTileNoIcon('دستورالعمل‌های دستمزد و افت قیمت',const Color(0xFF23418D),_navigateToExpertCalculations)),
         ])),
         sectionTitle('مشخصات ارکان وسایل نقلیه'),
         Padding(padding:const EdgeInsets.symmetric(horizontal:4),child:_isLoadingGroups?_buildSkeletonGrid(isDark):GridView.builder(shrinkWrap:true,physics:const NeverScrollableScrollPhysics(),itemCount:_carBrands.length,gridDelegate:const SliverGridDelegateWithFixedCrossAxisCount(crossAxisCount:3,crossAxisSpacing:12,mainAxisSpacing:12,childAspectRatio:1.05),itemBuilder:(context,index)=>_buildBrandCardRounded(_carBrands[index],isDark))),
@@ -1930,6 +1931,19 @@ body: LayoutBuilder(
   Widget _dashboardTile(String title,String subtitle,IconData icon,Color color,VoidCallback onTap) => Material(
     color:Colors.transparent,child:InkWell(onTap:onTap,borderRadius:BorderRadius.circular(18),child:Container(padding:const EdgeInsets.all(16),decoration:BoxDecoration(color:color,borderRadius:BorderRadius.circular(18)),child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[Icon(icon,color:Colors.white,size:28),const SizedBox(height:14),Text(title,style:const TextStyle(fontFamily:'Peyda',fontWeight:FontWeight.w800,fontSize:14,color:Colors.white)),const SizedBox(height:5),Text(subtitle,style:TextStyle(fontFamily:'Peyda',fontSize:11,color:Colors.white.withOpacity(.75)))]))),
   );
+  Widget _dashboardTileNoIcon(String title, Color color, VoidCallback onTap) => Material(
+    color: Colors.transparent,
+    child: InkWell(
+      onTap: onTap,
+      borderRadius: BorderRadius.circular(18),
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 18),
+        decoration: BoxDecoration(color: color, borderRadius: BorderRadius.circular(18)),
+        child: Center(child: Text(title, textAlign: TextAlign.center, style: const TextStyle(fontFamily: 'Peyda', fontWeight: FontWeight.w800, fontSize: 13, color: Colors.white))),
+      ),
+    ),
+  );
+
   Widget _buildUserCarCard(Map<String, dynamic> car, bool isDark) {
     return Container(
       margin: const EdgeInsets.only(bottom: 12),
