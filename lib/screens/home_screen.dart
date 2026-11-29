@@ -1585,7 +1585,7 @@ class _HomeScreenState extends State<HomeScreen> {
       backgroundColor: isDark
           ? const Color(0xFF0F172A)
           : const Color(0xFFF5F7FA),
-      appBar: PreferredSize(
+      appBar: MediaQuery.of(context).size.width > 800 ? PreferredSize(
         preferredSize: const Size.fromHeight(75),
         child: Container(
           padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
@@ -1717,7 +1717,7 @@ class _HomeScreenState extends State<HomeScreen> {
             ),
           ),
         ),
-      ),
+      ), : null,
       body: LayoutBuilder(
         builder: (context, constraints) {
           if (constraints.maxWidth > 800)
