@@ -3,9 +3,7 @@ import '../core/app_theme.dart';
 import 'dart:async';
 import 'dart:convert';
 import 'package:flutter/material.dart';
-import 'package:shared_preferences/shared_preferences.dart';
 import 'package:http/http.dart' as http;
-import 'package:lottie/lottie.dart';
 import '../main.dart';
 import 'terms_screen.dart';
 import 'home_screen.dart';
@@ -19,32 +17,8 @@ class AuthScreen extends StatefulWidget {
 }
 
 class _AuthScreenState extends State<AuthScreen> {
-  bool _isChecking = true; // کنترل نمایش لودینگ اولیه
-  String _checkError = ''; // پیام خطای اینترنت یا سرور
-
-  final PageController _pageController = PageController();
-  int _currentPage = 0;
-
-  final List<String> _lottieFiles = [
-    'assets/animation/check.json',
-    'assets/animation/Car.json',
-    'assets/animation/Document.json',
-  ];
-
-  final List<Map<String, dynamic>> _slides = [
-    {
-      'title': 'تعیین اصالت خودرو',
-      'desc': 'اولین سامانه و اپلیکیشن تخصصی اصالت خودرو در کشور'
-    },
-    {
-      'title': 'ارزیابی خسارت',
-      'desc': 'دسترسی ساده و سریع به فرم‌های تخصصی کارشناسی تصادفات، تعیین اصالت و ارزیابی خسارت'
-    },
-    {
-      'title': 'کارشناسی تصادفات',
-      'desc': 'اطلاعات و مشخصات فنی بیش از ۴۹۰ نوع خودروی داخلی و خارجی'
-    },
-  ];
+  bool _isChecking = true;
+  String _checkError = '';
 
   @override
   void initState() {
@@ -52,193 +26,43 @@ class _AuthScreenState extends State<AuthScreen> {
     _checkLoginStatus();
   }
 
-  @override
-  void dispose() {
-    _pageController.dispose();
-    super.dispose();
-  }
-
-  void _checkLoginStatus() async {
+  Future<void> _checkLoginStatus() async {
     await authService.loadCredentials();
-    
     if (authService.isLoggedIn) {
       try {
-        bool success = await authService.loginWithPassword();
+        final success = await authService.loginWithPassword();
         if (success && mounted) {
-          Navigator.pushReplacement(
-            context,
-            MaterialPageRoute(settings: const RouteSettings(name: '/home'), builder: (_) => HomeScreen(themeNotifier: themeNotifier)),
-          );
+          Navigator.pushReplacement(context, MaterialPageRoute(
+            settings: const RouteSettings(name: '/home'),
+            builder: (_) => HomeScreen(themeNotifier: themeNotifier),
+          ));
           return;
-        } else {
-          // اگر سشن منقضی شده بود و لاگین خودکار شکست خورد
-          if (mounted) setState(() => _checkError = 'لطفاً دوباره وارد شوید');
         }
-      } catch (e) {
-        // اگر اینترنت قطع بود
-        if (mounted) setState(() => _checkError = 'خطا در اتصال به اینترنت');
+        if (mounted) _checkError = 'لطفاً دوباره وارد شوید';
+      } catch (_) {
+        if (mounted) _checkError = 'خطا در اتصال به اینترنت';
       }
     }
-
-    // اگر به هر دلیلی لاگین نشد، لودینگ رو میبندیم تا اسلایدرها نشون داده بشن
     if (mounted) setState(() => _isChecking = false);
-  }
-
-  void _showAlert(String message, {bool isError = false}) {
-    OverlayEntry? overlayEntry;
-    overlayEntry = OverlayEntry(
-      builder: (context) => Positioned(
-        top: 50, left: 16, right: 16,
-        child: Material(
-          color: Colors.transparent,
-          child: Container(
-            padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 16),
-            decoration: BoxDecoration(
-              color: isError ? AppColors.danger : Colors.green,
-              borderRadius: BorderRadius.circular(12),
-              boxShadow: [BoxShadow(color: Colors.black.withOpacity(0.2), blurRadius: 10, offset: const Offset(0, 4))],
-            ),
-            child: Text(message, textAlign: TextAlign.center, style: const TextStyle(color: Colors.white, fontFamily: 'Peyda', fontSize: 14, fontWeight: FontWeight.w500)),
-          ),
-        ),
-      ),
-    );
-    Overlay.of(context).insert(overlayEntry);
-    Future.delayed(const Duration(seconds: 3), () => overlayEntry?.remove());
-  }
-
-  void _onNextPressed() {
-    if (_currentPage < _slides.length - 1) {
-      _pageController.nextPage(duration: const Duration(milliseconds: 300), curve: Curves.ease);
-    } else {
-      Navigator.push(
-        context,
-        MaterialPageRoute(builder: (_) => const AuthFormScreen(), fullscreenDialog: true),
-      );
-    }
   }
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      backgroundColor: AppColors.primary,
-      body: SafeArea(
-        child: Center(
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 420),
-            child: _isChecking
-                ? _buildLoadingScreen()
-                : Column(
-                    children: [
-                      Expanded(
-                        child: PageView.builder(
-                          controller: _pageController,
-                          itemCount: _slides.length,
-                          onPageChanged: (index) => setState(() => _currentPage = index),
-                          itemBuilder: (context, index) {
-                            final slide = _slides[index];
-                            return Padding(
-                              padding: const EdgeInsets.all(40.0),
-                              child: Column(
-                                mainAxisAlignment: MainAxisAlignment.center,
-                                children: [
-                                  ColorFiltered(
-                                    colorFilter: const ColorFilter.mode(Colors.white, BlendMode.srcIn),
-                                    child: SizedBox(height: 180, width: 180, child: Lottie.asset(_lottieFiles[index], fit: BoxFit.contain)),
-                                  ),
-                                  const SizedBox(height: 50),
-                                  Text(slide['title'], textAlign: TextAlign.center, style: const TextStyle(fontSize: 26, fontWeight: FontWeight.w700, color: Colors.white, fontFamily: 'Peyda')),
-                                  const SizedBox(height: 16),
-                                  Text(slide['desc'], textAlign: TextAlign.center, style: const TextStyle(fontSize: 16, color: Colors.white70, height: 1.5, fontFamily: 'Peyda')),
-                                ],
-                              ),
-                            );
-                          },
-                        ),
-                      ),
-                      Padding(
-                        padding: const EdgeInsets.symmetric(vertical: 20.0),
-                        child: Row(
-                          mainAxisAlignment: MainAxisAlignment.center,
-                          children: List.generate(_slides.length, (index) {
-                            return AnimatedContainer(
-                              duration: const Duration(milliseconds: 300),
-                              margin: const EdgeInsets.symmetric(horizontal: 4),
-                              width: _currentPage == index ? 24 : 10,
-                              height: 10,
-                              decoration: BoxDecoration(
-                                color: _currentPage == index ? Colors.white : Colors.white54,
-                                borderRadius: BorderRadius.circular(5),
-                              ),
-                            );
-                          }),
-                        ),
-                      ),
-                      Padding(
-                        padding: const EdgeInsets.symmetric(horizontal: 24.0, vertical: 20),
-                        child: Row(
-                          children: [
-                            Expanded(
-                              child: SizedBox(
-                                height: 50,
-                                child: OutlinedButton(
-                                  onPressed: _currentPage == 0 ? null : () => _pageController.previousPage(duration: const Duration(milliseconds: 300), curve: Curves.ease),
-                                  style: OutlinedButton.styleFrom(
-                                    side: BorderSide(color: _currentPage == 0 ? Colors.white24 : Colors.white, width: 2),
-                                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-                                  ),
-                                  child: const Text('قبل', style: TextStyle(color: Colors.white, fontFamily: 'Peyda')),
-                                ),
-                              ),
-                            ),
-                            const SizedBox(width: 16),
-                            Expanded(
-                              child: SizedBox(
-                                height: 50,
-                                child: ElevatedButton(
-                                  onPressed: _onNextPressed,
-                                  style: ElevatedButton.styleFrom(
-                                    backgroundColor: _currentPage == _slides.length - 1 ? Colors.white : AppColors.primary,
-                                    foregroundColor: _currentPage == _slides.length - 1 ? AppColors.primary : Colors.white,
-                                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12), side: const BorderSide(color: Colors.white, width: 2)),
-                                    elevation: 0,
-                                  ),
-                                  child: Text(_currentPage == _slides.length - 1 ? 'ورود / ثبت‌نام' : 'بعدی', style: const TextStyle(fontFamily: 'Peyda', fontWeight: FontWeight.bold)),
-                                ),
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                    ],
-                  ),
-          ),
-        ),
-      ),
-    );
-  }
-
-  // ویجت لودینگ اولیه (تصویر + سه نقطه)
-  Widget _buildLoadingScreen() {
-    return Column(
-      mainAxisAlignment: MainAxisAlignment.center,
-      children: [
-        ColorFiltered(
-          colorFilter: const ColorFilter.mode(Colors.white, BlendMode.srcIn),
-          child: SizedBox(height: 200, width: 200, child: Lottie.asset('assets/animation/check.json', fit: BoxFit.contain)),
-        ),
-        const SizedBox(height: 40),
-        _checkError.isNotEmpty
-            ? Text(_checkError, textAlign: TextAlign.center, style: const TextStyle(color: Colors.white70, fontFamily: 'Peyda', fontSize: 14))
-            : const Text('در حال بررسی حساب کاربری...', style: TextStyle(color: Colors.white70, fontFamily: 'Peyda', fontSize: 14)),
-        const SizedBox(height: 20),
-        const SizedBox(
-          width: 30,
-          height: 30,
-          child: CircularProgressIndicator(color: Colors.white, strokeWidth: 3),
-        ),
-      ],
-    );
+    if (_isChecking) {
+      return Scaffold(
+        backgroundColor: AppColors.primary,
+        body: SafeArea(child: Center(child: Column(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            const SizedBox(width: 120, height: 120, child: CircularProgressIndicator(color: Colors.white, strokeWidth: 3)),
+            const SizedBox(height: 28),
+            Text(_checkError.isNotEmpty ? _checkError : 'در حال بررسی حساب کاربری...',
+              style: const TextStyle(color: Colors.white70, fontFamily: 'Peyda')),
+          ],
+        ))),
+      );
+    }
+    return const AuthFormScreen();
   }
 }
 
