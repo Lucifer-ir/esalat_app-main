@@ -1585,7 +1585,7 @@ class _HomeScreenState extends State<HomeScreen> {
       backgroundColor: isDark
           ? const Color(0xFF0F172A)
           : const Color(0xFFF5F7FA),
-      appBar: MediaQuery.of(context).size.width > 800 ? PreferredSize(
+      appBar: (MediaQuery.of(context).size.width > 800 ? PreferredSize(
         preferredSize: const Size.fromHeight(75),
         child: Container(
           padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
@@ -1717,8 +1717,8 @@ class _HomeScreenState extends State<HomeScreen> {
             ),
           ),
         ),
-      ) : null,
-body: SafeArea(
+      ) : null),
+      body: SafeArea(
         child: LayoutBuilder(
           builder: (context, constraints) {
             if (constraints.maxWidth > 800)
@@ -1861,7 +1861,7 @@ body: SafeArea(
               Container(padding: const EdgeInsets.all(3), decoration: BoxDecoration(color: isDark ? const Color(0xFF172554) : const Color(0xFF1D4E89), borderRadius: BorderRadius.circular(40)),
                 child: Row(children: [headerIcon(isDark ? Icons.light_mode : Icons.dark_mode, _toggleTheme), const SizedBox(width:3), headerIcon(Icons.notifications, () => Navigator.push(context, MaterialPageRoute(builder: (_) => const NotificationScreen()))), const SizedBox(width:5), headerIcon(Icons.person, () => Navigator.push(context, MaterialPageRoute(builder: (_) => const profile.ProfileScreen())))])),
               Container(padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 6), decoration: BoxDecoration(color: isDark ? const Color(0xFF334155) : Colors.white.withOpacity(.95), borderRadius: BorderRadius.circular(22)),
-                child: Row(children: [const Icon(Icons.account_balance_wallet, color: isDark ? Colors.white : const Color(0xFF2757A3), size: 18), const SizedBox(width:5), Column(crossAxisAlignment: CrossAxisAlignment.start, children: [Text('کیف پول', style: TextStyle(fontFamily: 'Peyda', fontWeight: FontWeight.w700, fontSize: 10, color: isDark ? Colors.white70 : Colors.blueGrey[800])), Text('موجودی حساب', style: TextStyle(fontFamily: 'Peyda', fontWeight: FontWeight.w800, fontSize: 11, color: isDark ? Colors.white : Colors.blueGrey[900]))])])) ,
+                child: Row(children: [Icon(Icons.account_balance_wallet, color: isDark ? Colors.white : const Color(0xFF2757A3), size: 18), const SizedBox(width:5), Column(crossAxisAlignment: CrossAxisAlignment.start, children: [Text('کیف پول', style: TextStyle(fontFamily: 'Peyda', fontWeight: FontWeight.w700, fontSize: 10, color: isDark ? Colors.white70 : Colors.blueGrey[800])), Text('موجودی حساب', style: TextStyle(fontFamily: 'Peyda', fontWeight: FontWeight.w800, fontSize: 11, color: isDark ? Colors.white : Colors.blueGrey[900]))])])) ,
             ]),
             const SizedBox(height: 14),
             Container(width: 62, height: 62, decoration: const BoxDecoration(color: Colors.white, shape: BoxShape.circle), child: const Icon(Icons.directions_car_filled, color: Color(0xFFF28C28), size: 30)),
