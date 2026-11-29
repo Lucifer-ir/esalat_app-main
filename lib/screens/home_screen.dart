@@ -1718,13 +1718,14 @@ class _HomeScreenState extends State<HomeScreen> {
           ),
         ),
       ) : null,
-body: LayoutBuilder(
-        builder: (context, constraints) {
-          if (constraints.maxWidth > 800)
-            return _buildDesktopLayout(isDark, theme);
-          return _buildMobileLayout(isDark, theme);
-        },
-      ),
+body: SafeArea(
+        child: LayoutBuilder(
+          builder: (context, constraints) {
+            if (constraints.maxWidth > 800)
+              return _buildDesktopLayout(isDark, theme);
+            return _buildMobileLayout(isDark, theme);
+          },
+        ),
       ),
       bottomNavigationBar: MediaQuery.of(context).size.width <= 800
           ? _buildFloatingBottomNav(isDark)
