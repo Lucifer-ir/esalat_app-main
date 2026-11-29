@@ -78,8 +78,7 @@ class AuthFormScreen extends StatefulWidget {
 class _AuthFormScreenState extends State<AuthFormScreen> {
   final _phoneController = TextEditingController();
   final _codeController = TextEditingController();
-  bool _isLoading = false;
-  bool _codeSent = false;
+  bool _isLoading = false, _codeSent = false;
   int _resendSeconds = 0;
   Timer? _resendTimer;
 
@@ -95,14 +94,18 @@ class _AuthFormScreenState extends State<AuthFormScreen> {
     ScaffoldMessenger.of(context).showSnackBar(SnackBar(
       content: Text(message, style: const TextStyle(fontFamily: 'Peyda')),
       backgroundColor: isError ? AppColors.danger : Colors.green,
+      behavior: SnackBarBehavior.floating,
     ));
   }
+
+  bool _isSuccess(Map<String, dynamic> data) =>
+      data['ok'] == true || data['success'] == true || data['status'] == 'success';
 
   void _startResendTimer() {
     _resendTimer?.cancel();
     setState(() => _resendSeconds = 45);
     _resendTimer = Timer.periodic(const Duration(seconds: 1), (timer) {
-      if (!mounted) return timer.cancel();
+      if (!mounted) { timer.cancel(); return; }
       if (_resendSeconds <= 1) {
         timer.cancel();
         setState(() => _resendSeconds = 0);
@@ -114,7 +117,7 @@ class _AuthFormScreenState extends State<AuthFormScreen> {
 
   Future<void> _sendCode() async {
     final phone = _phoneController.text.trim();
-    if (phone.length != 11 || !phone.startsWith('09')) {
+    if (!RegExp(r'^09\d{9}$').hasMatch(phone)) {
       _showAlert('شماره موبایل معتبر وارد کنید', isError: true);
       return;
     }
@@ -126,13 +129,14 @@ class _AuthFormScreenState extends State<AuthFormScreen> {
         headers: {'Content-Type': 'application/json'},
         body: jsonEncode({'action': 'send_otp', 'phone': phone}),
       ).timeout(const Duration(seconds: 25));
-      final data = jsonDecode(response.body);
-      if (response.statusCode == 200 && (data['success'] == true || data['status'] == 'success')) {
+      final decoded = jsonDecode(response.body);
+      final data = decoded is Map<String, dynamic> ? decoded : <String, dynamic>{};
+      if (response.statusCode == 200 && _isSuccess(data)) {
         setState(() => _codeSent = true);
         _startResendTimer();
-        _showAlert(data['message'] ?? 'کد تایید ارسال شد');
+        _showAlert(data['message']?.toString() ?? 'کد تایید ارسال شد');
       } else {
-        _showAlert(data['message'] ?? data['error'] ?? 'ارسال کد انجام نشد', isError: true);
+        _showAlert(data['message']?.toString() ?? data['error']?.toString() ?? 'ارسال کد انجام نشد', isError: true);
       }
     } catch (_) {
       _showAlert('خطا در ارتباط با سرور ارسال پیامک', isError: true);
@@ -141,11 +145,23 @@ class _AuthFormScreenState extends State<AuthFormScreen> {
     }
   }
 
+  String? _extractSession(Map<String, dynamic> data, Map<String, String> headers) {
+    final cookieName = (data['session_cookie'] ?? 'PHPSESSID').toString();
+    final setCookie = headers['set-cookie'];
+    if (setCookie != null) {
+      final match = RegExp('(?:^|[,;\\s])' + RegExp.escape(cookieName) + r'=([^;,s]+)').firstMatch(setCookie);
+      if (match != null) return match.group(1);
+      final fallback = RegExp(r'(?:^|[,;\s])PHPSESSID=([^;,s]+)').firstMatch(setCookie);
+      if (fallback != null) return fallback.group(1);
+    }
+    return data['session_id']?.toString();
+  }
+
   Future<void> _verifyCode() async {
     final phone = _phoneController.text.trim();
     final code = _codeController.text.trim();
-    if (code.length < 4) {
-      _showAlert('کد تایید را وارد کنید', isError: true);
+    if (!RegExp(r'^\d{6}$').hasMatch(code)) {
+      _showAlert('کد ۶ رقمی را وارد کنید', isError: true);
       return;
     }
     setState(() => _isLoading = true);
@@ -155,39 +171,29 @@ class _AuthFormScreenState extends State<AuthFormScreen> {
         headers: {'Content-Type': 'application/json'},
         body: jsonEncode({'action': 'verify_otp', 'phone': phone, 'code': code}),
       ).timeout(const Duration(seconds: 25));
-      final data = jsonDecode(response.body);
-      if (response.statusCode == 200 && (data['success'] == true || data['status'] == 'success')) {
-        String? sessionId;
-        final cookie = response.headers['set-cookie'];
-        if (cookie != null) {
-          for (final part in cookie.split(';')) {
-            final p = part.trim();
-            if (p.startsWith('PHPSESSID=')) {
-              sessionId = p.substring('PHPSESSID='.length);
-              break;
-            }
-          }
-        }
-        sessionId ??= data['session_id']?.toString();
+      final decoded = jsonDecode(response.body);
+      final data = decoded is Map<String, dynamic> ? decoded : <String, dynamic>{};
+      if (response.statusCode == 200 && _isSuccess(data)) {
+        final sessionId = _extractSession(data, response.headers);
         if (sessionId == null || sessionId.isEmpty) {
-          _showAlert('ورود تایید شد اما Session دریافت نشد. لطفاً دوباره تلاش کنید.', isError: true);
+          _showAlert('ورود تایید شد اما شناسه سشن دریافت نشد.', isError: true);
           return;
         }
+        final user = data['user'] is Map ? data['user'] as Map : <String, dynamic>{};
         await authService.saveSession(
           sessionId: sessionId,
           userPhone: phone,
-          userId: data['user_id']?.toString() ?? phone,
+          userId: (user['id'] ?? data['user_id'] ?? phone).toString(),
           userPassword: '',
         );
         if (mounted) {
-          Navigator.pushAndRemoveUntil(
-            context,
-            MaterialPageRoute(settings: const RouteSettings(name: '/home'), builder: (_) => HomeScreen(themeNotifier: themeNotifier)),
-            (route) => false,
-          );
+          Navigator.pushAndRemoveUntil(context, MaterialPageRoute(
+            settings: const RouteSettings(name: '/home'),
+            builder: (_) => HomeScreen(themeNotifier: themeNotifier),
+          ), (route) => false);
         }
       } else {
-        _showAlert(data['message'] ?? data['error'] ?? 'کد تایید اشتباه است یا منقضی شده', isError: true);
+        _showAlert(data['message']?.toString() ?? data['error']?.toString() ?? 'کد اشتباه است یا منقضی شده', isError: true);
       }
     } catch (_) {
       _showAlert('خطا در تایید کد یا ارتباط با سرور', isError: true);
@@ -198,56 +204,87 @@ class _AuthFormScreenState extends State<AuthFormScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final isDark = Theme.of(context).brightness == Brightness.dark;
-    final fg = isDark ? Colors.white : AppColors.textPrimary;
-    final secondary = isDark ? Colors.white70 : AppColors.textSecondary;
-    final fill = isDark ? const Color(0xFF2D3748) : AppColors.mattedGrey;
+    final dark = Theme.of(context).brightness == Brightness.dark;
+    final fg = dark ? Colors.white : const Color(0xFF172033);
+    final secondary = dark ? Colors.white70 : const Color(0xFF64748B);
+    final card = dark ? const Color(0xFF1B2432) : Colors.white;
+    final fill = dark ? const Color(0xFF263246) : const Color(0xFFF1F5F9);
     return Scaffold(
-      backgroundColor: isDark ? const Color(0xFF121212) : const Color(0xFFF5F6FA),
-      body: SafeArea(child: Center(child: SingleChildScrollView(child: ConstrainedBox(
-        constraints: const BoxConstraints(maxWidth: 420),
-        child: Container(
-          width: double.infinity, padding: const EdgeInsets.symmetric(horizontal: 28, vertical: 38), margin: const EdgeInsets.all(24),
-          decoration: BoxDecoration(color: isDark ? const Color(0xFF1E1E1E) : Colors.white, borderRadius: BorderRadius.circular(28), boxShadow: [BoxShadow(color: Colors.black.withOpacity(.05), blurRadius: 20, offset: const Offset(0,10))]),
-          child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Align(alignment: AlignmentDirectional.centerStart, child: IconButton(icon: Icon(Icons.arrow_back, color: fg), onPressed: () => Navigator.pop(context))),
-            const SizedBox(height: 8),
-            Text('ورود با شماره موبایل', style: TextStyle(fontSize: 23, fontWeight: FontWeight.w800, fontFamily: 'Peyda', color: fg)),
-            const SizedBox(height: 8),
-            Text(_codeSent ? 'کد ارسال‌شده به شماره خود را وارد کنید' : 'برای ورود یا ساخت حساب، شماره موبایل خود را وارد کنید', style: TextStyle(color: secondary, fontFamily: 'Peyda')),
-            const SizedBox(height: 28),
-            TextField(
-              controller: _phoneController, enabled: !_codeSent, keyboardType: TextInputType.phone, textAlign: TextAlign.left,
-              style: TextStyle(fontFamily: 'Peyda', letterSpacing: 1.5, fontSize: 16, color: fg),
-              decoration: InputDecoration(labelText: 'شماره موبایل', labelStyle: TextStyle(color: secondary, fontFamily: 'Peyda'), filled: true, fillColor: fill, enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: BorderSide.none), focusedBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: const BorderSide(color: AppColors.primary, width: 2))),
+      backgroundColor: dark ? const Color(0xFF101722) : const Color(0xFFF3F6FB),
+      body: SafeArea(child: Center(child: SingleChildScrollView(
+        padding: const EdgeInsets.symmetric(vertical: 24),
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 440),
+          child: Container(
+            margin: const EdgeInsets.symmetric(horizontal: 22),
+            padding: const EdgeInsets.fromLTRB(26, 30, 26, 26),
+            decoration: BoxDecoration(
+              color: card, borderRadius: BorderRadius.circular(26),
+              border: Border.all(color: dark ? Colors.white10 : const Color(0xFFE5EAF2)),
+              boxShadow: [BoxShadow(color: Colors.black.withOpacity(dark ? .18 : .06), blurRadius: 30, offset: const Offset(0, 12))],
             ),
-            if (_codeSent) ...[
-              const SizedBox(height: 18),
+            child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: MainAxisSize.min, children: [
+              Align(alignment: AlignmentDirectional.centerStart,
+                child: IconButton(onPressed: () { if (Navigator.canPop(context)) Navigator.pop(context); },
+                  icon: Icon(Icons.arrow_back_rounded, color: fg))),
+              Container(width: 76, height: 76, alignment: Alignment.center,
+                decoration: BoxDecoration(color: AppColors.primary.withOpacity(.12), borderRadius: BorderRadius.circular(22)),
+                child: const Icon(Icons.verified_user_rounded, color: AppColors.primary, size: 38)),
+              const SizedBox(height: 22),
+              Text(_codeSent ? 'تایید شماره موبایل' : 'ورود به اصالت خودرو',
+                textAlign: TextAlign.center, style: TextStyle(fontFamily: 'Peyda',fontSize: 24,fontWeight: FontWeight.w800,color: fg)),
+              const SizedBox(height: 10),
+              Text(_codeSent ? 'کد ۶ رقمی ارسال‌شده به شماره موبایل را وارد کنید.' : 'برای ورود، شماره موبایل خود را وارد کنید تا کد تایید برایتان ارسال شود.',
+                textAlign: TextAlign.center, style: TextStyle(fontFamily: 'Peyda',fontSize: 14,height: 1.8,color: secondary)),
+              const SizedBox(height: 28),
+              Text('شماره موبایل', style: TextStyle(fontFamily: 'Peyda',fontWeight: FontWeight.w700,color: fg)),
+              const SizedBox(height: 8),
               TextField(
-                controller: _codeController, keyboardType: TextInputType.number, textAlign: TextAlign.center, maxLength: 6,
-                style: TextStyle(fontFamily: 'Peyda', letterSpacing: 6, fontSize: 20, color: fg),
-                decoration: InputDecoration(counterText: '', labelText: 'کد تایید پیامکی', labelStyle: TextStyle(color: secondary, fontFamily: 'Peyda'), filled: true, fillColor: fill, enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: BorderSide.none), focusedBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: const BorderSide(color: AppColors.primary, width: 2))),
+                controller: _phoneController, enabled: !_codeSent, keyboardType: TextInputType.phone,
+                textDirection: TextDirection.ltr, textAlign: TextAlign.center,
+                style: TextStyle(fontFamily: 'Peyda',fontSize: 18,letterSpacing: 1.2,color: fg),
+                decoration: InputDecoration(hintText: '0912xxxxxxx', hintStyle: TextStyle(color: secondary),
+                  filled: true,fillColor: fill, contentPadding: const EdgeInsets.symmetric(vertical: 18),
+                  border: OutlineInputBorder(borderRadius: BorderRadius.circular(14),borderSide: BorderSide.none),
+                  focusedBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(14),borderSide: const BorderSide(color: AppColors.primary,width: 1.5))),
               ),
-            ],
-            const SizedBox(height: 28),
-            SizedBox(width: double.infinity, height: 50, child: ElevatedButton(
-              onPressed: _isLoading ? null : (_codeSent ? _verifyCode : _sendCode),
-              style: ElevatedButton.styleFrom(backgroundColor: AppColors.primary, elevation: 0),
-              child: _isLoading ? const SizedBox(width: 20,height:20,child:CircularProgressIndicator(color:Colors.white,strokeWidth:2)) : Text(_codeSent ? 'تایید و ورود' : 'ارسال کد ورود',style:const TextStyle(fontFamily:'Peyda',color:Colors.white,fontWeight:FontWeight.bold)),
-            )),
-            if (_codeSent) ...[
-              const SizedBox(height: 14),
-              Center(child: TextButton(onPressed: _resendSeconds == 0 && !_isLoading ? () { _codeController.clear(); _sendCode(); } : null, child: Text(_resendSeconds == 0 ? 'ارسال مجدد کد' : 'ارسال مجدد تا $_resendSeconds ثانیه',style:TextStyle(fontFamily:'Peyda',color:_resendSeconds==0?AppColors.primary:secondary)))),
-            ],
-            const SizedBox(height: 24),
-            Wrap(alignment:WrapAlignment.center,children:[
-              Text('ورود شما به معنای پذیرش ',style:TextStyle(fontSize:12,color:secondary,fontFamily:'Peyda')),
-              GestureDetector(onTap:()=>Navigator.push(context,MaterialPageRoute(builder:(_)=>const TermsScreen(title:'شرایط',content:'متن شرایط...'))),child:const Text('شرایط اصالت خودرو',style:TextStyle(fontSize:12,color:AppColors.primary,fontWeight:FontWeight.bold,fontFamily:'Peyda'))),
-              Text(' و ',style:TextStyle(fontSize:12,color:secondary,fontFamily:'Peyda')),
-              GestureDetector(onTap:()=>Navigator.push(context,MaterialPageRoute(builder:(_)=>const TermsScreen(title:'حریم خصوصی',content:'متن حریم خصوصی...'))),child:const Text('حریم خصوصی',style:TextStyle(fontSize:12,color:AppColors.primary,fontWeight:FontWeight.bold,fontFamily:'Peyda'))),
-              Text(' است.',style:TextStyle(fontSize:12,color:secondary,fontFamily:'Peyda')),
+              if (_codeSent) ...[
+                const SizedBox(height: 20),
+                Text('کد تایید', style: TextStyle(fontFamily: 'Peyda',fontWeight: FontWeight.w700,color: fg)),
+                const SizedBox(height: 8),
+                TextField(controller: _codeController, keyboardType: TextInputType.number,
+                  textDirection: TextDirection.ltr,textAlign: TextAlign.center,maxLength: 6,
+                  style: TextStyle(fontFamily: 'Peyda',fontSize: 24,letterSpacing: 8,color: fg),
+                  decoration: InputDecoration(counterText:'',hintText:'••••••',hintStyle: TextStyle(color: secondary),
+                    filled:true,fillColor:fill,contentPadding:const EdgeInsets.symmetric(vertical:16),
+                    border:OutlineInputBorder(borderRadius:BorderRadius.circular(14),borderSide:BorderSide.none),
+                    focusedBorder:OutlineInputBorder(borderRadius:BorderRadius.circular(14),borderSide:const BorderSide(color:AppColors.primary,width:1.5))),
+                ),
+              ],
+              const SizedBox(height: 24),
+              SizedBox(height: 54, child: ElevatedButton(
+                onPressed: _isLoading ? null : (_codeSent ? _verifyCode : _sendCode),
+                style: ElevatedButton.styleFrom(backgroundColor:AppColors.primary,foregroundColor:Colors.white,elevation:0,shape:RoundedRectangleBorder(borderRadius:BorderRadius.circular(14))),
+                child:_isLoading ? const SizedBox(width:22,height:22,child:CircularProgressIndicator(strokeWidth:2,color:Colors.white))
+                  :Text(_codeSent?'تایید و ورود':'ارسال کد ورود',style:const TextStyle(fontFamily:'Peyda',fontWeight:FontWeight.bold,fontSize:16)),
+              )),
+              if (_codeSent) ...[
+                const SizedBox(height: 12),
+                TextButton(onPressed:_resendSeconds==0&&!_isLoading?(){_codeController.clear();_sendCode();}:null,
+                  child:Text(_resendSeconds==0?'ارسال مجدد کد':'ارسال مجدد تا $_resendSeconds ثانیه',style:TextStyle(fontFamily:'Peyda',color:_resendSeconds==0?AppColors.primary:secondary))),
+                TextButton(onPressed:(){setState(()=>_codeSent=false);_codeController.clear();_resendTimer?.cancel();setState(()=>_resendSeconds=0);},
+                  child:Text('تغییر شماره موبایل',style:TextStyle(fontFamily:'Peyda',color:secondary))),
+              ],
+              const SizedBox(height: 22),
+              Wrap(alignment:WrapAlignment.center,children:[
+                Text('با ورود، ',style:TextStyle(fontSize:12,color:secondary,fontFamily:'Peyda')),
+                GestureDetector(onTap:()=>Navigator.push(context,MaterialPageRoute(builder:(_)=>const TermsScreen(title:'شرایط',content:'متن شرایط...'))),child:const Text('شرایط استفاده',style:TextStyle(fontSize:12,color:AppColors.primary,fontWeight:FontWeight.bold,fontFamily:'Peyda'))),
+                Text(' و ',style:TextStyle(fontSize:12,color:secondary,fontFamily:'Peyda')),
+                GestureDetector(onTap:()=>Navigator.push(context,MaterialPageRoute(builder:(_)=>const TermsScreen(title:'حریم خصوصی',content:'متن حریم خصوصی...'))),child:const Text('حریم خصوصی',style:TextStyle(fontSize:12,color:AppColors.primary,fontWeight:FontWeight.bold,fontFamily:'Peyda'))),
+                Text(' موافقت می‌کنید.',style:TextStyle(fontSize:12,color:secondary,fontFamily:'Peyda')),
+              ]),
             ]),
-          ]),
+          ),
         ),
       )))),
     );
