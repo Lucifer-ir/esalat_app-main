@@ -103,7 +103,7 @@ class _AuthFormScreenState extends State<AuthFormScreen> {
 
   void _startResendTimer() {
     _resendTimer?.cancel();
-    setState(() => _resendSeconds = 45);
+    setState(() => _resendSeconds = 120);
     _resendTimer = Timer.periodic(const Duration(seconds: 1), (timer) {
       if (!mounted) { timer.cancel(); return; }
       if (_resendSeconds <= 1) {
@@ -277,11 +277,7 @@ class _AuthFormScreenState extends State<AuthFormScreen> {
               ],
               const SizedBox(height: 22),
               Wrap(alignment:WrapAlignment.center,children:[
-                Text('با ورود، ',style:TextStyle(fontSize:12,color:secondary,fontFamily:'Peyda')),
-                GestureDetector(onTap:()=>Navigator.push(context,MaterialPageRoute(builder:(_)=>const TermsScreen(title:'شرایط',content:'متن شرایط...'))),child:const Text('شرایط استفاده',style:TextStyle(fontSize:12,color:AppColors.primary,fontWeight:FontWeight.bold,fontFamily:'Peyda'))),
-                Text(' و ',style:TextStyle(fontSize:12,color:secondary,fontFamily:'Peyda')),
-                GestureDetector(onTap:()=>Navigator.push(context,MaterialPageRoute(builder:(_)=>const TermsScreen(title:'حریم خصوصی',content:'متن حریم خصوصی...'))),child:const Text('حریم خصوصی',style:TextStyle(fontSize:12,color:AppColors.primary,fontWeight:FontWeight.bold,fontFamily:'Peyda'))),
-                Text(' موافقت می‌کنید.',style:TextStyle(fontSize:12,color:secondary,fontFamily:'Peyda')),
+                Text('با ورود، با شرایط استفاده و حریم خصوصی موافقت می‌کنید.',style:TextStyle(fontSize:12,color:secondary,fontFamily:'Peyda')),
               ]),
             ]),
           ),
