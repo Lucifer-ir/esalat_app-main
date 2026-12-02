@@ -256,7 +256,7 @@ class _AccidentFormScreenState extends State<AccidentFormScreen> {
                   ...await ExpertLetterheadPreferences.pdfHeader(
                     documentNumber: _caseNumber.text.isEmpty ? '---' : _caseNumber.text,
                     attachment: _attachment.text,
-                    reportTitle: 'گزارش کارشناسی تصادفات',
+                    reportTitle: 'کارشناسی تصادفات',
                     textFont: peydaFont,
                     titleFont: titrFont,
                   ),
@@ -265,7 +265,7 @@ class _AccidentFormScreenState extends State<AccidentFormScreen> {
                   
                   pw.Center(
                     child: pw.Text(
-                      'گزارش کارشناسی تصادفات',
+                      'کارشناسی تصادفات',
                       style: pw.TextStyle(
                         font: titrFont,
                         fontSize: 14,
