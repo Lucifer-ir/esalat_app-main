@@ -86,6 +86,84 @@ class HomeScreen extends StatefulWidget {
 }
 
 class _HomeScreenState extends State<HomeScreen> {
+
+  bool _showReadyForms = false;
+
+  Widget _buildReadyFormsPanel(bool isDark) {
+    final items = <Map<String, dynamic>>[
+      {'title': 'افت قیمت', 'icon': Icons.trending_down, 'route': 'price_drop', 'color': const Color(0xFF0EA5E9)},
+      {'title': 'ارزیابی خسارت', 'icon': Icons.payments_outlined, 'route': 'damage', 'color': const Color(0xFF22C55E)},
+      {'title': 'تعیین اصالت', 'icon': Icons.verified_outlined, 'route': 'authenticity', 'color': const Color(0xFFEF4444)},
+      {'title': 'کارشناسی تصادفات', 'icon': Icons.car_crash_outlined, 'route': 'accident', 'color': const Color(0xFFF97316)},
+      {'title': 'بایگانی کارشناسی شده', 'icon': Icons.inventory_2_outlined, 'route': 'archive', 'color': const Color(0xFF3B82F6)},
+      {'title': 'تشخیص رنگ خودرو', 'icon': Icons.color_lens_outlined, 'route': 'color_inspection', 'color': const Color(0xFF8B5CF6)},
+    ];
+    return AnimatedSize(
+      duration: const Duration(milliseconds: 280),
+      curve: Curves.easeOutCubic,
+      child: _showReadyForms
+          ? Container(
+              margin: const EdgeInsets.only(top: 8, bottom: 14),
+              padding: const EdgeInsets.all(12),
+              decoration: BoxDecoration(
+                color: isDark ? const Color(0xFF18263A) : const Color(0xFFF7FAFE),
+                borderRadius: BorderRadius.circular(18),
+                border: Border.all(color: isDark ? Colors.white12 : const Color(0xFFE0E8F2)),
+              ),
+              child: GridView.builder(
+                shrinkWrap: true,
+                physics: const NeverScrollableScrollPhysics(),
+                itemCount: items.length,
+                gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+                  crossAxisCount: 3,
+                  crossAxisSpacing: 9,
+                  mainAxisSpacing: 9,
+                  childAspectRatio: 1.48,
+                ),
+                itemBuilder: (context, index) {
+                  final item = items[index];
+                  final color = item['color'] as Color;
+                  return Material(
+                    color: isDark ? const Color(0xFF26364B) : Colors.white,
+                    borderRadius: BorderRadius.circular(13),
+                    child: InkWell(
+                      borderRadius: BorderRadius.circular(13),
+                      onTap: () {
+                        setState(() => _showReadyForms = false);
+                        _checkAccessAndNavigate(item['title'] as String, item['route'] as String);
+                      },
+                      child: Padding(
+                        padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 8),
+                        child: Column(
+                          mainAxisAlignment: MainAxisAlignment.center,
+                          children: [
+                            Icon(item['icon'] as IconData, color: color, size: 22),
+                            const SizedBox(height: 4),
+                            Text(
+                              item['title'] as String,
+                              textAlign: TextAlign.center,
+                              maxLines: 2,
+                              overflow: TextOverflow.ellipsis,
+                              style: TextStyle(
+                                fontFamily: 'Peyda',
+                                fontSize: 10.5,
+                                height: 1.2,
+                                fontWeight: FontWeight.w700,
+                                color: isDark ? Colors.white : const Color(0xFF263447),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+                  );
+                },
+              ),
+            )
+          : const SizedBox.shrink(),
+    );
+  }
+
   final PageController _knowledgeCarouselController = PageController();
   Timer? _knowledgeCarouselTimer;
   int _knowledgeCarouselIndex = 0;
@@ -1874,7 +1952,7 @@ class _HomeScreenState extends State<HomeScreen> {
         const SizedBox(height: 12),
         _buildTopButtons(isDark),
         GestureDetector(
-          onTap: _showSearchCarDialog,
+          onTap: () => setState(() => _showReadyForms = !_showReadyForms),
           child: Container(
             padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
             decoration: BoxDecoration(
@@ -1889,10 +1967,15 @@ class _HomeScreenState extends State<HomeScreen> {
                 const SizedBox(height: 4),
                 Text('برای مشاهده و انتخاب فرم مورد نظر لمس کنید', style: TextStyle(fontFamily: 'Peyda', fontSize: 11, color: muted)),
               ])),
-              const Icon(Icons.chevron_right, size: 24),
+              AnimatedRotation(
+                turns: _showReadyForms ? .25 : 0,
+                duration: const Duration(milliseconds: 220),
+                child: const Icon(Icons.expand_more_rounded, size: 24),
+              ),
             ]),
           ),
         ),
+        _buildReadyFormsPanel(isDark),
         sectionTitle('محاسبات و فرمول‌های کارشناسی'),
         Padding(padding: const EdgeInsets.symmetric(horizontal:4), child: GridView.count(shrinkWrap:true,physics:const NeverScrollableScrollPhysics(),crossAxisCount:3,crossAxisSpacing:12,mainAxisSpacing:12,childAspectRatio:.92,children:[
           tile('محاسبه اجرت المثل',Icons.layers,const Color(0xFF9B51E0),_navigateToExpertCalculations),
