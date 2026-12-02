@@ -1,0 +1,267 @@
+
+import 'package:shared_preferences/shared_preferences.dart';
+import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'package:pdf/pdf.dart';
+import 'package:pdf/widgets.dart' as pw;
+import 'package:shamsi_date/shamsi_date.dart';
+
+class ExpertLetterheadPreferences {
+  static const _nameKey = 'expert_letterhead_name';
+  static const _licenseKey = 'expert_letterhead_license';
+  static const _logoKey = 'expert_letterhead_logo';
+
+  static Future<Map<String, String>> load() async {
+    final prefs = await SharedPreferences.getInstance();
+    return {
+      'name': prefs.getString(_nameKey) ?? '',
+      'license': prefs.getString(_licenseKey) ?? '',
+      'logo': prefs.getString(_logoKey) ?? 'kj',
+    };
+  }
+
+  static Future<void> saveName(String value) async {
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setString(_nameKey, value.trim());
+  }
+
+  static Future<void> saveLicense(String value) async {
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setString(_licenseKey, value.trim());
+  }
+
+  static Future<void> saveLogo(String value) async {
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setString(_logoKey, value);
+  }
+
+  static Future<List<pw.Widget>> pdfHeader({
+    required String documentNumber,
+    required String attachment,
+    required String reportTitle,
+    required pw.Font textFont,
+    required pw.Font titleFont,
+  }) async {
+    final settings = await load();
+    final logoPath = settings['logo'] == 'vokala'
+        ? 'assets/vokala.png'
+        : 'assets/kj-logo.png';
+    final logoData = await rootBundle.load(logoPath);
+    final logo = pw.MemoryImage(logoData.buffer.asUint8List());
+    final j = Jalali.now();
+
+    return [
+      pw.Row(
+        crossAxisAlignment: pw.CrossAxisAlignment.center,
+        children: [
+          pw.Expanded(
+            child: pw.Column(
+              crossAxisAlignment: pw.CrossAxisAlignment.start,
+              children: [
+                pw.Text('شماره: ' + documentNumber,
+                    style: pw.TextStyle(font: textFont, fontSize: 9)),
+                pw.SizedBox(height: 3),
+                pw.Text('تاریخ: ' + j.year.toString() + '/' + j.month.toString() + '/' + j.day.toString(),
+                    style: pw.TextStyle(font: textFont, fontSize: 9)),
+                pw.Text('پیوست: ' + (attachment.trim().isEmpty ? 'ندارد' : attachment),
+                    style: pw.TextStyle(font: textFont, fontSize: 9)),
+              ],
+            ),
+          ),
+          pw.SizedBox(width: 8),
+          pw.Image(logo, width: 58, height: 58, fit: pw.BoxFit.contain),
+          pw.SizedBox(width: 8),
+          pw.Expanded(
+            child: pw.Column(
+              crossAxisAlignment: pw.CrossAxisAlignment.end,
+              children: [
+                pw.Text(
+                  'نام کارشناس: ' + (settings['name']!.isEmpty ? '................' : settings['name']!),
+                  style: pw.TextStyle(font: titleFont, fontSize: 10),
+                ),
+                pw.SizedBox(height: 3),
+                pw.Text('کارشناس رسمی دادگستری',
+                    style: pw.TextStyle(font: textFont, fontSize: 9)),
+                pw.Text('رشته: وسائط نقلیه موتوری زمینی',
+                    style: pw.TextStyle(font: textFont, fontSize: 9)),
+                pw.Text(
+                  'شماره پروانه: ' + (settings['license']!.isEmpty ? '................' : settings['license']!),
+                  style: pw.TextStyle(font: textFont, fontSize: 9),
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
+      pw.SizedBox(height: 9),
+      pw.Container(
+        height: 10,
+        color: PdfColors.black,
+        child: pw.Padding(
+          padding: const pw.EdgeInsets.symmetric(vertical: 2),
+          child: pw.Container(color: PdfColor.fromInt(0xFFFFD21F)),
+        ),
+      ),
+      pw.SizedBox(height: 8),
+      pw.Center(child: pw.Text('بسمه تعالی',
+          style: pw.TextStyle(font: titleFont, fontSize: 15))),
+      pw.SizedBox(height: 12),
+      pw.Center(child: pw.Text('سلام علیکم',
+          style: pw.TextStyle(font: titleFont, fontSize: 13))),
+      pw.SizedBox(height: 10),
+      pw.Align(
+        alignment: pw.Alignment.centerRight,
+        child: pw.Text(reportTitle,
+            style: pw.TextStyle(font: titleFont, fontSize: 12)),
+      ),
+      pw.SizedBox(height: 8),
+    ];
+  }
+
+  static Future<pw.Widget> pdfSignature({
+    required pw.Font textFont,
+    required pw.Font titleFont,
+    String? typedSignature,
+  }) async {
+    final settings = await load();
+    return pw.Align(
+      alignment: pw.Alignment.centerLeft,
+      child: pw.Column(
+        crossAxisAlignment: pw.CrossAxisAlignment.start,
+        children: [
+          pw.Text('مهر و امضای کارشناس',
+              style: pw.TextStyle(font: titleFont, fontSize: 10)),
+          pw.SizedBox(height: 8),
+          pw.Container(
+            width: 130,
+            height: 66,
+            decoration: pw.BoxDecoration(
+              border: pw.Border.all(color: PdfColors.grey500, width: .8),
+            ),
+          ),
+          pw.SizedBox(height: 4),
+          pw.Text(
+            typedSignature != null && typedSignature.trim().isNotEmpty
+                ? typedSignature
+                : settings['name']!,
+            style: pw.TextStyle(font: textFont, fontSize: 9),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class ExpertLetterheadSettingsCard extends StatefulWidget {
+  const ExpertLetterheadSettingsCard({super.key});
+
+  @override
+  State<ExpertLetterheadSettingsCard> createState() =>
+      _ExpertLetterheadSettingsCardState();
+}
+
+class _ExpertLetterheadSettingsCardState extends State<ExpertLetterheadSettingsCard> {
+  final _name = TextEditingController();
+  final _license = TextEditingController();
+  String _logo = 'kj';
+  bool _loaded = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _load();
+  }
+
+  Future<void> _load() async {
+    final values = await ExpertLetterheadPreferences.load();
+    if (!mounted) return;
+    _name.text = values['name']!;
+    _license.text = values['license']!;
+    setState(() {
+      _logo = values['logo']!;
+      _loaded = true;
+    });
+  }
+
+  @override
+  void dispose() {
+    _name.dispose();
+    _license.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Card(
+      elevation: 0,
+      margin: const EdgeInsets.only(bottom: 14),
+      child: Padding(
+        padding: const EdgeInsets.all(14),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            const Text('مشخصات سربرگ کارشناس',
+                textDirection: TextDirection.rtl,
+                style: TextStyle(fontFamily: 'Peyda', fontWeight: FontWeight.w800)),
+            const SizedBox(height: 10),
+            TextField(
+              controller: _name,
+              textDirection: TextDirection.rtl,
+              decoration: const InputDecoration(labelText: 'نام و نام خانوادگی کارشناس'),
+              onChanged: ExpertLetterheadPreferences.saveName,
+            ),
+            const SizedBox(height: 8),
+            TextField(
+              controller: _license,
+              textDirection: TextDirection.rtl,
+              decoration: const InputDecoration(labelText: 'شماره پروانه کارشناسی'),
+              onChanged: ExpertLetterheadPreferences.saveLicense,
+            ),
+            const SizedBox(height: 12),
+            const Text('لوگوی سربرگ', textDirection: TextDirection.rtl,
+                style: TextStyle(fontFamily: 'Peyda', fontWeight: FontWeight.w700)),
+            const SizedBox(height: 8),
+            if (_loaded)
+              Row(children: [
+                Expanded(
+                  child: _logoOption('kj', 'کانون کارشناسان', 'assets/kj-logo.png'),
+                ),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: _logoOption('vokala', 'مرکز وکلا', 'assets/vokala.png'),
+                ),
+              ]),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _logoOption(String value, String label, String asset) {
+    final selected = _logo == value;
+    return InkWell(
+      onTap: () async {
+        setState(() => _logo = value);
+        await ExpertLetterheadPreferences.saveLogo(value);
+      },
+      borderRadius: BorderRadius.circular(12),
+      child: Container(
+        padding: const EdgeInsets.all(10),
+        decoration: BoxDecoration(
+          borderRadius: BorderRadius.circular(12),
+          border: Border.all(
+            color: selected ? Theme.of(context).colorScheme.primary : Theme.of(context).dividerColor,
+            width: selected ? 2 : 1,
+          ),
+        ),
+        child: Column(children: [
+          Image.asset(asset, height: 48, fit: BoxFit.contain),
+          const SizedBox(height: 5),
+          Text(label, textAlign: TextAlign.center,
+              style: const TextStyle(fontFamily: 'Peyda', fontSize: 11)),
+          if (selected) const Icon(Icons.check_circle, size: 18),
+        ]),
+      ),
+    );
+  }
+}
