@@ -166,66 +166,7 @@ class _DamageFormScreenState extends State<DamageFormScreen> {
                     textFont: peydaFont,
                     titleFont: titrFont,
                   ),
-                  // هدر قدیمی اطلاعات پرونده
-                  pw.Row(
-                    mainAxisAlignment: pw.MainAxisAlignment.spaceBetween,
-                    crossAxisAlignment: pw.CrossAxisAlignment.start,
-                    children: [
-                      pw.Column(
-                        crossAxisAlignment: pw.CrossAxisAlignment.start,
-                        children: [
-                          pw.Text(
-                            'بسمه تعالی',
-                            style: pw.TextStyle(
-                              font: titrFont,
-                              fontSize: 16,
-                              color: PdfColors.black,
-                            )
-                          ),
-                          pw.SizedBox(height: 4),
-                          pw.Text(
-                            _expertTitle,
-                            style: pw.TextStyle(
-                              font: peydaFont,
-                              fontSize: 11,
-                              color: PdfColors.black,
-                            )
-                          ),
-                        ]
-                      ),
-                      pw.Column(
-                        crossAxisAlignment: pw.CrossAxisAlignment.end,
-                        children: [
-                          pw.Text(
-                            'شماره پرونده: ${_caseNumber.text.isEmpty ? '---' : _caseNumber.text}',
-                            style: pw.TextStyle(
-                              font: peydaFont,
-                              fontSize: 10,
-                              color: PdfColors.black,
-                            )
-                          ),
-                          pw.SizedBox(height: 2),
-                          pw.Text(
-                            'تاریخ: ${_year != null && _month != null && _day != null ? '$_year/$_month/$_day' : ''}',
-                            style: pw.TextStyle(
-                              font: peydaFont,
-                              fontSize: 10,
-                              color: PdfColors.black,
-                            )
-                          ),
-                          pw.SizedBox(height: 2),
-                          pw.Text(
-                            'پیوست: ${_attachment.text.isEmpty ? '---' : _attachment.text}',
-                            style: pw.TextStyle(
-                              font: peydaFont,
-                              fontSize: 10,
-                              color: PdfColors.black,
-                            )
-                          ),
-                        ]
-                      ),
-                    ],
-                  ),
+
                   pw.SizedBox(height: 16),
                   
                   // عنوان
@@ -407,39 +348,6 @@ class _DamageFormScreenState extends State<DamageFormScreen> {
                     color: PdfColors.black,
                     thickness: 1,
                     height: 20,
-                  ),
-                  pw.SizedBox(height: 8),
-                  
-                  // مهر و امضای کارشناس
-                  pw.Row(
-                    mainAxisAlignment: pw.MainAxisAlignment.spaceBetween,
-                    crossAxisAlignment: pw.CrossAxisAlignment.end,
-                    children: [
-                      pw.Text(
-                        'مهر و امضای کارشناس',
-                        style: pw.TextStyle(
-                          font: titrFont,
-                          fontSize: 12,
-                          fontWeight: pw.FontWeight.bold,
-                        )
-                      ),
-                      pw.SizedBox(
-                        width: 120,
-                        height: 50,
-                      ),
-                    ]
-                  ),
-                  pw.SizedBox(height: 4),
-                  pw.Align(
-                    alignment: pw.Alignment.centerRight,
-                    child: pw.Text(
-                      _expertSignature.text.isEmpty ? '________________' : _expertSignature.text,
-                      style: pw.TextStyle(
-                        font: peydaFont,
-                        fontSize: 11,
-                        fontWeight: pw.FontWeight.normal,
-                      )
-                    ),
                   ),
                   pw.SizedBox(height: 8),
                   
