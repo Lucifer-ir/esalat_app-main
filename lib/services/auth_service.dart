@@ -119,13 +119,27 @@ class AuthService {
         await clearSession();
         return false;
       }
+
+      // A reachable API that explicitly reports an unauthenticated user
+      // means the PHP session expired on the server.
+      if (clean.statusCode == 200 && clean.body != '{}') {
+        final decoded = jsonDecode(clean.body);
+        if (decoded is Map &&
+            decoded['success'] == false &&
+            (decoded['message']?.toString().contains('وارد') == true ||
+             decoded['message']?.toString().contains('احراز') == true)) {
+          await clearSession();
+          return false;
+        }
+      }
     } catch (error) {
       // A temporary network error must not erase the locally saved OTP session.
       print('Session validation skipped: $error');
+      _isLoggedIn = true;
       return true;
     }
 
-    // Do not delete the persisted OTP credentials on an inconclusive API response.
+    // Keep local credentials for other non-authentication API responses.
     _isLoggedIn = true;
     return true;
   }
