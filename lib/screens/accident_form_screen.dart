@@ -260,69 +260,7 @@ class _AccidentFormScreenState extends State<AccidentFormScreen> {
                     textFont: peydaFont,
                     titleFont: titrFont,
                   ),
-                  pw.Row(
-                    mainAxisAlignment: pw.MainAxisAlignment.spaceBetween,
-                    crossAxisAlignment: pw.CrossAxisAlignment.start,
-                    children: [
-                      pw.Column(
-                        crossAxisAlignment: pw.CrossAxisAlignment.start,
-                        children: [
-                          pw.Text(
-                            'بسمه تعالی',
-                            style: pw.TextStyle(
-                              font: titrFont,
-                              fontSize: 16,
-                              color: PdfColors.black,
-                            )
-                          ),
-                          // ============================================================
-                          // اضافه شدن عنوان کارشناس در PDF زیر بسمه تعالی
-                          // ============================================================
-                          pw.SizedBox(height: 4),
-                          pw.Text(
-                            _expertTitle,
-                            style: pw.TextStyle(
-                              font: peydaFont,
-                              fontSize: 11,
-                              color: PdfColors.black,
-                            )
-                          ),
-                          // ============================================================
-                        ]
-                      ),
-                      pw.Column(
-                        crossAxisAlignment: pw.CrossAxisAlignment.end,
-                        children: [
-                          pw.Text(
-                            'شماره پرونده: ${_caseNumber.text.isEmpty ? '---' : _caseNumber.text}',
-                            style: pw.TextStyle(
-                              font: peydaFont,
-                              fontSize: 10,
-                              color: PdfColors.black,
-                            )
-                          ),
-                          pw.SizedBox(height: 2),
-                          pw.Text(
-                            'تاریخ: $_year/$_month/$_day',
-                            style: pw.TextStyle(
-                              font: peydaFont,
-                              fontSize: 10,
-                              color: PdfColors.black,
-                            )
-                          ),
-                          pw.SizedBox(height: 2),
-                          pw.Text(
-                            'پیوست: ${_attachment.text.isEmpty ? '---' : _attachment.text}',
-                            style: pw.TextStyle(
-                              font: peydaFont,
-                              fontSize: 10,
-                              color: PdfColors.black,
-                            )
-                          ),
-                        ]
-                      ),
-                    ],
-                  ),
+
                   pw.SizedBox(height: 16),
                   
                   pw.Center(
