@@ -151,7 +151,7 @@ class _AuthFormScreenState extends State<AuthFormScreen> {
     if (setCookie != null) {
       final match = RegExp('(?:^|[,;\\s])' + RegExp.escape(cookieName) + r'=([^;,\s]+)').firstMatch(setCookie);
       if (match != null) return match.group(1);
-      final fallback = RegExp(r'(?:^|[,;\s])PHPSESSID=([^;,s]+)').firstMatch(setCookie);
+      final fallback = RegExp(r'(?:^|[,;\s])PHPSESSID=([^;,\s]+)').firstMatch(setCookie);
       if (fallback != null) return fallback.group(1);
     }
     return data['session_id']?.toString();
