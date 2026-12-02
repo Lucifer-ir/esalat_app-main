@@ -86,7 +86,6 @@ class HomeScreen extends StatefulWidget {
 }
 
 class _HomeScreenState extends State<HomeScreen> {
-
   bool _showReadyForms = false;
 
   Widget _buildReadyFormsPanel(bool isDark) {
