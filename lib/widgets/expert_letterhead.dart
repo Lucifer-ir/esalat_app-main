@@ -58,13 +58,17 @@ class ExpertLetterheadPreferences {
             child: pw.Column(
               crossAxisAlignment: pw.CrossAxisAlignment.start,
               children: [
-                pw.Text('شماره: ' + documentNumber,
-                    style: pw.TextStyle(font: textFont, fontSize: 9)),
+                pw.Text('نام کارشناس: ' + (settings['name']!.isEmpty ? '................' : settings['name']!),
+                    style: pw.TextStyle(font: titleFont, fontSize: 10)),
                 pw.SizedBox(height: 3),
-                pw.Text('تاریخ: ' + j.year.toString() + '/' + j.month.toString() + '/' + j.day.toString(),
+                pw.Text('کارشناس رسمی دادگستری',
                     style: pw.TextStyle(font: textFont, fontSize: 9)),
-                pw.Text('پیوست: ' + (attachment.trim().isEmpty ? 'ندارد' : attachment),
+                pw.Text('رشته: وسائط نقلیه موتوری زمینی',
                     style: pw.TextStyle(font: textFont, fontSize: 9)),
+                pw.Text(
+                  'شماره پروانه: ' + (settings['license']!.isEmpty ? '................' : settings['license']!),
+                  style: pw.TextStyle(font: textFont, fontSize: 9),
+                ),
               ],
             ),
           ),
@@ -75,19 +79,13 @@ class ExpertLetterheadPreferences {
             child: pw.Column(
               crossAxisAlignment: pw.CrossAxisAlignment.end,
               children: [
-                pw.Text(
-                  'نام کارشناس: ' + (settings['name']!.isEmpty ? '................' : settings['name']!),
-                  style: pw.TextStyle(font: titleFont, fontSize: 10),
-                ),
+                pw.Text('شماره: ' + documentNumber,
+                    style: pw.TextStyle(font: textFont, fontSize: 9)),
                 pw.SizedBox(height: 3),
-                pw.Text('کارشناس رسمی دادگستری',
+                pw.Text('تاریخ: ' + j.year.toString() + '/' + j.month.toString() + '/' + j.day.toString(),
                     style: pw.TextStyle(font: textFont, fontSize: 9)),
-                pw.Text('رشته: وسائط نقلیه موتوری زمینی',
+                pw.Text('پیوست: ' + (attachment.trim().isEmpty ? 'ندارد' : attachment),
                     style: pw.TextStyle(font: textFont, fontSize: 9)),
-                pw.Text(
-                  'شماره پروانه: ' + (settings['license']!.isEmpty ? '................' : settings['license']!),
-                  style: pw.TextStyle(font: textFont, fontSize: 9),
-                ),
               ],
             ),
           ),
