@@ -172,7 +172,7 @@ class _DamageFormScreenState extends State<DamageFormScreen> {
                   // عنوان
                   pw.Center(
                     child: pw.Text(
-                      'گزارش ${widget.reportTitle}',
+                      widget.reportTitle,
                       style: pw.TextStyle(
                         font: titrFont,
                         fontSize: 14,
