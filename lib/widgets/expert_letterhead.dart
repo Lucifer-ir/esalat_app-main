@@ -54,28 +54,9 @@ class ExpertLetterheadPreferences {
       pw.Row(
         crossAxisAlignment: pw.CrossAxisAlignment.center,
         children: [
-pw.Expanded(
-            child: pw.Column(
-              crossAxisAlignment: pw.CrossAxisAlignment.end,
-              children: [
-                pw.Text('شماره: ' + documentNumber,
-                    style: pw.TextStyle(font: textFont, fontSize: 9)),
-                pw.SizedBox(height: 3),
-                pw.Text('تاریخ: ' + j.year.toString() + '/' + j.month.toString() + '/' + j.day.toString(),
-                    style: pw.TextStyle(font: textFont, fontSize: 9)),
-                pw.Text('پیوست: ' + (attachment.trim().isEmpty ? 'ندارد' : attachment),
-                    style: pw.TextStyle(font: textFont, fontSize: 9)),
-              ],
-            ),
-          ),
-        ],
-      ),
-pw.SizedBox(width: 8),
-          pw.Image(logo, width: 58, height: 58, fit: pw.BoxFit.contain),
-          pw.SizedBox(width: 8),
           pw.Expanded(
             child: pw.Column(
-              crossAxisAlignment: pw.CrossAxisAlignment.start,
+              crossAxisAlignment: pw.CrossAxisAlignment.end,
               children: [
                 pw.Text('نام کارشناس: ' + (settings['name']!.isEmpty ? '................' : settings['name']!),
                     style: pw.TextStyle(font: titleFont, fontSize: 10)),
@@ -91,7 +72,24 @@ pw.SizedBox(width: 8),
               ],
             ),
           ),
-                  ],
+          pw.SizedBox(width: 8),
+          pw.Image(logo, width: 58, height: 58, fit: pw.BoxFit.contain),
+          pw.SizedBox(width: 8),
+          pw.Expanded(
+            child: pw.Column(
+              crossAxisAlignment: pw.CrossAxisAlignment.start,
+              children: [
+                pw.Text('شماره: ' + documentNumber,
+                    style: pw.TextStyle(font: textFont, fontSize: 9)),
+                pw.SizedBox(height: 3),
+                pw.Text('تاریخ: ' + j.year.toString() + '/' + j.month.toString() + '/' + j.day.toString(),
+                    style: pw.TextStyle(font: textFont, fontSize: 9)),
+                pw.Text('پیوست: ' + (attachment.trim().isEmpty ? 'ندارد' : attachment),
+                    style: pw.TextStyle(font: textFont, fontSize: 9)),
+              ],
+            ),
+          ),
+        ],
       ),
       pw.SizedBox(height: 9),
       pw.Container(
