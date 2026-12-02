@@ -586,36 +586,6 @@ class _AccidentFormScreenState extends State<AccidentFormScreen> {
                   ),
                   pw.SizedBox(height: 8),
                   
-                  pw.Row(
-                    mainAxisAlignment: pw.MainAxisAlignment.spaceBetween,
-                    crossAxisAlignment: pw.CrossAxisAlignment.end,
-                    children: [
-                      pw.Text(
-                        'مهر و امضای کارشناس',
-                        style: pw.TextStyle(
-                          font: titrFont,
-                          fontSize: 12,
-                          fontWeight: pw.FontWeight.bold,
-                        )
-                      ),
-                      pw.SizedBox(
-                        width: 120,
-                        height: 50,
-                      ),
-                    ]
-                  ),
-                  pw.SizedBox(height: 4),
-                  pw.Align(
-                    alignment: pw.Alignment.centerRight,
-                    child: pw.Text(
-                      _expertSignature.text.isEmpty ? '________________' : _expertSignature.text,
-                      style: pw.TextStyle(
-                        font: peydaFont,
-                        fontSize: 11,
-                        fontWeight: pw.FontWeight.normal,
-                      )
-                    ),
-                  ),
                   pw.SizedBox(height: 8),
                   
                   pw.Divider(
