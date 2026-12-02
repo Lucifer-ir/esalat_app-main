@@ -95,9 +95,9 @@ class ExpertLetterheadPreferences {
       pw.Container(
         height: 10,
         color: PdfColors.black,
-        child: pw.Padding(
-          padding: const pw.EdgeInsets.symmetric(vertical: 2),
-          child: pw.Container(color: PdfColor.fromInt(0xFFFFD21F)),
+        child: pw.Container(
+          margin: const pw.EdgeInsets.symmetric(vertical: 2),
+          color: PdfColor.fromInt(0xFFFFD21F),
         ),
       ),
       pw.SizedBox(height: 8),
