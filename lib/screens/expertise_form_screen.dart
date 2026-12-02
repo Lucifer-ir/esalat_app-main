@@ -153,7 +153,7 @@ class _ExpertiseFormScreenState extends State<ExpertiseFormScreen> {
                   ...await ExpertLetterheadPreferences.pdfHeader(
                     documentNumber: _caseNumber.text.isEmpty ? '---' : _caseNumber.text,
                     attachment: _attachment.text,
-                    reportTitle: 'گزارش تعیین اصالت',
+                    reportTitle: 'تعیین اصالت',
                     textFont: peydaFont,
                     titleFont: titrFont,
                   ),
@@ -162,7 +162,7 @@ class _ExpertiseFormScreenState extends State<ExpertiseFormScreen> {
                   
                   pw.Center(
                     child: pw.Text(
-                      'گزارش تعیین اصالت',
+                      'تعیین اصالت',
                       style: pw.TextStyle(
                         font: titrFont,
                         fontSize: 14,
