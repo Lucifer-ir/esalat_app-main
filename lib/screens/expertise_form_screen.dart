@@ -10,6 +10,8 @@ import 'package:shamsi_date/shamsi_date.dart';
 import 'package:share_plus/share_plus.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import '../core/app_theme.dart';
+import '../widgets/expert_letterhead.dart';
+
 import 'home_screen.dart';
 
 class ExpertiseFormScreen extends StatefulWidget {
@@ -148,6 +150,13 @@ class _ExpertiseFormScreenState extends State<ExpertiseFormScreen> {
               child: pw.Column(
                 crossAxisAlignment: pw.CrossAxisAlignment.start,
                 children: [
+                  ...await ExpertLetterheadPreferences.pdfHeader(
+                    documentNumber: _caseNumber.text.isEmpty ? '---' : _caseNumber.text,
+                    attachment: _attachment.text,
+                    reportTitle: 'گزارش تعیین اصالت',
+                    textFont: peydaFont,
+                    titleFont: titrFont,
+                  ),
                   pw.Row(
                     mainAxisAlignment: pw.MainAxisAlignment.spaceBetween,
                     crossAxisAlignment: pw.CrossAxisAlignment.start,
@@ -223,7 +232,7 @@ class _ExpertiseFormScreenState extends State<ExpertiseFormScreen> {
                   pw.SizedBox(height: 12),
                   
                   pw.Text(
-                    'گزارش کارشناس:',
+                    'سلام علیکم:',
                     style: pw.TextStyle(
                       font: titrFont,
                       fontSize: 12,
@@ -319,6 +328,11 @@ class _ExpertiseFormScreenState extends State<ExpertiseFormScreen> {
                   ),
                   pw.SizedBox(height: 16),
                   
+                  await ExpertLetterheadPreferences.pdfSignature(
+                    textFont: peydaFont,
+                    titleFont: titrFont,
+                    typedSignature: _expertSignature.text,
+                  ),
                   pw.Divider(
                     color: PdfColors.black,
                     thickness: 1,
@@ -603,6 +617,7 @@ class _ExpertiseFormScreenState extends State<ExpertiseFormScreen> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
+                  const ExpertLetterheadSettingsCard(),
                   const Center(child: Text('بسمه تعالی', style: TextStyle(fontFamily: 'B Titr', fontSize: 16, color: AppColors.primary, fontWeight: FontWeight.bold))),
                   const SizedBox(height: 8),
                   const Center(child: Text('تعیین اصالت', style: TextStyle(fontFamily: 'B Titr', fontSize: 14, color: AppColors.primary, fontWeight: FontWeight.bold))),
