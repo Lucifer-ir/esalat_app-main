@@ -10,6 +10,8 @@ import 'package:shamsi_date/shamsi_date.dart';
 import 'package:share_plus/share_plus.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import '../core/app_theme.dart';
+import '../widgets/expert_letterhead.dart';
+
 import 'home_screen.dart';
 
 class DamageFormScreen extends StatefulWidget {
@@ -157,7 +159,14 @@ class _DamageFormScreenState extends State<DamageFormScreen> {
               child: pw.Column(
                 crossAxisAlignment: pw.CrossAxisAlignment.start,
                 children: [
-                  // هدر - بسمه تعالی و اطلاعات پرونده
+                  ...await ExpertLetterheadPreferences.pdfHeader(
+                    documentNumber: _caseNumber.text.isEmpty ? '---' : _caseNumber.text,
+                    attachment: _attachment.text,
+                    reportTitle: widget.reportTitle,
+                    textFont: peydaFont,
+                    titleFont: titrFont,
+                  ),
+                  // هدر قدیمی اطلاعات پرونده
                   pw.Row(
                     mainAxisAlignment: pw.MainAxisAlignment.spaceBetween,
                     crossAxisAlignment: pw.CrossAxisAlignment.start,
@@ -235,7 +244,7 @@ class _DamageFormScreenState extends State<DamageFormScreen> {
                   
                   // بخش گزارش
                   pw.Text(
-                    'گزارش:',
+                    'سلام علیکم:',
                     style: pw.TextStyle(
                       font: titrFont,
                       fontSize: 12,
@@ -389,6 +398,11 @@ class _DamageFormScreenState extends State<DamageFormScreen> {
                   pw.SizedBox(height: 16),
                   
                   // خط جداکننده
+                  await ExpertLetterheadPreferences.pdfSignature(
+                    textFont: peydaFont,
+                    titleFont: titrFont,
+                    typedSignature: _expertSignature.text,
+                  ),
                   pw.Divider(
                     color: PdfColors.black,
                     thickness: 1,
@@ -659,6 +673,7 @@ class _DamageFormScreenState extends State<DamageFormScreen> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
+                  const ExpertLetterheadSettingsCard(),
                   const Center(child: Text('بسمه تعالی', style: TextStyle(fontFamily: 'B Titr', fontSize: 16, color: AppColors.primary, fontWeight: FontWeight.bold))),
                   const SizedBox(height: 8),
                   Center(child: Text(widget.reportTitle, style: const TextStyle(fontFamily: 'B Titr', fontSize: 14, color: AppColors.primary, fontWeight: FontWeight.bold))),
