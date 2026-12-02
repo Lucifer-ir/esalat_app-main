@@ -54,6 +54,7 @@ class AuthService {
       await prefs.setString('userPassword', userPassword);
       await prefs.setString('userId', userId);
       await prefs.setBool('isLoggedIn', true);
+      await prefs.setInt('authSessionSavedAt', DateTime.now().millisecondsSinceEpoch);
     } catch (e) {
       print('Error saving credentials: $e');
     }
@@ -64,6 +65,7 @@ class AuthService {
     try {
       SharedPreferences prefs = await SharedPreferences.getInstance();
       await prefs.remove('PHPSESSID'); // پاک کردن سشن
+      await prefs.remove('authSessionSavedAt');
       await prefs.remove('userPhone');
       await prefs.remove('userPassword');
       await prefs.remove('userId');
@@ -86,8 +88,46 @@ class AuthService {
   // متد اصلی: هر بار با رمز عبور لاگین می‌کند و سشن تازه می‌گیرد و ذخیره می‌کند
   // Session OTP ذخیره‌شده را برای ورود خودکار استفاده می‌کند.
   Future<bool> loginWithPassword() async {
-    return _sessionId != null && _sessionId!.isNotEmpty &&
-        _userPhone != null && _userPhone!.isNotEmpty;
+    if (_sessionId == null ||
+        _sessionId!.isEmpty ||
+        _userPhone == null ||
+        _userPhone!.isEmpty) {
+      return false;
+    }
+
+    try {
+      final response = await http.get(
+        Uri.parse('https://esalatcar.ir/api.php?action=getUserInfo'),
+        headers: {
+          'Content-Type': 'application/json',
+          'Cookie': 'PHPSESSID=$_sessionId',
+        },
+      ).timeout(const Duration(seconds: 12));
+
+      final clean = _cleanResponse(response);
+      if (clean.statusCode == 200 && clean.body != '{}') {
+        final decoded = jsonDecode(clean.body);
+        if (decoded is Map &&
+            decoded['success'] == true &&
+            decoded['data'] != null) {
+          _isLoggedIn = true;
+          return true;
+        }
+      }
+
+      if (response.statusCode == 401 || response.statusCode == 403) {
+        await clearSession();
+        return false;
+      }
+    } catch (error) {
+      // A temporary network error must not erase the locally saved OTP session.
+      print('Session validation skipped: $error');
+      return true;
+    }
+
+    // Do not delete the persisted OTP credentials on an inconclusive API response.
+    _isLoggedIn = true;
+    return true;
   }
 
   // ==========================================
