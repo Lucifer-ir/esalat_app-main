@@ -10,6 +10,8 @@ import 'package:shamsi_date/shamsi_date.dart';
 import 'package:share_plus/share_plus.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import '../core/app_theme.dart';
+import '../widgets/expert_letterhead.dart';
+
 import 'home_screen.dart';
 
 class AccidentFormScreen extends StatefulWidget {
@@ -251,6 +253,13 @@ class _AccidentFormScreenState extends State<AccidentFormScreen> {
               child: pw.Column(
                 crossAxisAlignment: pw.CrossAxisAlignment.start,
                 children: [
+                  ...await ExpertLetterheadPreferences.pdfHeader(
+                    documentNumber: _caseNumber.text.isEmpty ? '---' : _caseNumber.text,
+                    attachment: _attachment.text,
+                    reportTitle: 'گزارش کارشناسی تصادفات',
+                    textFont: peydaFont,
+                    titleFont: titrFont,
+                  ),
                   pw.Row(
                     mainAxisAlignment: pw.MainAxisAlignment.spaceBetween,
                     crossAxisAlignment: pw.CrossAxisAlignment.start,
@@ -330,7 +339,7 @@ class _AccidentFormScreenState extends State<AccidentFormScreen> {
                   pw.SizedBox(height: 12),
                   
                   pw.Text(
-                    'گزارش:',
+                    'سلام علیکم:',
                     style: pw.TextStyle(
                       font: titrFont,
                       fontSize: 12,
@@ -627,6 +636,11 @@ class _AccidentFormScreenState extends State<AccidentFormScreen> {
                   ),
                   pw.SizedBox(height: 16),
                   
+                  await ExpertLetterheadPreferences.pdfSignature(
+                    textFont: peydaFont,
+                    titleFont: titrFont,
+                    typedSignature: _expertSignature.text,
+                  ),
                   pw.Divider(
                     color: PdfColors.black,
                     thickness: 1,
@@ -943,6 +957,7 @@ class _AccidentFormScreenState extends State<AccidentFormScreen> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
+                  const ExpertLetterheadSettingsCard(),
                   const Center(child: Text('بسمه تعالی', style: TextStyle(fontFamily: 'B Titr', fontSize: 16, color: AppColors.primary, fontWeight: FontWeight.bold))),
                   const SizedBox(height: 8),
                   const Center(child: Text('کارشناسی تصادفات', style: TextStyle(fontFamily: 'B Titr', fontSize: 14, color: AppColors.primary, fontWeight: FontWeight.bold))),
