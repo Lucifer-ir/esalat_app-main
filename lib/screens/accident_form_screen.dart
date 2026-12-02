@@ -229,6 +229,20 @@ class _AccidentFormScreenState extends State<AccidentFormScreen> {
     final pw.Font peydaFont = await _loadPeydaFont();
     final pw.Font titrFont = await _loadTitrFont();
     
+
+    final letterheadWidgets = await ExpertLetterheadPreferences.pdfHeader(
+      documentNumber: _caseNumber.text.isEmpty ? '---' : _caseNumber.text,
+      attachment: _attachment.text,
+      reportTitle: 'کارشناسی تصادفات',
+      textFont: peydaFont,
+      titleFont: titrFont,
+    );
+    final signatureWidget = await ExpertLetterheadPreferences.pdfSignature(
+      textFont: peydaFont,
+      titleFont: titrFont,
+      typedSignature: _expertSignature.text,
+    );
+
     final pdf = pw.Document(theme: pw.ThemeData.withFont(base: pw.Font.helvetica()));
     
     final now = Jalali.now();
@@ -253,13 +267,7 @@ class _AccidentFormScreenState extends State<AccidentFormScreen> {
               child: pw.Column(
                 crossAxisAlignment: pw.CrossAxisAlignment.start,
                 children: [
-                  ...await ExpertLetterheadPreferences.pdfHeader(
-                    documentNumber: _caseNumber.text.isEmpty ? '---' : _caseNumber.text,
-                    attachment: _attachment.text,
-                    reportTitle: 'کارشناسی تصادفات',
-                    textFont: peydaFont,
-                    titleFont: titrFont,
-                  ),
+                  ...letterheadWidgets,
 
                   pw.SizedBox(height: 16),
                   
@@ -574,11 +582,7 @@ class _AccidentFormScreenState extends State<AccidentFormScreen> {
                   ),
                   pw.SizedBox(height: 16),
                   
-                  await ExpertLetterheadPreferences.pdfSignature(
-                    textFont: peydaFont,
-                    titleFont: titrFont,
-                    typedSignature: _expertSignature.text,
-                  ),
+                  signatureWidget,
                   pw.Divider(
                     color: PdfColors.black,
                     thickness: 1,
