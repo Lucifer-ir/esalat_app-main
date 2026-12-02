@@ -338,7 +338,6 @@ class _DamageFormScreenState extends State<DamageFormScreen> {
                   ),
                   pw.SizedBox(height: 16),
                   
-                  // خط جداکننده
                   await ExpertLetterheadPreferences.pdfSignature(
                     textFont: peydaFont,
                     titleFont: titrFont,
