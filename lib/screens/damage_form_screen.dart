@@ -345,8 +345,8 @@ class _DamageFormScreenState extends State<DamageFormScreen> {
                   ),
                   pw.Divider(
                     color: PdfColors.black,
-                    thickness: 1,
-                    height: 20,
+                    thickness: 0.5,
+                    height: 6,
                   ),
                   pw.SizedBox(height: 8),
                   
