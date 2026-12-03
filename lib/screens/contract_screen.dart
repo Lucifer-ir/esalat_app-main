@@ -872,8 +872,10 @@ class _ContractScreenState extends State<ContractScreen> {
               )),
             ]),
           )),
-        if (_saving) const Positioned.fill(child: ColoredBox(
-          color: Color(0x33000000), child: Center(child: CircularProgressIndicator()))),
+        if (_saving) const Padding(
+          padding: EdgeInsets.only(bottom: 6),
+          child: LinearProgressIndicator(minHeight: 3),
+        ),
       ]),
     );
   }
