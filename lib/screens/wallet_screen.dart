@@ -672,7 +672,7 @@ class _WalletScreenState extends State<WalletScreen> {
                 color: isDark ? Colors.white24 : Colors.grey.shade200,
               ),
               itemBuilder: (context, index) {
-                final transaction = _transactions[_transactions.length - 1 - index];
+                final transaction = _transactions[index];
                 return _buildTransactionItem(transaction, isDark);
               },
             ),
