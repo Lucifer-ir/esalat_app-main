@@ -324,6 +324,46 @@ class _SubscriptionScreenState extends State<SubscriptionScreen> {
     }
   }
 
+  Future<void> _payWithWallet() async {
+    if (_isUploading) return;
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('پرداخت از کیف پول', style: TextStyle(fontFamily: 'Peyda')),
+        content: Text('مبلغ ${_getTotalPrice()} از موجودی کیف پول کسر شود؟', style: const TextStyle(fontFamily: 'Peyda')),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(context, false), child: const Text('انصراف')),
+          ElevatedButton(onPressed: () => Navigator.pop(context, true), child: const Text('تأیید پرداخت')),
+        ],
+      ),
+    );
+    if (confirmed != true) return;
+    setState(() => _isUploading = true);
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      final sessionId = prefs.getString('PHPSESSID');
+      final response = await http.post(
+        Uri.parse('$_apiUrl?action=wallet_purchase'),
+        headers: {'Content-Type': 'application/x-www-form-urlencoded', if (sessionId != null) 'Cookie': 'PHPSESSID=$sessionId'},
+        body: {'purchase_type': _isAppPurchased ? 'subscription' : 'app_purchase', 'months': _subscriptionMonths.toString()},
+      ).timeout(const Duration(seconds: 25));
+      final data = jsonDecode(response.body);
+      if (response.statusCode == 200 && data['success'] == true) {
+        await prefs.setBool('appPurchased', data['app_purchased'] == 1 || _isAppPurchased);
+        if (data['remaining_days'] != null) await prefs.setInt('remainingDays', int.tryParse(data['remaining_days'].toString()) ?? 0);
+        if (mounted) {
+          setState(() { _isUploading = false; _isAppPurchased = true; });
+          _showAlert(data['message'] ?? 'پرداخت با موفقیت انجام شد');
+          Navigator.of(context).pop(true);
+        }
+      } else if (mounted) {
+        setState(() => _isUploading = false);
+        _showAlert(data['message'] ?? 'پرداخت انجام نشد', isError: true);
+      }
+    } catch (e) {
+      if (mounted) { setState(() => _isUploading = false); _showAlert('خطا در ارتباط با سرور', isError: true); }
+    }
+  }
   void _showAlert(String message, {bool isError = false}) {
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
@@ -909,6 +949,13 @@ class _SubscriptionScreenState extends State<SubscriptionScreen> {
                                     ),
                         ),
                       ),
+                      const SizedBox(height: 12),
+                      SizedBox(height: 52, width: double.infinity, child: OutlinedButton.icon(
+                        onPressed: _isUploading ? null : _payWithWallet,
+                        icon: const Icon(Icons.account_balance_wallet_outlined),
+                        label: Text('پرداخت با کیف پول · ${_getTotalPrice()}', style: const TextStyle(fontFamily: 'Peyda', fontWeight: FontWeight.w700)),
+                        style: OutlinedButton.styleFrom(foregroundColor: AppColors.primary, side: const BorderSide(color: AppColors.primary), shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14))),
+                      )),
                       const SizedBox(height: 20),
                       
                       Container(
