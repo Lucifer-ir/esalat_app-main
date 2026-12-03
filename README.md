@@ -4,14 +4,14 @@
 
 ## آخرین نسخه
 
-**نسخه 2.0.3 — بیلد 172**
+**نسخه 2.0.3 — بیلد 173**
 
 | فایل | لینک دانلود |
 |---|---|
-| APK عمومی (پیشنهادی برای اکثر گوشی‌ها) | [دانلود APK](https://raw.githubusercontent.com/Lucifer-ir/esalat_app-main/main/public/downloads/build-172/EsalatCar-universal.apk) |
-| APK مخصوص ARM64 | [دانلود ARM64](https://raw.githubusercontent.com/Lucifer-ir/esalat_app-main/main/public/downloads/build-172/EsalatCar-arm64.apk) |
-| Android App Bundle | [دانلود AAB](https://raw.githubusercontent.com/Lucifer-ir/esalat_app-main/main/public/downloads/build-172/EsalatCar.aab) |
-| بررسی صحت فایل‌ها | [SHA256](https://raw.githubusercontent.com/Lucifer-ir/esalat_app-main/main/public/downloads/build-172/SHA256SUMS.txt) |
+| APK عمومی (پیشنهادی برای اکثر گوشی‌ها) | [دانلود APK](https://raw.githubusercontent.com/Lucifer-ir/esalat_app-main/main/public/downloads/build-173/EsalatCar-universal.apk) |
+| APK مخصوص ARM64 | [دانلود ARM64](https://raw.githubusercontent.com/Lucifer-ir/esalat_app-main/main/public/downloads/build-173/EsalatCar-arm64.apk) |
+| Android App Bundle | [دانلود AAB](https://raw.githubusercontent.com/Lucifer-ir/esalat_app-main/main/public/downloads/build-173/EsalatCar.aab) |
+| بررسی صحت فایل‌ها | [SHA256](https://raw.githubusercontent.com/Lucifer-ir/esalat_app-main/main/public/downloads/build-173/SHA256SUMS.txt) |
 
 ## تاریخچه تمام نسخه‌ها
 
@@ -19,6 +19,7 @@
 
 | نسخه | بیلد | APK عمومی | ARM64 | AAB | اطلاعات ساخت |
 |---|---:|---|---|---|---|
+| 2.0.3 | 173 | [دانلود](https://raw.githubusercontent.com/Lucifer-ir/esalat_app-main/main/public/downloads/build-173/EsalatCar-universal.apk) | [دانلود](https://raw.githubusercontent.com/Lucifer-ir/esalat_app-main/main/public/downloads/build-173/EsalatCar-arm64.apk) | [دانلود](https://raw.githubusercontent.com/Lucifer-ir/esalat_app-main/main/public/downloads/build-173/EsalatCar.aab) | [جزئیات](https://github.com/Lucifer-ir/esalat_app-main/actions/runs/47192991676) |
 | 2.0.3 | 172 | [دانلود](https://raw.githubusercontent.com/Lucifer-ir/esalat_app-main/main/public/downloads/build-172/EsalatCar-universal.apk) | [دانلود](https://raw.githubusercontent.com/Lucifer-ir/esalat_app-main/main/public/downloads/build-172/EsalatCar-arm64.apk) | [دانلود](https://raw.githubusercontent.com/Lucifer-ir/esalat_app-main/main/public/downloads/build-172/EsalatCar.aab) | [جزئیات](https://github.com/Lucifer-ir/esalat_app-main/actions/runs/47188758689) |
 | 2.0.3 | 171 | [دانلود](https://raw.githubusercontent.com/Lucifer-ir/esalat_app-main/main/public/downloads/build-171/EsalatCar-universal.apk) | [دانلود](https://raw.githubusercontent.com/Lucifer-ir/esalat_app-main/main/public/downloads/build-171/EsalatCar-arm64.apk) | [دانلود](https://raw.githubusercontent.com/Lucifer-ir/esalat_app-main/main/public/downloads/build-171/EsalatCar.aab) | [جزئیات](https://github.com/Lucifer-ir/esalat_app-main/actions/runs/47188726230) |
 | 2.0.3 | 170 | [دانلود](https://raw.githubusercontent.com/Lucifer-ir/esalat_app-main/main/public/downloads/build-170/EsalatCar-universal.apk) | [دانلود](https://raw.githubusercontent.com/Lucifer-ir/esalat_app-main/main/public/downloads/build-170/EsalatCar-arm64.apk) | [دانلود](https://raw.githubusercontent.com/Lucifer-ir/esalat_app-main/main/public/downloads/build-170/EsalatCar.aab) | [جزئیات](https://github.com/Lucifer-ir/esalat_app-main/actions/runs/47161806150) |
