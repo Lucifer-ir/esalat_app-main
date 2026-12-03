@@ -11,6 +11,7 @@ import 'auth_screen.dart';
 import 'info_pages.dart';
 import 'user_info_screen.dart';
 import 'subscription_screen.dart';
+import 'wallet_screen.dart';
 import 'fine_inquiry_screen.dart';
 
 class ProfileScreen extends StatefulWidget {
@@ -29,6 +30,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
   bool _isActive = false;
   bool _isAppPurchased = false;
   bool _isLoading = true;
+  int _walletBalance = 0;
   
   String _subscriptionPrice = 'در حال بارگذاری...';
   String _appPrice = 'در حال بارگذاری...';
@@ -62,6 +64,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
       await _fetchAppPurchaseInfo(sessionId);
       
       await _fetchPrices(sessionId);
+      await _fetchWalletBalance(sessionId);
       
     } catch (e) {
       print('❌ Error loading data: $e');
@@ -144,6 +147,40 @@ class _ProfileScreenState extends State<ProfileScreen> {
     } catch (e) {
       print('❌ Error fetching app purchase info: $e');
     }
+  }
+
+
+  Future<void> _fetchWalletBalance(String sessionId) async {
+    try {
+      final response = await http.get(
+        Uri.parse('$_apiUrl?action=get_wallet'),
+        headers: {
+          'Cookie': 'PHPSESSID=$sessionId',
+          'Content-Type': 'application/json',
+        },
+      ).timeout(const Duration(seconds: 10));
+      if (response.statusCode == 200) {
+        final data = jsonDecode(response.body);
+        if (data is Map && data['success'] == true) {
+          final balance = int.tryParse(data['balance'].toString()) ?? 0;
+          final prefs = await SharedPreferences.getInstance();
+          await prefs.setInt('walletBalance', balance);
+          if (mounted) setState(() => _walletBalance = balance);
+          return;
+        }
+      }
+    } catch (e) {
+      debugPrint('Profile wallet balance fetch failed: $e');
+    }
+    final prefs = await SharedPreferences.getInstance();
+    if (mounted) setState(() => _walletBalance = prefs.getInt('walletBalance') ?? 0);
+  }
+
+  String _formatAmount(int amount) {
+    return amount.toString().replaceAllMapped(
+      RegExp(r'\B(?=(\d{3})+(?!\d))'),
+      (match) => ',',
+    );
   }
 
   Future<void> _fetchPrices(String sessionId) async {
@@ -340,254 +377,199 @@ class _ProfileScreenState extends State<ProfileScreen> {
     );
   }
 
-  Widget _buildSubscriptionCard(bool isDark, ThemeData theme) {
-    double percent = _daysLeft / 7;
-    if (percent > 1.0) percent = 1.0;
-    if (percent < 0.0) percent = 0.0;
 
-    String persianExpDate = '';
+  Widget _buildSubscriptionCard(bool isDark, ThemeData theme) {
+    final secondary = isDark ? Colors.white60 : AppColors.textSecondary;
+    final statusColor = _isActive ? AppColors.primary : AppColors.danger;
+    String expiry = 'ثبت نشده';
     if (_expireDate != null) {
-      Jalali j = Jalali.fromDateTime(_expireDate!);
-      persianExpDate = "${j.year}/${j.month.toString().padLeft(2, '0')}/${j.day.toString().padLeft(2, '0')}";
+      final j = Jalali.fromDateTime(_expireDate!);
+      expiry = '${j.year}/${j.month.toString().padLeft(2, '0')}/${j.day.toString().padLeft(2, '0')}';
     }
 
     return Container(
-      padding: const EdgeInsets.symmetric(vertical: 20, horizontal: 16),
+      width: double.infinity,
+      padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
         color: theme.cardColor,
-        borderRadius: BorderRadius.circular(20)
+        borderRadius: BorderRadius.circular(18),
+        border: Border.all(color: isDark ? Colors.white12 : const Color(0xFFE7ECF2)),
       ),
       child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Row(
             children: [
-              SizedBox(
-                width: 80,
-                height: 80,
-                child: CircularPercentIndicator(
-                  radius: 40.0,
-                  lineWidth: 8.0,
-                  percent: _isActive ? percent : 0.0,
-                  animation: true,
-                  animationDuration: 1200,
-                  circularStrokeCap: CircularStrokeCap.round,
-                  backgroundColor: isDark ? Colors.white24 : AppColors.mattedGrey,
-                  progressColor: _isActive ? AppColors.primary : AppColors.danger,
-                  center: Column(
-                    mainAxisAlignment: MainAxisAlignment.center,
-                    children: [
-                      Icon(
-                        _isActive ? Icons.check_circle_outline : Icons.cancel_outlined,
-                        color: _isActive ? AppColors.primary : AppColors.danger,
-                        size: 20,
-                      ),
-                      const SizedBox(height: 2),
-                      Text(
-                        _isActive ? '$_daysLeft روز' : 'منقضی',
-                        style: TextStyle(
-                          fontFamily: 'Peyda',
-                          fontWeight: FontWeight.w700,
-                          fontSize: 12,
-                          color: _isActive ? AppColors.primary : AppColors.danger,
-                        ),
-                      ),
-                    ],
-                  ),
+              Container(
+                width: 42,
+                height: 42,
+                decoration: BoxDecoration(
+                  color: statusColor.withOpacity(isDark ? 0.18 : 0.09),
+                  borderRadius: BorderRadius.circular(13),
                 ),
+                child: Icon(Icons.workspace_premium_outlined, color: statusColor, size: 23),
               ),
-              const SizedBox(width: 12),
+              const SizedBox(width: 11),
               Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
+                    Text('وضعیت اشتراک', style: TextStyle(fontFamily: 'Peyda', fontSize: 11, color: secondary)),
+                    const SizedBox(height: 3),
                     Text(
-                      _isActive ? '✅ اشتراک شما فعال است' : '❌ اشتراک شما به پایان رسیده است',
-                      style: TextStyle(
-                        fontFamily: 'Peyda',
-                        fontWeight: FontWeight.w600,
-                        fontSize: 14,
-                        color: _isActive ? AppColors.primary : AppColors.danger,
-                      ),
+                      _isActive ? 'اشتراک فعال است' : 'اشتراک به پایان رسیده',
+                      style: TextStyle(fontFamily: 'Peyda', fontSize: 14, fontWeight: FontWeight.w800, color: statusColor),
                     ),
-                    if (persianExpDate.isNotEmpty)
-                      Padding(
-                        padding: const EdgeInsets.only(top: 4.0),
-                        child: Text(
-                          'تاریخ انقضا: $persianExpDate',
-                          style: TextStyle(
-                            fontFamily: 'Peyda',
-                            fontSize: 12,
-                            color: isDark ? Colors.white60 : AppColors.textSecondary,
-                          ),
-                        ),
-                      ),
-                    Padding(
-                      padding: const EdgeInsets.only(top: 4.0),
-                      child: Row(
-                        children: [
-                          Icon(
-                            _isAppPurchased ? Icons.check_circle : Icons.cancel,
-                            color: _isAppPurchased ? Colors.green : Colors.grey,
-                            size: 14,
-                          ),
-                          const SizedBox(width: 4),
-                          Text(
-                            _isAppPurchased ? '✅ برنامه خریداری شده' : '❌ برنامه خریداری نشده',
-                            style: TextStyle(
-                              fontFamily: 'Peyda',
-                              fontSize: 12,
-                              color: _isAppPurchased ? Colors.green : Colors.grey,
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                    const SizedBox(height: 8),
-                    if (_isActive)
-                      Container(
-                        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
-                        decoration: BoxDecoration(
-                          color: AppColors.primary.withOpacity(0.1),
-                          borderRadius: BorderRadius.circular(12),
-                        ),
-                        child: Text(
-                          'تمدید اشتراک',
-                          style: TextStyle(
-                            fontFamily: 'Peyda',
-                            fontSize: 11,
-                            fontWeight: FontWeight.w600,
-                            color: AppColors.primary,
-                          ),
-                        ),
-                      )
-                    else
-                      Container(
-                        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
-                        decoration: BoxDecoration(
-                          color: AppColors.danger.withOpacity(0.1),
-                          borderRadius: BorderRadius.circular(12),
-                        ),
-                        child: Text(
-                          'خرید اشتراک',
-                          style: TextStyle(
-                            fontFamily: 'Peyda',
-                            fontSize: 11,
-                            fontWeight: FontWeight.w600,
-                            color: AppColors.danger,
-                          ),
-                        ),
-                      ),
                   ],
+                ),
+              ),
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                decoration: BoxDecoration(
+                  color: statusColor.withOpacity(isDark ? 0.18 : 0.08),
+                  borderRadius: BorderRadius.circular(20),
+                ),
+                child: Text(
+                  _isActive ? '$_daysLeft روز باقی‌مانده' : 'منقضی',
+                  style: TextStyle(fontFamily: 'Peyda', fontSize: 10, fontWeight: FontWeight.w700, color: statusColor),
                 ),
               ),
             ],
           ),
-          
-          const SizedBox(height: 16),
-          Divider(height: 1, color: isDark ? Colors.white24 : const Color(0xFFE0E0E0)),
-          const SizedBox(height: 12),
-          
+          const SizedBox(height: 15),
           Row(
             children: [
               Expanded(
-                child: GestureDetector(
-                  onTap: () {
-                    Navigator.push(context, MaterialPageRoute(builder: (_) => SubscriptionScreen()));
-                  },
-                  child: Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
-                    decoration: BoxDecoration(
-                      color: AppColors.primary.withOpacity(isDark ? 0.15 : 0.05),
-                      borderRadius: BorderRadius.circular(10),
-                      border: Border.all(color: AppColors.primary.withOpacity(isDark ? 0.3 : 0.1)),
-                    ),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.center,
-                      children: [
-                        Row(
-                          mainAxisAlignment: MainAxisAlignment.center,
-                          children: [
-                            const Icon(Icons.autorenew, color: AppColors.primary, size: 16),
-                            const SizedBox(width: 4),
-                            Text(
-                          'تمدید سه ماهه',
-                              style: TextStyle(
-                                fontFamily: 'Peyda',
-                                fontWeight: FontWeight.w600,
-                                fontSize: 11,
-                                color: theme.textTheme.bodyLarge?.color,
-                              ),
-                            ),
-                          ],
-                        ),
-                        const SizedBox(height: 4),
-                        Text(
-                          _subscriptionPrice,
-                          style: const TextStyle(
-                            fontFamily: 'Peyda',
-                            fontWeight: FontWeight.w800,
-                            fontSize: 14,
-                            color: AppColors.primary,
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
+                child: _profileInfoTile(
+                  icon: Icons.event_outlined,
+                  title: 'تاریخ انقضا',
+                  value: expiry,
+                  isDark: isDark,
+                  secondary: secondary,
                 ),
               ),
-              const SizedBox(width: 8),
+              const SizedBox(width: 9),
               Expanded(
-                child: Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
-                  decoration: BoxDecoration(
-                    color: _isAppPurchased 
-                        ? Colors.green.withOpacity(isDark ? 0.15 : 0.05)
-                        : Colors.orange.withOpacity(isDark ? 0.15 : 0.05),
-                    borderRadius: BorderRadius.circular(10),
-                    border: Border.all(
-                      color: _isAppPurchased 
-                          ? Colors.green.withOpacity(isDark ? 0.3 : 0.1)
-                          : Colors.orange.withOpacity(isDark ? 0.3 : 0.1),
+                child: _profileInfoTile(
+                  icon: _isAppPurchased ? Icons.check_circle_outline : Icons.shopping_bag_outlined,
+                  title: 'وضعیت برنامه',
+                  value: _isAppPurchased ? 'خریداری شده' : 'خریداری نشده',
+                  isDark: isDark,
+                  secondary: secondary,
+                  valueColor: _isAppPurchased ? Colors.green : Colors.orange,
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 10),
+          Material(
+            color: isDark ? const Color(0xFF1E3440) : const Color(0xFFF0F7F6),
+            borderRadius: BorderRadius.circular(13),
+            child: InkWell(
+              borderRadius: BorderRadius.circular(13),
+              onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const WalletScreen())),
+              child: Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 13, vertical: 12),
+                child: Row(
+                  children: [
+                    Container(
+                      width: 36,
+                      height: 36,
+                      decoration: BoxDecoration(color: AppColors.primary.withOpacity(.12), borderRadius: BorderRadius.circular(11)),
+                      child: const Icon(Icons.account_balance_wallet_outlined, color: AppColors.primary, size: 20),
                     ),
-                  ),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.center,
-                    children: [
-                      Row(
-                        mainAxisAlignment: MainAxisAlignment.center,
+                    const SizedBox(width: 10),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          Icon(
-                            _isAppPurchased ? Icons.check_circle : Icons.shopping_bag_outlined,
-                            color: _isAppPurchased ? Colors.green : Colors.orange,
-                            size: 16,
-                          ),
-                          const SizedBox(width: 4),
+                          Text('موجودی کیف پول', style: TextStyle(fontFamily: 'Peyda', fontSize: 11, color: secondary)),
+                          const SizedBox(height: 2),
                           Text(
-                            _isAppPurchased ? 'خریداری شده' : 'خرید اپلیکیشن',
-                            style: TextStyle(
-                              fontFamily: 'Peyda',
-                              fontWeight: FontWeight.w600,
-                              fontSize: 11,
-                              color: _isAppPurchased ? Colors.green : theme.textTheme.bodyLarge?.color,
-                            ),
+                            '${_formatAmount(_walletBalance)} تومان',
+                            style: TextStyle(fontFamily: 'Peyda', fontSize: 15, fontWeight: FontWeight.w800, color: theme.textTheme.bodyLarge?.color),
                           ),
                         ],
                       ),
-                      const SizedBox(height: 4),
-                      Text(
-                        _isAppPurchased ? 'فعال ✅' : _appPrice,
-                        style: TextStyle(
-                          fontFamily: 'Peyda',
-                          fontWeight: FontWeight.w800,
-                          fontSize: 14,
-                          color: _isAppPurchased ? Colors.green : Colors.orange,
-                        ),
-                      ),
-                    ],
+                    ),
+                    Icon(Icons.arrow_forward_ios_rounded, size: 15, color: secondary),
+                  ],
+                ),
+              ),
+            ),
+          ),
+          const SizedBox(height: 12),
+          Row(
+            children: [
+              Expanded(
+                child: OutlinedButton.icon(
+                  onPressed: () => Navigator.push(context, MaterialPageRoute(builder: (_) => SubscriptionScreen())),
+                  icon: const Icon(Icons.autorenew_rounded, size: 17),
+                  label: Text(_isActive ? 'تمدید اشتراک' : 'خرید اشتراک', style: const TextStyle(fontFamily: 'Peyda', fontSize: 11, fontWeight: FontWeight.w700)),
+                  style: OutlinedButton.styleFrom(
+                    foregroundColor: AppColors.primary,
+                    side: BorderSide(color: AppColors.primary.withOpacity(.35)),
+                    padding: const EdgeInsets.symmetric(vertical: 11, horizontal: 7),
+                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(11)),
+                  ),
+                ),
+              ),
+              const SizedBox(width: 9),
+              Expanded(
+                child: OutlinedButton.icon(
+                  onPressed: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const WalletScreen())),
+                  icon: const Icon(Icons.add_card_rounded, size: 17),
+                  label: const Text('شارژ کیف پول', style: TextStyle(fontFamily: 'Peyda', fontSize: 11, fontWeight: FontWeight.w700)),
+                  style: OutlinedButton.styleFrom(
+                    foregroundColor: isDark ? Colors.white70 : AppColors.textSecondary,
+                    side: BorderSide(color: isDark ? Colors.white24 : const Color(0xFFDCE3EA)),
+                    padding: const EdgeInsets.symmetric(vertical: 11, horizontal: 7),
+                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(11)),
                   ),
                 ),
               ),
             ],
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _profileInfoTile({
+    required IconData icon,
+    required String title,
+    required String value,
+    required bool isDark,
+    required Color secondary,
+    Color? valueColor,
+  }) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 11),
+      decoration: BoxDecoration(
+        color: isDark ? Colors.white.withOpacity(.045) : const Color(0xFFF7F9FC),
+        borderRadius: BorderRadius.circular(12),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Icon(icon, size: 15, color: secondary),
+              const SizedBox(width: 5),
+              Expanded(child: Text(title, style: TextStyle(fontFamily: 'Peyda', fontSize: 10, color: secondary))),
+            ],
+          ),
+          const SizedBox(height: 6),
+          Text(
+            value,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: TextStyle(
+              fontFamily: 'Peyda',
+              fontSize: 11,
+              fontWeight: FontWeight.w800,
+              color: valueColor ?? (isDark ? Colors.white : AppColors.textPrimary),
+            ),
           ),
         ],
       ),
