@@ -645,6 +645,13 @@ class _ContractScreenState extends State<ContractScreen> {
   }
 
   bool _validateStep(int step) {
+    if (step == 2 && (_plateLeft.text.length != 2 || _plateLetter.isEmpty ||
+        _plateMiddle.text.length != 3 || _plateRight.text.length != 2)) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('پلاک ایرانی را کامل وارد کنید: دو رقم، حرف، سه رقم و کد دو رقمی ایران.')),
+      );
+      return false;
+    }
     for (final gi in _stepGroups(step)) {
       for (final field in _groups[gi].$2) {
         final id = field.$1;
@@ -783,6 +790,7 @@ class _ContractScreenState extends State<ContractScreen> {
         flex: length,
         child: TextFormField(
           controller: controller,
+          readOnly: widget.viewOnly,
           textAlign: TextAlign.center,
           textDirection: TextDirection.ltr,
           keyboardType: TextInputType.number,
