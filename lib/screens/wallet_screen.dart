@@ -20,6 +20,13 @@ class _WalletScreenState extends State<WalletScreen> {
   final String _apiUrl = 'https://esalatcar.ir/api.php';
   
   int _balance = 0;
+
+  String _formatAmount(int amount) {
+    return amount.toString().replaceAllMapped(
+      RegExp(r'\\B(?=(\\d{3})+(?!\\d))'),
+      (match) => ',',
+    );
+  }
   final TextEditingController _amountController = TextEditingController();
   File? _receiptImage;
   bool _isLoading = false;
@@ -294,7 +301,7 @@ class _WalletScreenState extends State<WalletScreen> {
             textBaseline: TextBaseline.alphabetic,
             children: [
               Text(
-                _balance.toStringAsFixed(0),
+                _formatAmount(_balance),
                 style: const TextStyle(
                   fontFamily: 'Peyda',
                   fontSize: 38,
