@@ -1,6 +1,8 @@
 import 'dart:convert';
 import 'dart:io';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import '../services/auth_service.dart';
 import 'package:http/http.dart' as http;
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:image_picker/image_picker.dart';
@@ -37,7 +39,7 @@ class _WalletScreenState extends State<WalletScreen> {
   Future<void> _fetchPaymentInfo() async {
     try {
       SharedPreferences prefs = await SharedPreferences.getInstance();
-      String? sessionId = prefs.getString('PHPSESSID');
+      String? sessionId = authService.sessionId;
 
       final response = await http.get(
         Uri.parse('$_apiUrl?action=getSettings'),
@@ -89,7 +91,7 @@ class _WalletScreenState extends State<WalletScreen> {
           _transactions = (data['transactions'] as List<dynamic>? ?? []).map((row) => Transaction(
             amount: int.tryParse(row['amount'].toString()) ?? 0,
             date: row['created_at']?.toString() ?? '',
-            type: row['type']?.toString() == 'topup' ? 'charge' : 'monthly_fee',
+            type: row['type']?.toString() == 'topup' ? 'charge' : (row['type']?.toString() ?? 'transaction'),
             status: row['status']?.toString() ?? 'pending',
           )).toList();
         });
@@ -114,8 +116,8 @@ class _WalletScreenState extends State<WalletScreen> {
     }
 
     int amount = int.tryParse(_amountController.text) ?? 0;
-    if (amount < 150000) {
-      _showSnackBar('حداقل مبلغ شارژ کیف پول ۱۵۰٬۰۰۰ تومان است', Colors.red);
+    if (amount < 20000) {
+      _showSnackBar('حداقل مبلغ شارژ کیف پول ۲۰٬۰۰۰ تومان است', Colors.red);
       return;
     }
 
@@ -130,7 +132,7 @@ class _WalletScreenState extends State<WalletScreen> {
 
     try {
       SharedPreferences prefs = await SharedPreferences.getInstance();
-      String? sessionId = prefs.getString('PHPSESSID');
+      String? sessionId = authService.sessionId;
       var request = http.MultipartRequest('POST', Uri.parse('$_apiUrl?action=submit_wallet_charge'));
       
       if (sessionId != null) {
@@ -180,8 +182,9 @@ class _WalletScreenState extends State<WalletScreen> {
     );
   }
 
-  void _copyToClipboard(String text, String label) {
-    _showSnackBar('$label کپی شد', Colors.blue);
+  Future<void> _copyToClipboard(String text, String label) async {
+    await Clipboard.setData(ClipboardData(text: text));
+    if (mounted) _showSnackBar('$label کپی شد', Colors.blue);
   }
 
   @override
@@ -466,7 +469,7 @@ class _WalletScreenState extends State<WalletScreen> {
             ),
             decoration: InputDecoration(
               labelText: 'مبلغ (تومان)',
-              helperText: 'حداقل شارژ: ۱۵۰٬۰۰۰ تومان',
+              helperText: 'حداقل شارژ: ۲۰٬۰۰۰ تومان',
               labelStyle: TextStyle(
                 fontFamily: 'Peyda',
                 color: isDark ? Colors.white60 : AppColors.textSecondary,
@@ -771,7 +774,7 @@ class _WalletScreenState extends State<WalletScreen> {
   Widget _buildTransactionItem(Transaction transaction, bool isDark) {
     Color statusColor = transaction.status == 'approved' ? Colors.green : (transaction.status == 'pending' ? Colors.orange : Colors.red);
     IconData statusIcon = transaction.status == 'approved' ? Icons.check_circle : (transaction.status == 'pending' ? Icons.hourglass_top : Icons.cancel);
-    String typeText = transaction.type == 'charge' ? 'شارژ کیف پول' : 'شارژ ماهانه';
+    String typeText = transaction.type == 'charge' ? 'شارژ کیف پول' : (transaction.type == 'monthly_fee' ? 'هزینه ماهانه' : 'تراکنش کیف پول');
     String statusText = transaction.status == 'approved' ? 'تأیید شد' : (transaction.status == 'pending' ? 'در انتظار تأیید' : 'رد شد');
 
     return Padding(
