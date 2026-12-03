@@ -117,7 +117,7 @@ jobs:
           (cd release_files && sha256sum *.apk *.aab > SHA256SUMS.txt)
 
           # Keep a copy of every generated release file in the repository's outputs directory.
-          rm -rf outputs/*
+          rm -rf outputs
           mkdir -p outputs
           cp -a release_files/. outputs/
 
@@ -142,6 +142,10 @@ jobs:
           BUILD="${{ steps.app_version.outputs.build }}"
           DEST="public/downloads/build-${GITHUB_RUN_NUMBER}"
           RAW_BASE="https://raw.githubusercontent.com/${GITHUB_REPOSITORY}/main"
+
+          # Preserve generated outputs outside the Git workspace before switching to latest main.
+          OUTPUTS_BACKUP="$(mktemp -d)"
+          cp -a outputs/. "$OUTPUTS_BACKUP/"
 
           # Start from the latest main branch, preserving all changes pushed while the APKs were building.
           git fetch origin main
@@ -195,11 +199,11 @@ jobs:
             echo "| ${ROW_VERSION} | ${ROW_BUILD} | [دانلود](${ROW_BASE}/EsalatCar-universal.apk) | [دانلود](${ROW_BASE}/EsalatCar-arm64.apk) | [دانلود](${ROW_BASE}/EsalatCar.aab) | [جزئیات](${RUN_URL}) |" >> README.md
           done
 
-          # Re-copy generated outputs after switching back to the latest main branch.
-          # The checkout above resets the working tree and removes the earlier outputs/ copy.
+          # Restore generated outputs after switching to the latest main branch.
+          rm -rf outputs
           mkdir -p outputs
-          rm -f outputs/*
-          cp -a release_files/. outputs/
+          cp -a "$OUTPUTS_BACKUP"/. outputs/
+          rm -rf "$OUTPUTS_BACKUP"
 
           # Configure a deterministic identity for commits created by GitHub Actions.
           git config user.name "github-actions[bot]"
