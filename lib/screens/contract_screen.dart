@@ -33,6 +33,10 @@ class _ContractScreenState extends State<ContractScreen> {
   final Map<String, TextEditingController> _fields = {};
   final Map<String, SignatureController> _signatures = {};
   final List<Uint8List> _images = [];
+  final _plateLeft = TextEditingController();
+  final _plateMiddle = TextEditingController();
+  final _plateRight = TextEditingController();
+  String _plateLetter = '';
   bool _saving = false;
   String? _editingId;
   int? _serverId;
@@ -118,6 +122,9 @@ class _ContractScreenState extends State<ContractScreen> {
       }
     }
     _fields['contractDate']!.text = _formatPersianDate(DateTime.now());
+    _plateLeft.addListener(_syncCarPlate);
+    _plateMiddle.addListener(_syncCarPlate);
+    _plateRight.addListener(_syncCarPlate);
 
     _fields['waiveOptions']!.text =
         'کلیه خیارات قانونی به استثنای خیار تدلیس و تقلب از سوی طرفین اسقاط گردید';
@@ -141,6 +148,7 @@ class _ContractScreenState extends State<ContractScreen> {
         entry.value.text = widget.initialData![entry.key]?.toString() ?? '';
       }
       _serverId = widget.serverId;
+      _restorePlate(widget.initialData!['carPlate']?.toString() ?? '');
       _editingId = widget.initialData!['id']?.toString();
       if ((_fields['contractDate']!.text).trim().isEmpty) {
         _fields['contractDate']!.text = _formatPersianDate(DateTime.now());
@@ -156,9 +164,43 @@ class _ContractScreenState extends State<ContractScreen> {
   @override
   void dispose() {
     for (final c in _fields.values) { c.dispose(); }
+    _plateLeft.dispose();
+    _plateMiddle.dispose();
+    _plateRight.dispose();
     for (final c in _signatures.values) { c.dispose(); }
     super.dispose();
   }
+
+  void _restorePlate(String raw) {
+    final parts = raw.split(RegExp(r'[-|/ ]+')).where((e) => e.trim().isNotEmpty).toList();
+    if (parts.length >= 4) {
+      _plateLeft.text = parts[0];
+      _plateLetter = parts[1];
+      _plateMiddle.text = parts[2];
+      _plateRight.text = parts[3];
+    } else {
+      final match = RegExp(r'([0-9۰-۹]{2})\\s*([آ-ی])\\s*([0-9۰-۹]{3}).*?([0-9۰-۹]{2})').firstMatch(raw);
+      if (match != null) {
+        _plateLeft.text = match.group(1)!;
+        _plateLetter = match.group(2)!;
+        _plateMiddle.text = match.group(3)!;
+        _plateRight.text = match.group(4)!;
+      }
+    }
+  }
+
+  void _syncCarPlate() {
+    final value = [
+      _plateLeft.text.trim(), _plateLetter,
+      _plateMiddle.text.trim(), _plateRight.text.trim(),
+    ].join(' ');
+    if (_fields.containsKey('carPlate')) _fields['carPlate']!.text = value;
+  }
+
+  static const _plateLetters = <String>[
+    'الف','ب','پ','ت','ث','ج','چ','ح','خ','د','ذ','ر','ز','ژ',
+    'س','ش','ص','ض','ط','ظ','ع','غ','ف','ق','ک','گ','ل','م','ن','و','ه','ی',
+  ];
 
   bool _isLong(String id) => const {'sellerAddress','buyerAddress','paymentMethod','waiveOptions','additionalTerms','costsText','otherNotes'}.contains(id);
   bool _isJalaliDateField(String id) => const {'contractDate','sellerBirthDate','buyerBirthDate','notaryDate','deliveryDate'}.contains(id);
@@ -621,7 +663,29 @@ class _ContractScreenState extends State<ContractScreen> {
   Widget _stepContent(int step) {
     switch (step) {
       case 0: case 1: case 2: case 3: case 4: case 7: case 8:
-        return Column(children: [for (final i in _stepGroups(step)) _groupFields(i)]);
+        return Column(children: [
+          for (final i in _stepGroups(step))
+            if (i == 3)
+              _section('مشخصات وسیله نقلیه و پلاک', [
+                for (final field in _groups[i].$2)
+                  if (field.$1 != 'carPlate')
+                    Padding(
+                      padding: const EdgeInsets.only(bottom: 10),
+                      child: _isJalaliDateField(field.$1)
+                        ? TextFormField(controller: _fields[field.$1], readOnly: true,
+                            decoration: InputDecoration(labelText: field.$2),
+                            onTap: () => _pickJalaliDate(field.$1))
+                        : TextFormField(controller: _fields[field.$1],
+                            keyboardType: _isNumeric(field.$1) ? TextInputType.number : TextInputType.text,
+                            maxLines: _isLong(field.$1) ? 3 : 1,
+                            decoration: InputDecoration(labelText: field.$3 ? '${field.$2} *' : field.$2),
+                            validator: (v) => _validate(field.$1, v, field.$3)),
+                    ),
+                _iranianPlateField(),
+              ])
+            else
+              _groupFields(i),
+        ]);
       case 5:
         return _section('تصاویر و مدارک خودرو', [
           const Text('تصاویر کارت خودرو، برگ سبز و مدارک مرتبط را اضافه کنید.',
@@ -708,6 +772,126 @@ class _ContractScreenState extends State<ContractScreen> {
         ]);
       default: return const SizedBox.shrink();
     }
+  }
+
+  Widget _iranianPlateField() {
+    final theme = Theme.of(context);
+    final dark = theme.brightness == Brightness.dark;
+    final border = dark ? const Color(0xFF526274) : const Color(0xFF263746);
+    Widget numberBox(TextEditingController controller, int length, String hint) =>
+      Expanded(
+        flex: length,
+        child: TextFormField(
+          controller: controller,
+          textAlign: TextAlign.center,
+          textDirection: TextDirection.ltr,
+          keyboardType: TextInputType.number,
+          maxLength: length,
+          inputFormatters: [FilteringTextInputFormatter.allow(RegExp(r'[0-9۰-۹]'))],
+          style: const TextStyle(fontFamily: 'Peyda', fontSize: 21,
+            fontWeight: FontWeight.w900, color: Color(0xFF17212B), letterSpacing: 1.2),
+          decoration: InputDecoration(
+            counterText: '', hintText: hint, hintStyle: const TextStyle(color: Color(0xFF9AA5AE)),
+            filled: true, fillColor: Colors.white,
+            contentPadding: const EdgeInsets.symmetric(vertical: 13, horizontal: 2),
+            border: OutlineInputBorder(borderRadius: BorderRadius.circular(7), borderSide: BorderSide.none),
+            enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(7), borderSide: BorderSide.none),
+            focusedBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(7),
+              borderSide: const BorderSide(color: Color(0xFF2878B8), width: 1.5)),
+          ),
+        ),
+      );
+    return FormField<String>(
+      validator: (_) {
+        if (_plateLeft.text.length != 2 || _plateLetter.isEmpty ||
+            _plateMiddle.text.length != 3 || _plateRight.text.length != 2) {
+          return 'تمام بخش‌های پلاک را تکمیل کنید';
+        }
+        return null;
+      },
+      builder: (state) => Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Row(children: [
+            const Text('پلاک ملی خودرو', style: TextStyle(fontFamily: 'Peyda', fontWeight: FontWeight.w800)),
+            const Spacer(),
+            Icon(Icons.verified_rounded, size: 16, color: theme.colorScheme.primary),
+            const SizedBox(width: 4),
+            Text('الگوی پلاک ایران', style: TextStyle(fontFamily: 'Peyda', fontSize: 11,
+              color: theme.colorScheme.onSurfaceVariant)),
+          ]),
+          const SizedBox(height: 10),
+          Container(
+            padding: const EdgeInsets.all(7),
+            decoration: BoxDecoration(
+              color: const Color(0xFFF9FBFC),
+              border: Border.all(color: state.hasError ? Colors.red : border, width: 2),
+              borderRadius: BorderRadius.circular(13),
+              boxShadow: const [BoxShadow(color: Color(0x16000000), blurRadius: 9, offset: Offset(0, 3))],
+            ),
+            child: AspectRatio(
+              aspectRatio: 2.85,
+              child: Row(
+                textDirection: TextDirection.ltr,
+                children: [
+                  Container(
+                    width: 38,
+                    decoration: BoxDecoration(color: const Color(0xFF164B91),
+                      borderRadius: BorderRadius.circular(6)),
+                    child: const Column(mainAxisAlignment: MainAxisAlignment.center, children: [
+                      Icon(Icons.flag_rounded, color: Colors.white, size: 15),
+                      SizedBox(height: 3),
+                      Text('I.R.', style: TextStyle(color: Colors.white, fontSize: 9, fontWeight: FontWeight.w900)),
+                      Text('IRAN', style: TextStyle(color: Colors.white, fontSize: 7, letterSpacing: .5)),
+                    ]),
+                  ),
+                  const SizedBox(width: 5),
+                  numberBox(_plateLeft, 2, '۱۲'),
+                  const SizedBox(width: 4),
+                  Expanded(
+                    flex: 2,
+                    child: DropdownButtonFormField<String>(
+                      value: _plateLetters.contains(_plateLetter) ? _plateLetter : null,
+                      isExpanded: true,
+                      alignment: Alignment.center,
+                      decoration: InputDecoration(
+                        filled: true, fillColor: Colors.white, contentPadding: const EdgeInsets.symmetric(horizontal: 2, vertical: 8),
+                        border: OutlineInputBorder(borderRadius: BorderRadius.circular(7), borderSide: BorderSide.none),
+                      ),
+                      hint: const Center(child: Text('حرف', style: TextStyle(fontFamily: 'Peyda', fontSize: 11))),
+                      items: _plateLetters.map((v) => DropdownMenuItem(value: v,
+                        child: Center(child: Text(v, style: const TextStyle(fontFamily: 'Peyda', fontSize: 17, fontWeight: FontWeight.w900))))).toList(),
+                      onChanged: widget.viewOnly ? null : (v) => setState(() { _plateLetter = v ?? ''; _syncCarPlate(); }),
+                    ),
+                  ),
+                  const SizedBox(width: 4),
+                  numberBox(_plateMiddle, 3, '۳۴۵'),
+                  const SizedBox(width: 5),
+                  Container(
+                    width: 34,
+                    decoration: BoxDecoration(color: const Color(0xFFF0F3F6),
+                      borderRadius: BorderRadius.circular(6), border: Border.all(color: const Color(0xFFD5DDE4))),
+                    child: const Column(mainAxisAlignment: MainAxisAlignment.center, children: [
+                      Text('ایران', style: TextStyle(fontFamily: 'Peyda', fontSize: 9, color: Color(0xFF34495E), fontWeight: FontWeight.w800)),
+                      Divider(height: 5, thickness: 1, indent: 5, endIndent: 5, color: Color(0xFFB7C2CC)),
+                      Text('IR', style: TextStyle(fontSize: 8, color: Color(0xFF34495E), fontWeight: FontWeight.w800)),
+                    ]),
+                  ),
+                  const SizedBox(width: 4),
+                  numberBox(_plateRight, 2, '۶۷'),
+                ],
+              ),
+            ),
+          ),
+          if (state.hasError)
+            Padding(padding: const EdgeInsets.only(top: 6),
+              child: Text(state.errorText!, style: const TextStyle(color: Colors.red, fontSize: 11))),
+          const SizedBox(height: 4),
+          Text('شماره پلاک را مطابق کارت خودرو وارد کنید.',
+            style: TextStyle(fontFamily: 'Peyda', fontSize: 11, color: theme.colorScheme.onSurfaceVariant)),
+        ],
+      ),
+    );
   }
 
   Widget _showSavedSignature(String key) {
