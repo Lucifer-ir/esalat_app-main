@@ -82,7 +82,7 @@ class _WalletScreenState extends State<WalletScreen> {
     if (ownerName != null) _ownerName = ownerName;
     try {
       final response = await http.get(Uri.parse('$_apiUrl?action=get_wallet'), headers: {
-        if (prefs.getString('PHPSESSID') != null) 'Cookie': 'PHPSESSID=${prefs.getString('PHPSESSID')}',
+        if (authService.sessionId != null) 'Cookie': 'PHPSESSID=${authService.sessionId}',
       });
       final data = jsonDecode(response.body);
       if (response.statusCode == 200 && data['success'] == true && mounted) {
