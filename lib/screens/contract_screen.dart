@@ -555,186 +555,325 @@ class _ContractScreenState extends State<ContractScreen> {
     ),
   );
 
+
+  int _currentStep = 0;
+  static const _stepTitles = <String>[
+    'فروشنده','خریدار','وسیله نقلیه','ثمن معامله','اسناد و توافقات',
+    'پیوست تصاویر','قوانین','شهود','توضیحات','پرداخت هزینه','پیش‌نمایش','امضا',
+  ];
+
+  List<int> _stepGroups(int step) {
+    switch (step) {
+      case 0: return [1];
+      case 1: return [2];
+      case 2: return [3];
+      case 3: return [4];
+      case 4: return [0, 5, 6, 7, 8];
+      case 7: return [9];
+      case 8: return [10];
+      default: return [];
+    }
+  }
+
+  Widget _groupFields(int index) {
+    final group = _groups[index];
+    return _section(group.$1, [
+      for (final (id, label, required) in group.$2)
+        Padding(
+          padding: const EdgeInsets.only(bottom: 10),
+          child: _isJalaliDateField(id)
+              ? TextFormField(
+                  readOnly: true, controller: _fields[id],
+                  style: const TextStyle(fontFamily: 'Peyda'),
+                  decoration: InputDecoration(labelText: required ? '$label *' : label,
+                    hintText: '۱۴۰۵/۰۱/۰۱', suffixIcon: const Icon(Icons.calendar_month_rounded)),
+                  onTap: widget.viewOnly ? null : () => _pickJalaliDate(id),
+                  validator: (v) => _validateJalaliDate(id, v, required),
+                )
+              : TextFormField(
+                  readOnly: widget.viewOnly, controller: _fields[id],
+                  keyboardType: _isNumeric(id) ? TextInputType.number : TextInputType.text,
+                  maxLines: _isLong(id) ? 4 : 1,
+                  style: const TextStyle(fontFamily: 'Peyda'),
+                  decoration: InputDecoration(labelText: required ? '$label *' : label),
+                  validator: (v) => _validate(id, v, required),
+                ),
+        ),
+    ]);
+  }
+
+  bool _validateStep(int step) {
+    for (final gi in _stepGroups(step)) {
+      for (final field in _groups[gi].$2) {
+        final id = field.$1;
+        final error = _isJalaliDateField(id)
+            ? _validateJalaliDate(id, _fields[id]!.text, field.$3)
+            : _validate(id, _fields[id]!.text, field.$3);
+        if (error != null) {
+          ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(field.$2 + ': ' + error)));
+          return false;
+        }
+      }
+    }
+    return true;
+  }
+
+  Widget _stepContent(int step) {
+    switch (step) {
+      case 0: case 1: case 2: case 3: case 4: case 7: case 8:
+        return Column(children: [for (final i in _stepGroups(step)) _groupFields(i)]);
+      case 5:
+        return _section('تصاویر و مدارک خودرو', [
+          const Text('تصاویر کارت خودرو، برگ سبز و مدارک مرتبط را اضافه کنید.',
+            style: TextStyle(fontFamily: 'Peyda', height: 1.8)),
+          OutlinedButton.icon(
+            onPressed: widget.viewOnly || _images.length >= 5 ? null : _addImages,
+            icon: const Icon(Icons.add_photo_alternate_outlined),
+            label: Text('افزودن تصویر (' + _images.length.toString() + '/۵)'),
+          ),
+          Wrap(spacing: 8, runSpacing: 8, children: [
+            for (var i = 0; i < _images.length; i++)
+              Stack(children: [
+                ClipRRect(borderRadius: BorderRadius.circular(12),
+                  child: Image.memory(_images[i], width: 92, height: 92, fit: BoxFit.cover)),
+                if (!widget.viewOnly)
+                  Positioned(left: 0, top: 0, child: IconButton(
+                    onPressed: () => setState(() => _images.removeAt(i)),
+                    icon: const Icon(Icons.cancel, color: Colors.red))),
+              ]),
+          ]),
+        ]);
+      case 6:
+        return _section('قوانین و ضوابط مبایعه‌نامه', [
+          for (final item in const [
+            ['مبلغ معامله و پرداخت','مبلغ، نحوه و زمان‌بندی پرداخت باید دقیق درج و مورد تأیید طرفین باشد.'],
+            ['تعهدات طرفین','شرایط پرداخت، انتقال و تحویل خودرو باید شفاف و مورد توافق باشد.'],
+            ['مسئولیت هزینه‌ها','هزینه‌های نقل و انتقال و جرایم تا زمان تحویل مطابق توافق درج می‌شود.'],
+            ['امضای الکترونیکی','امضا پس از احراز هویت و تأیید آگاهانه طرفین ثبت می‌شود.'],
+          ])
+            ListTile(
+              contentPadding: EdgeInsets.zero,
+              title: Text(item[0], style: const TextStyle(fontFamily: 'Peyda', fontWeight: FontWeight.w800)),
+              subtitle: Text(item[1], style: const TextStyle(fontFamily: 'Peyda', height: 1.8)),
+            ),
+          const Text('پیش از تأیید نهایی، تمام مواد و شروط قرارداد را مطالعه کنید.',
+            style: TextStyle(fontFamily: 'Peyda', fontWeight: FontWeight.w700)),
+        ]);
+      case 9:
+        return _section('هزینه ثبت مبایعه‌نامه', [
+          _paymentCard('پرداخت با استعلام قانونی', '۳۵۰٬۰۰۰ تومان', 'در حال حاضر غیرفعال', false),
+          _paymentCard('پرداخت بدون استعلام', '۲۰۰٬۰۰۰ تومان', 'پرداخت کیف پول پس از فعال‌سازی سرویس مالی', false),
+          const Text('تا زمان اتصال سرویس پرداخت، هیچ مبلغی از کیف پول کسر نمی‌شود.',
+            style: TextStyle(fontFamily: 'Peyda', fontSize: 12, height: 1.8)),
+        ]);
+      case 10:
+        return _section('پیش‌نمایش اطلاعات قرارداد', [
+          const Text('اطلاعات ثبت‌شده را پیش از امضا بررسی کنید.',
+            style: TextStyle(fontFamily: 'Peyda')),
+          for (final group in _groups)
+            ExpansionTile(
+              title: Text(group.$1, style: const TextStyle(fontFamily: 'Peyda', fontWeight: FontWeight.w700)),
+              children: [
+                for (final field in group.$2)
+                  if (_fields[field.$1]!.text.trim().isNotEmpty)
+                    ListTile(
+                      dense: true,
+                      title: Text(field.$2, style: const TextStyle(fontFamily: 'Peyda', fontSize: 12)),
+                      subtitle: Text(_fields[field.$1]!.text, style: const TextStyle(fontFamily: 'Peyda')),
+                    ),
+              ],
+            ),
+        ]);
+      case 11:
+        return _section('امضا و تأیید طرفین', [
+          for (final entry in _signatures.entries)
+            Padding(
+              padding: const EdgeInsets.only(bottom: 14),
+              child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                Text(const {'seller':'فروشنده','buyer':'خریدار','witness1':'شاهد اول','witness2':'شاهد دوم'}[entry.key]!,
+                  style: const TextStyle(fontFamily: 'Peyda', fontWeight: FontWeight.w800)),
+                const SizedBox(height: 7),
+                Container(height: 125, decoration: BoxDecoration(
+                  color: Colors.white, borderRadius: BorderRadius.circular(12),
+                  border: Border.all(color: Theme.of(context).colorScheme.outlineVariant)),
+                  child: widget.viewOnly
+                    ? _showSavedSignature(entry.key)
+                    : Signature(controller: entry.value, backgroundColor: Colors.white)),
+                if (!widget.viewOnly)
+                  Align(alignment: Alignment.centerLeft, child: TextButton.icon(
+                    onPressed: entry.value.clear, icon: const Icon(Icons.delete_outline),
+                    label: const Text('پاک کردن امضا', style: TextStyle(fontFamily: 'Peyda')))),
+              ]),
+            ),
+        ]);
+      default: return const SizedBox.shrink();
+    }
+  }
+
+  Widget _showSavedSignature(String key) {
+    final raw = (widget.initialData?['signatures'] as Map?)?[key]?.toString() ?? '';
+    final bytes = _decodeBase64(raw);
+    if (!_isValidImage(bytes)) return const Center(child: Text('امضایی ثبت نشده است'));
+    return Image.memory(bytes!, fit: BoxFit.contain);
+  }
+
+  Widget _paymentCard(String title, String amount, String note, bool enabled) => Card(
+    child: ListTile(
+      leading: Icon(enabled ? Icons.radio_button_unchecked : Icons.lock_outline,
+        color: Theme.of(context).colorScheme.primary),
+      title: Text(title, style: const TextStyle(fontFamily: 'Peyda', fontWeight: FontWeight.w800)),
+      subtitle: Text(note, style: const TextStyle(fontFamily: 'Peyda')),
+      trailing: Text(amount, style: TextStyle(fontFamily: 'Peyda',
+        color: Theme.of(context).colorScheme.primary, fontWeight: FontWeight.w800)),
+    ),
+  );
+
+  Future<void> _goNext() async {
+    if (!_validateStep(_currentStep)) return;
+    if (_currentStep == 11) {
+      await _saveAndGeneratePdf();
+    } else {
+      setState(() => _currentStep++);
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
-    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final theme = Theme.of(context);
+    final dark = theme.brightness == Brightness.dark;
+    final progress = (_currentStep + 1) / 12;
     return Scaffold(
-      backgroundColor: isDark ? const Color(0xFF0F172A) : const Color(0xFFF5F7FA),
+      backgroundColor: theme.scaffoldBackgroundColor,
       appBar: AppBar(
-        backgroundColor: isDark ? const Color(0xFF1E1E1E) : Colors.white,
-        elevation: 0,
+        title: const Text('مبایعه‌نامه الکترونیکی',
+          style: TextStyle(fontFamily: 'Peyda', fontWeight: FontWeight.w800)),
         centerTitle: true,
-        title: const Text(
-          'مبایعه نامه خودرو',
-          style: TextStyle(fontFamily: 'Peyda', fontWeight: FontWeight.w700),
-        ),
         actions: [
           IconButton(
-            onPressed: _saving ? null : _saveAndGeneratePdf,
-            icon: const Icon(Icons.picture_as_pdf, color: Colors.red),
-            tooltip: widget.viewOnly ? 'مشاهده PDF' : 'ذخیره و خروجی PDF',
+            tooltip: 'پیش‌نیازها',
+            onPressed: () => showModalBottomSheet(
+              context: context, showDragHandle: true,
+              builder: (ctx) => SafeArea(child: Padding(
+                padding: const EdgeInsets.all(20),
+                child: Column(mainAxisSize: MainAxisSize.min, children: const [
+                  Text('مدارک موردنیاز', style: TextStyle(fontFamily: 'Peyda', fontSize: 18, fontWeight: FontWeight.w800)),
+                  ListTile(leading: Icon(Icons.check_circle_outline), title: Text('کارت یا برگ سبز خودرو')),
+                  ListTile(leading: Icon(Icons.check_circle_outline), title: Text('کارت ملی خریدار و فروشنده')),
+                  ListTile(leading: Icon(Icons.check_circle_outline), title: Text('مشخصات کارت بانکی فروشنده')),
+                ]),
+              )),
+            ),
+            icon: const Icon(Icons.help_outline_rounded),
           ),
         ],
       ),
-      body: Stack(children: [
-        Form(
-          key: _formKey,
-          child: ListView(
-            padding: const EdgeInsets.all(14),
-            children: [
-              const Text(
-                'بسمه تعالی\nفرم مبایعه‌نامه خودرو',
-                textAlign: TextAlign.center,
-                style: TextStyle(fontFamily: 'Peyda', fontSize: 20, fontWeight: FontWeight.bold),
-              ),
-              const SizedBox(height: 12),
-              for (final group in _groups)
-                _section(group.$1, [
-                  for (final (id, label, required) in group.$2)
-                    Padding(
-                      padding: const EdgeInsets.only(bottom: 9),
-                      child: _isJalaliDateField(id)
-                          ? TextFormField(
-                              readOnly: true,
-                              controller: _fields[id],
-                              textDirection: TextDirection.rtl,
-                              style: const TextStyle(fontFamily: 'Peyda'),
-                              decoration: InputDecoration(
-                                labelText: required ? '$label *' : label,
-                                hintText: '۱۴۰۵/۰۱/۰۱',
-                                border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
-                                filled: true,
-                                suffixIcon: const Icon(Icons.calendar_month),
-                              ),
-                              onTap: widget.viewOnly ? null : () => _pickJalaliDate(id),
-                              validator: (value) => _validateJalaliDate(id, value, required),
-                            )
-                          : TextFormField(
-                              readOnly: widget.viewOnly,
-                              controller: _fields[id],
-                              textDirection: TextDirection.rtl,
-                              keyboardType: _isNumeric(id) ? TextInputType.number : TextInputType.text,
-                              maxLines: _isLong(id) ? 3 : 1,
-                              decoration: InputDecoration(
-                                labelText: required ? '$label *' : label,
-                                border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
-                                filled: true,
-                              ),
-                              validator: (value) => _validate(id, value, required),
-                            ),
-                    ),
-                ]),
-              if (!widget.viewOnly)
-                _section('پیوست تصاویر اسناد خودرو (حداکثر ۵ تصویر، هرکدام ۲۵۰ کیلوبایت)', [
-                  OutlinedButton.icon(
-                    onPressed: _images.length >= 5 ? null : _addImages,
-                    icon: const Icon(Icons.add_photo_alternate_outlined),
-                    label: Text('افزودن تصویر (${_images.length}/۵)'),
+      body: Column(children: [
+        Container(
+          margin: const EdgeInsets.fromLTRB(16, 10, 16, 12),
+          padding: const EdgeInsets.all(16),
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(20),
+            gradient: LinearGradient(
+              colors: dark
+                ? const [Color(0xFF173A35), Color(0xFF17283A)]
+                : const [Color(0xFFE7F4F1), Color(0xFFEAF0FF)],
+              begin: Alignment.topRight, end: Alignment.bottomLeft,
+            ),
+          ),
+          child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+            Row(children: [
+              Icon(Icons.description_outlined, size: 32, color: theme.colorScheme.primary),
+              const SizedBox(width: 12),
+              Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                Text('تنظیم قرارداد خودرو', style: theme.textTheme.titleMedium),
+                Text('مرحله ' + _toPersianDigits((_currentStep + 1).toString()) + ' از ۱۲',
+                  style: theme.textTheme.bodySmall),
+              ])),
+              Text((progress * 100).round().toString() + '٪',
+                style: TextStyle(fontFamily: 'Peyda', fontWeight: FontWeight.w800,
+                  color: theme.colorScheme.primary)),
+            ]),
+            const SizedBox(height: 12),
+            ClipRRect(borderRadius: BorderRadius.circular(20),
+              child: LinearProgressIndicator(value: progress, minHeight: 7)),
+          ]),
+        ),
+        SizedBox(
+          height: 54,
+          child: ListView.separated(
+            padding: const EdgeInsets.symmetric(horizontal: 16),
+            scrollDirection: Axis.horizontal,
+            itemCount: _stepTitles.length,
+            separatorBuilder: (_, __) => const SizedBox(width: 8),
+            itemBuilder: (ctx, index) {
+              final active = index == _currentStep;
+              final done = index < _currentStep;
+              return InkWell(
+                borderRadius: BorderRadius.circular(13),
+                onTap: widget.viewOnly ? null : () {
+                  if (index <= _currentStep || _validateStep(_currentStep)) {
+                    setState(() => _currentStep = index);
+                  }
+                },
+                child: AnimatedContainer(
+                  duration: const Duration(milliseconds: 180),
+                  padding: const EdgeInsets.symmetric(horizontal: 13, vertical: 9),
+                  decoration: BoxDecoration(
+                    color: active ? theme.colorScheme.primary :
+                      done ? theme.colorScheme.primary.withOpacity(.10) : theme.colorScheme.surface,
+                    borderRadius: BorderRadius.circular(13),
+                    border: Border.all(color: active ? theme.colorScheme.primary : theme.colorScheme.outlineVariant),
                   ),
-                  if (_images.isNotEmpty)
-                    Wrap(spacing: 8, runSpacing: 8, children: [
-                      for (var i = 0; i < _images.length; i++)
-                        Stack(children: [
-                          ClipRRect(borderRadius: BorderRadius.circular(8), child: Image.memory(_images[i], width: 90, height: 90, fit: BoxFit.cover)),
-                          Positioned(top: 2, right: 2, child: InkWell(onTap: () => setState(() => _images.removeAt(i)), child: const CircleAvatar(radius: 11, backgroundColor: Colors.red, child: Icon(Icons.close, size: 14, color: Colors.white)))),
-                        ]),
-                    ]),
-                ]),
-              _section('امضای الکترونیکی', [
-                for (final entry in _signatures.entries)
-                  Padding(
-                    padding: const EdgeInsets.only(bottom: 12),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
-                      children: [
-                        Text(
-                          const {
-                            'seller': 'فروشنده',
-                            'buyer': 'خریدار',
-                            'witness1': 'شاهد اول',
-                            'witness2': 'شاهد دوم',
-                          }[entry.key]!,
-                        ),
-                        const SizedBox(height: 5),
-                        if (!widget.viewOnly)
-                          Container(
-                            height: 130,
-                            decoration: BoxDecoration(
-                              color: Colors.white,
-                              border: Border.all(color: Colors.blueGrey),
-                              borderRadius: BorderRadius.circular(8),
-                            ),
-                            child: Signature(
-                              controller: entry.value,
-                              backgroundColor: Colors.white,
-                            ),
-                          ),
-                        if (widget.initialData?['signatures'] is Map)
-                          Builder(builder: (_) {
-                            final sigMap = widget.initialData!['signatures'] as Map;
-                            final sigVal = sigMap[entry.key]?.toString() ?? '';
-                            if (sigVal.isEmpty) return const SizedBox.shrink();
-                            final decoded = _decodeBase64(sigVal);
-                            if (!_isValidImage(decoded)) return const SizedBox.shrink();
-                            return Container(
-                              height: 90,
-                              alignment: Alignment.centerRight,
-                              padding: const EdgeInsets.all(8),
-                              color: Colors.white,
-                              child: Image.memory(decoded!, height: 72, fit: BoxFit.contain),
-                            );
-                          }),
-                        if (!widget.viewOnly)
-                          Align(
-                            alignment: Alignment.centerLeft,
-                            child: TextButton.icon(
-                              onPressed: entry.value.clear,
-                              icon: const Icon(Icons.delete_outline),
-                              label: const Text('پاک کردن امضا'),
-                            ),
-                          ),
-                      ],
-                    ),
-                  ),
-              ]),
-              const SizedBox(height: 84),
-            ],
+                  child: Row(children: [
+                    Icon(done ? Icons.check_circle : Icons.circle_outlined, size: 15,
+                      color: active ? Colors.white : theme.colorScheme.primary),
+                    const SizedBox(width: 6),
+                    Text(_stepTitles[index], style: TextStyle(fontFamily: 'Peyda', fontSize: 12,
+                      fontWeight: FontWeight.w700,
+                      color: active ? Colors.white : theme.colorScheme.onSurface)),
+                  ]),
+                ),
+              );
+            },
           ),
         ),
-        if (_saving)
-          const Positioned.fill(
-            child: ColoredBox(
-              color: Color(0x33000000),
-              child: Center(child: CircularProgressIndicator()),
-            ),
-          ),
+        const SizedBox(height: 8),
+        Expanded(child: ListView(
+          padding: const EdgeInsets.fromLTRB(16, 8, 16, 20),
+          children: [
+            Text(_stepTitles[_currentStep],
+              style: theme.textTheme.titleLarge?.copyWith(fontWeight: FontWeight.w900)),
+            const SizedBox(height: 12),
+            _stepContent(_currentStep),
+          ],
+        )),
         if (!widget.viewOnly)
-          Positioned(
-            bottom: 16,
-            left: 16,
-            right: 16,
-            child: SizedBox(
-              height: 50,
-              child: ElevatedButton.icon(
-                onPressed: _saving ? null : _saveAndGeneratePdf,
-                style: ElevatedButton.styleFrom(
-                  backgroundColor: Theme.of(context).colorScheme.primary,
-                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-                  elevation: 4,
-                ),
-                icon: const Icon(Icons.picture_as_pdf, color: Colors.white),
-                label: const Text(
-                  'ذخیره و خروجی PDF',
-                  style: TextStyle(
-                    fontFamily: 'Peyda',
-                    color: Colors.white,
-                    fontWeight: FontWeight.w700,
-                    fontSize: 16,
-                  ),
-                ),
-              ),
+          SafeArea(top: false, child: Container(
+            padding: const EdgeInsets.fromLTRB(16, 10, 16, 10),
+            decoration: BoxDecoration(
+              color: theme.colorScheme.surface,
+              border: Border(top: BorderSide(color: theme.colorScheme.outlineVariant.withOpacity(.5))),
+              boxShadow: [BoxShadow(color: Colors.black.withOpacity(dark ? .12 : .04),
+                blurRadius: 16, offset: const Offset(0, -4))],
             ),
-          ),
+            child: Row(children: [
+              if (_currentStep > 0)
+                Expanded(flex: 2, child: OutlinedButton.icon(
+                  onPressed: _saving ? null : () => setState(() => _currentStep--),
+                  icon: const Icon(Icons.arrow_forward_rounded),
+                  label: const Text('قبلی', style: TextStyle(fontFamily: 'Peyda')),
+                )),
+              if (_currentStep > 0) const SizedBox(width: 10),
+              Expanded(flex: 5, child: FilledButton.icon(
+                onPressed: _saving ? null : _goNext,
+                icon: Icon(_currentStep == 11 ? Icons.verified_outlined : Icons.arrow_back_rounded),
+                label: Text(_currentStep == 11 ? 'ثبت و دریافت PDF' : 'ادامه',
+                  style: const TextStyle(fontFamily: 'Peyda', fontWeight: FontWeight.w800)),
+              )),
+            ]),
+          )),
+        if (_saving) const Positioned.fill(child: ColoredBox(
+          color: Color(0x33000000), child: Center(child: CircularProgressIndicator()))),
       ]),
     );
   }
