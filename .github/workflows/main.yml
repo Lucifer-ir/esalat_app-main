@@ -149,7 +149,7 @@ jobs:
 
           # Start from the latest main branch, preserving all changes pushed while the APKs were building.
           git fetch origin main
-          git checkout -B main origin/main
+          git checkout -f -B main origin/main
 
           mkdir -p "$DEST"
           cp release_files/* "$DEST/"
