@@ -93,7 +93,7 @@ class _StartupGateState extends State<StartupGate> {
     _runStartupCheck();
   }
 
-  Future<void> _runStartupCheck() async {
+  Future<void> _runStartupCheck({bool isRetry = false}) async {
     if (!mounted) {
       return;
     }
@@ -107,6 +107,14 @@ class _StartupGateState extends State<StartupGate> {
       await authService.loadCredentials();
 
       if (!authService.isLoggedIn) {
+        if (isRetry) {
+          if (mounted) {
+            setState(() {
+              _error = 'اطلاعات ورود ذخیره‌شده در دسترس نیست. پس از برقراری اینترنت دوباره تلاش کنید.';
+            });
+          }
+          return;
+        }
         if (mounted) {
           Navigator.of(context).pushReplacement(
             MaterialPageRoute(
@@ -238,7 +246,7 @@ class _StartupGateState extends State<StartupGate> {
                 width: double.infinity,
                 height: 52,
                 child: ElevatedButton(
-                  onPressed: _runStartupCheck,
+                  onPressed: () => _runStartupCheck(isRetry: true),
                   style: ElevatedButton.styleFrom(
                     backgroundColor: Colors.white,
                     foregroundColor: AppColors.primary,
