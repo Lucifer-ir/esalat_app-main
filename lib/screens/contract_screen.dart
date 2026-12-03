@@ -781,124 +781,281 @@ class _ContractScreenState extends State<ContractScreen> {
     }
   }
 
+
   Widget _iranianPlateField() {
     final theme = Theme.of(context);
     final dark = theme.brightness == Brightness.dark;
-    final border = dark ? const Color(0xFF526274) : const Color(0xFF263746);
-    Widget numberBox(TextEditingController controller, int length, String hint) =>
-      Expanded(
+    final errorColor = Theme.of(context).colorScheme.error;
+    final outline = theme.colorScheme.outlineVariant;
+
+    Widget plateDigits(TextEditingController controller, int length, String hint) {
+      return Expanded(
         flex: length,
-        child: TextFormField(
+        child: TextField(
           controller: controller,
           readOnly: widget.viewOnly,
           textAlign: TextAlign.center,
           textDirection: TextDirection.ltr,
           keyboardType: TextInputType.number,
           maxLength: length,
-          inputFormatters: [FilteringTextInputFormatter.allow(RegExp(r'[0-9۰-۹]'))],
-          style: const TextStyle(fontFamily: 'Peyda', fontSize: 21,
-            fontWeight: FontWeight.w900, color: Color(0xFF17212B), letterSpacing: 1.2),
-          decoration: InputDecoration(
-            counterText: '', hintText: hint, hintStyle: const TextStyle(color: Color(0xFF9AA5AE)),
-            filled: true, fillColor: Colors.white,
-            contentPadding: const EdgeInsets.symmetric(vertical: 13, horizontal: 2),
-            border: OutlineInputBorder(borderRadius: BorderRadius.circular(7), borderSide: BorderSide.none),
-            enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(7), borderSide: BorderSide.none),
-            focusedBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(7),
-              borderSide: const BorderSide(color: Color(0xFF2878B8), width: 1.5)),
+          inputFormatters: [
+            FilteringTextInputFormatter.allow(RegExp(r'[0-9۰-۹٠-٩]')),
+          ],
+          style: const TextStyle(
+            fontFamily: 'Peyda',
+            color: Color(0xFF101820),
+            fontSize: 24,
+            fontWeight: FontWeight.w900,
+            letterSpacing: 1.5,
           ),
+          decoration: InputDecoration(
+            counterText: '',
+            hintText: hint,
+            hintStyle: const TextStyle(
+              color: Color(0xFFB7C0C8),
+              fontFamily: 'Peyda',
+              fontSize: 21,
+              fontWeight: FontWeight.w700,
+            ),
+            filled: false,
+            isDense: true,
+            contentPadding: const EdgeInsets.symmetric(vertical: 8, horizontal: 1),
+            border: InputBorder.none,
+            enabledBorder: InputBorder.none,
+            focusedBorder: const UnderlineInputBorder(
+              borderSide: BorderSide(color: Color(0xFF1769AA), width: 2),
+            ),
+          ),
+          onChanged: (_) {
+            _syncCarPlate();
+            if (mounted) setState(() {});
+          },
         ),
       );
+    }
+
     return FormField<String>(
       validator: (_) {
         if (_plateLeft.text.length != 2 || _plateLetter.isEmpty ||
             _plateMiddle.text.length != 3 || _plateRight.text.length != 2) {
-          return 'تمام بخش‌های پلاک را تکمیل کنید';
+          return 'تمام بخش‌های پلاک را مطابق کارت خودرو تکمیل کنید';
         }
         return null;
       },
-      builder: (state) => Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Row(children: [
-            const Text('پلاک ملی خودرو', style: TextStyle(fontFamily: 'Peyda', fontWeight: FontWeight.w800)),
-            const Spacer(),
-            Icon(Icons.verified_rounded, size: 16, color: theme.colorScheme.primary),
-            const SizedBox(width: 4),
-            Text('الگوی پلاک ایران', style: TextStyle(fontFamily: 'Peyda', fontSize: 11,
-              color: theme.colorScheme.onSurfaceVariant)),
-          ]),
-          const SizedBox(height: 10),
-          Container(
-            padding: const EdgeInsets.all(7),
-            decoration: BoxDecoration(
-              color: const Color(0xFFF9FBFC),
-              border: Border.all(color: state.hasError ? Colors.red : border, width: 2),
-              borderRadius: BorderRadius.circular(13),
-              boxShadow: const [BoxShadow(color: Color(0x16000000), blurRadius: 9, offset: Offset(0, 3))],
+      builder: (state) {
+        final plateBorder = state.hasError ? errorColor : const Color(0xFF263746);
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Row(
+              children: [
+                const Icon(Icons.directions_car_filled_rounded, size: 19),
+                const SizedBox(width: 7),
+                const Expanded(
+                  child: Text(
+                    'شماره انتظامی خودرو',
+                    style: TextStyle(fontFamily: 'Peyda', fontWeight: FontWeight.w800),
+                  ),
+                ),
+                Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 5),
+                  decoration: BoxDecoration(
+                    color: const Color(0xFF16845B).withOpacity(.10),
+                    borderRadius: BorderRadius.circular(20),
+                  ),
+                  child: const Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Icon(Icons.verified_rounded, size: 13, color: Color(0xFF16845B)),
+                      SizedBox(width: 4),
+                      Text('پلاک ملی ایران',
+                        style: TextStyle(fontFamily: 'Peyda', fontSize: 10,
+                          color: Color(0xFF16845B), fontWeight: FontWeight.w700)),
+                    ],
+                  ),
+                ),
+              ],
             ),
-            child: AspectRatio(
-              aspectRatio: 2.85,
-              child: Row(
-                textDirection: TextDirection.ltr,
-                children: [
-                  Container(
-                    width: 38,
-                    decoration: BoxDecoration(color: const Color(0xFF164B91),
-                      borderRadius: BorderRadius.circular(6)),
-                    child: const Column(mainAxisAlignment: MainAxisAlignment.center, children: [
-                      Icon(Icons.flag_rounded, color: Colors.white, size: 15),
-                      SizedBox(height: 3),
-                      Text('I.R.', style: TextStyle(color: Colors.white, fontSize: 9, fontWeight: FontWeight.w900)),
-                      Text('IRAN', style: TextStyle(color: Colors.white, fontSize: 7, letterSpacing: .5)),
-                    ]),
+            const SizedBox(height: 12),
+            Container(
+              decoration: BoxDecoration(
+                color: Colors.white,
+                borderRadius: BorderRadius.circular(13),
+                border: Border.all(color: plateBorder, width: state.hasError ? 2 : 1.5),
+                boxShadow: [
+                  BoxShadow(
+                    color: Colors.black.withOpacity(dark ? .20 : .09),
+                    blurRadius: 16,
+                    offset: const Offset(0, 5),
                   ),
-                  const SizedBox(width: 5),
-                  numberBox(_plateLeft, 2, '۱۲'),
-                  const SizedBox(width: 4),
-                  Expanded(
-                    flex: 2,
-                    child: DropdownButtonFormField<String>(
-                      value: _plateLetters.contains(_plateLetter) ? _plateLetter : null,
-                      isExpanded: true,
-                      alignment: Alignment.center,
-                      decoration: InputDecoration(
-                        filled: true, fillColor: Colors.white, contentPadding: const EdgeInsets.symmetric(horizontal: 2, vertical: 8),
-                        border: OutlineInputBorder(borderRadius: BorderRadius.circular(7), borderSide: BorderSide.none),
-                      ),
-                      hint: const Center(child: Text('حرف', style: TextStyle(fontFamily: 'Peyda', fontSize: 11))),
-                      items: _plateLetters.map((v) => DropdownMenuItem(value: v,
-                        child: Center(child: Text(v, style: const TextStyle(fontFamily: 'Peyda', fontSize: 17, fontWeight: FontWeight.w900))))).toList(),
-                      onChanged: widget.viewOnly ? null : (v) => setState(() { _plateLetter = v ?? ''; _syncCarPlate(); }),
-                    ),
-                  ),
-                  const SizedBox(width: 4),
-                  numberBox(_plateMiddle, 3, '۳۴۵'),
-                  const SizedBox(width: 5),
-                  Container(
-                    width: 34,
-                    decoration: BoxDecoration(color: const Color(0xFFF0F3F6),
-                      borderRadius: BorderRadius.circular(6), border: Border.all(color: const Color(0xFFD5DDE4))),
-                    child: const Column(mainAxisAlignment: MainAxisAlignment.center, children: [
-                      Text('ایران', style: TextStyle(fontFamily: 'Peyda', fontSize: 9, color: Color(0xFF34495E), fontWeight: FontWeight.w800)),
-                      Divider(height: 5, thickness: 1, indent: 5, endIndent: 5, color: Color(0xFFB7C2CC)),
-                      Text('IR', style: TextStyle(fontSize: 8, color: Color(0xFF34495E), fontWeight: FontWeight.w800)),
-                    ]),
-                  ),
-                  const SizedBox(width: 4),
-                  numberBox(_plateRight, 2, '۶۷'),
                 ],
               ),
+              padding: const EdgeInsets.all(5),
+              child: ClipRRect(
+                borderRadius: BorderRadius.circular(8),
+                child: AspectRatio(
+                  aspectRatio: 2.42,
+                  child: Row(
+                    textDirection: TextDirection.ltr,
+                    children: [
+                      // نوار آبی سمت چپ پلاک ایران
+                      Container(
+                        width: 43,
+                        color: const Color(0xFF07539A),
+                        child: Column(
+                          mainAxisAlignment: MainAxisAlignment.center,
+                          children: [
+                            Container(
+                              width: 20,
+                              height: 13,
+                              decoration: const BoxDecoration(
+                                border: Border(
+                                  top: BorderSide(color: Color(0xFF239B56), width: 4),
+                                  bottom: BorderSide(color: Color(0xFFDA3434), width: 4),
+                                ),
+                                color: Colors.white,
+                              ),
+                              child: const Center(
+                                child: Icon(Icons.circle, size: 4, color: Color(0xFFDA3434)),
+                              ),
+                            ),
+                            const SizedBox(height: 5),
+                            const Text('I.R.',
+                              style: TextStyle(color: Colors.white, fontSize: 9,
+                                fontWeight: FontWeight.w900, letterSpacing: .5)),
+                            const Text('IRAN',
+                              style: TextStyle(color: Colors.white, fontSize: 8,
+                                fontWeight: FontWeight.w800, letterSpacing: .7)),
+                          ],
+                        ),
+                      ),
+                      Expanded(
+                        child: Padding(
+                          padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 5),
+                          child: Row(
+                            textDirection: TextDirection.ltr,
+                            children: [
+                              plateDigits(_plateLeft, 2, '۱۲'),
+                              const SizedBox(width: 3),
+                              Container(width: 1, color: const Color(0xFFE0E4E8)),
+                              const SizedBox(width: 3),
+                              Expanded(
+                                flex: 2,
+                                child: DropdownButtonHideUnderline(
+                                  child: DropdownButton<String>(
+                                    value: _plateLetters.contains(_plateLetter) ? _plateLetter : null,
+                                    isExpanded: true,
+                                    alignment: Alignment.center,
+                                    icon: const SizedBox.shrink(),
+                                    hint: const Center(
+                                      child: Text('حرف',
+                                        style: TextStyle(fontFamily: 'Peyda',
+                                          color: Color(0xFF9AA5AE), fontSize: 13)),
+                                    ),
+                                    items: _plateLetters.map((letter) =>
+                                      DropdownMenuItem<String>(
+                                        value: letter,
+                                        child: Center(
+                                          child: Text(letter,
+                                            style: const TextStyle(fontFamily: 'Peyda',
+                                              fontSize: 22, color: Color(0xFF101820),
+                                              fontWeight: FontWeight.w900)),
+                                        ),
+                                      ),
+                                    ).toList(),
+                                    onChanged: widget.viewOnly ? null : (value) {
+                                      setState(() {
+                                        _plateLetter = value ?? '';
+                                        _syncCarPlate();
+                                      });
+                                    },
+                                  ),
+                                ),
+                              ),
+                              const SizedBox(width: 3),
+                              Container(width: 1, color: const Color(0xFFE0E4E8)),
+                              const SizedBox(width: 3),
+                              plateDigits(_plateMiddle, 3, '۳۴۵'),
+                            ],
+                          ),
+                        ),
+                      ),
+                      // کد دو رقمی حوزه شماره گذاری در سمت راست
+                      Container(
+                        width: 48,
+                        decoration: const BoxDecoration(
+                          color: Color(0xFFF7F9FB),
+                          border: Border(left: BorderSide(color: Color(0xFFD8DEE5))),
+                        ),
+                        child: Column(
+                          mainAxisAlignment: MainAxisAlignment.center,
+                          children: [
+                            const Text('ایران',
+                              style: TextStyle(fontFamily: 'Peyda', fontSize: 10,
+                                color: Color(0xFF263746), fontWeight: FontWeight.w800)),
+                            const SizedBox(height: 2),
+                            Container(height: 1, width: 24, color: const Color(0xFFCCD4DC)),
+                            const SizedBox(height: 3),
+                            Padding(
+                              padding: const EdgeInsets.symmetric(horizontal: 2),
+                              child: TextField(
+                                controller: _plateRight,
+                                readOnly: widget.viewOnly,
+                                textAlign: TextAlign.center,
+                                textDirection: TextDirection.ltr,
+                                keyboardType: TextInputType.number,
+                                maxLength: 2,
+                                inputFormatters: [
+                                  FilteringTextInputFormatter.allow(RegExp(r'[0-9۰-۹٠-٩]')),
+                                ],
+                                style: const TextStyle(fontFamily: 'Peyda', fontSize: 19,
+                                  fontWeight: FontWeight.w900, color: Color(0xFF101820)),
+                                decoration: const InputDecoration(
+                                  counterText: '', hintText: '۶۷',
+                                  hintStyle: TextStyle(color: Color(0xFFB7C0C8), fontSize: 17),
+                                  isDense: true, contentPadding: EdgeInsets.zero,
+                                  border: InputBorder.none, enabledBorder: InputBorder.none,
+                                  focusedBorder: UnderlineInputBorder(
+                                    borderSide: BorderSide(color: Color(0xFF1769AA), width: 2)),
+                                ),
+                                onChanged: (_) {
+                                  _syncCarPlate();
+                                  if (mounted) setState(() {});
+                                },
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
             ),
-          ),
-          if (state.hasError)
-            Padding(padding: const EdgeInsets.only(top: 6),
-              child: Text(state.errorText!, style: const TextStyle(color: Colors.red, fontSize: 11))),
-          const SizedBox(height: 4),
-          Text('شماره پلاک را مطابق کارت خودرو وارد کنید.',
-            style: TextStyle(fontFamily: 'Peyda', fontSize: 11, color: theme.colorScheme.onSurfaceVariant)),
-        ],
-      ),
+            const SizedBox(height: 8),
+            Row(
+              children: [
+                Icon(Icons.info_outline_rounded, size: 15,
+                  color: theme.colorScheme.onSurfaceVariant),
+                const SizedBox(width: 6),
+                Expanded(
+                  child: Text(
+                    'اعداد، حرف و کد دو رقمی را دقیقاً مطابق کارت خودرو وارد کنید.',
+                    style: TextStyle(fontFamily: 'Peyda', fontSize: 11,
+                      color: theme.colorScheme.onSurfaceVariant),
+                  ),
+                ),
+              ],
+            ),
+            if (state.hasError)
+              Padding(
+                padding: const EdgeInsets.only(top: 6),
+                child: Text(state.errorText!,
+                  style: TextStyle(fontFamily: 'Peyda', color: errorColor, fontSize: 11)),
+              ),
+          ],
+        );
+      },
     );
   }
 
