@@ -23,7 +23,7 @@ class _WalletScreenState extends State<WalletScreen> {
 
   String _formatAmount(int amount) {
     return amount.toString().replaceAllMapped(
-      RegExp(r'\\B(?=(\\d{3})+(?!\\d))'),
+      RegExp(r'\B(?=(\d{3})+(?!\d))'),
       (match) => ',',
     );
   }
