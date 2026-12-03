@@ -738,7 +738,7 @@ class _WalletScreenState extends State<WalletScreen> {
                   color: isDark ? Colors.white24 : Colors.grey.shade200,
                 ),
                 itemBuilder: (context, index) {
-                  final transaction = _transactions[_transactions.length - 1 - index];
+                  final transaction = _transactions[index];
                   return _buildTransactionItem(transaction, isDark);
                 },
               ),
@@ -774,7 +774,7 @@ class _WalletScreenState extends State<WalletScreen> {
   Widget _buildTransactionItem(Transaction transaction, bool isDark) {
     Color statusColor = transaction.status == 'approved' ? Colors.green : (transaction.status == 'pending' ? Colors.orange : Colors.red);
     IconData statusIcon = transaction.status == 'approved' ? Icons.check_circle : (transaction.status == 'pending' ? Icons.hourglass_top : Icons.cancel);
-    String typeText = transaction.type == 'charge' ? 'شارژ کیف پول' : (transaction.type == 'monthly_fee' ? 'هزینه ماهانه' : 'تراکنش کیف پول');
+    String typeText = transaction.type == 'charge' ? 'شارژ کیف پول' : (transaction.type == 'purchase' ? 'خرید یا تمدید با کیف پول' : 'تراکنش کیف پول');
     String statusText = transaction.status == 'approved' ? 'تأیید شد' : (transaction.status == 'pending' ? 'در انتظار تأیید' : 'رد شد');
 
     return Padding(
