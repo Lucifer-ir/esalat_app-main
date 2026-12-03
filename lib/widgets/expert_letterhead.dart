@@ -54,39 +54,53 @@ class ExpertLetterheadPreferences {
       pw.Row(
         crossAxisAlignment: pw.CrossAxisAlignment.center,
         children: [
+          // اطلاعات پرونده در لبه چپ سربرگ
           pw.Expanded(
-            child: pw.Column(
-              crossAxisAlignment: pw.CrossAxisAlignment.end,
-              children: [
-                pw.Text('نام کارشناس: ' + (settings['name']!.isEmpty ? '................' : settings['name']!),
-                    style: pw.TextStyle(font: titleFont, fontSize: 10)),
-                pw.SizedBox(height: 3),
-                pw.Text('کارشناس رسمی دادگستری',
-                    style: pw.TextStyle(font: textFont, fontSize: 9)),
-                pw.Text('رشته: وسائط نقلیه موتوری زمینی',
-                    style: pw.TextStyle(font: textFont, fontSize: 9)),
-                pw.Text(
-                  'شماره پروانه: ' + (settings['license']!.isEmpty ? '................' : settings['license']!),
-                  style: pw.TextStyle(font: textFont, fontSize: 9),
-                ),
-              ],
+            child: pw.Align(
+              alignment: pw.Alignment.centerLeft,
+              child: pw.Column(
+                crossAxisAlignment: pw.CrossAxisAlignment.start,
+                mainAxisSize: pw.MainAxisSize.min,
+                children: [
+                  pw.Text('شماره: ' + documentNumber,
+                      style: pw.TextStyle(font: textFont, fontSize: 9)),
+                  pw.SizedBox(height: 3),
+                  pw.Text('تاریخ: ' + j.year.toString() + '/' + j.month.toString() + '/' + j.day.toString(),
+                      style: pw.TextStyle(font: textFont, fontSize: 9)),
+                  pw.Text('پیوست: ' + (attachment.trim().isEmpty ? 'ندارد' : attachment),
+                      style: pw.TextStyle(font: textFont, fontSize: 9)),
+                ],
+              ),
             ),
           ),
-          pw.SizedBox(width: 8),
+          pw.SizedBox(width: 12),
           pw.Image(logo, width: 58, height: 58, fit: pw.BoxFit.contain),
-          pw.SizedBox(width: 8),
+          pw.SizedBox(width: 12),
+          // مشخصات کارشناس در لبه راست سربرگ
           pw.Expanded(
-            child: pw.Column(
-              crossAxisAlignment: pw.CrossAxisAlignment.start,
-              children: [
-                pw.Text('شماره: ' + documentNumber,
-                    style: pw.TextStyle(font: textFont, fontSize: 9)),
-                pw.SizedBox(height: 3),
-                pw.Text('تاریخ: ' + j.year.toString() + '/' + j.month.toString() + '/' + j.day.toString(),
-                    style: pw.TextStyle(font: textFont, fontSize: 9)),
-                pw.Text('پیوست: ' + (attachment.trim().isEmpty ? 'ندارد' : attachment),
-                    style: pw.TextStyle(font: textFont, fontSize: 9)),
-              ],
+            child: pw.Align(
+              alignment: pw.Alignment.centerRight,
+              child: pw.Column(
+                crossAxisAlignment: pw.CrossAxisAlignment.end,
+                mainAxisSize: pw.MainAxisSize.min,
+                children: [
+                  pw.Text(
+                    'نام کارشناس: ' + (settings['name']!.trim().isEmpty ? '................' : settings['name']!.trim()),
+                    style: pw.TextStyle(font: textFont, fontSize: 10),
+                    textAlign: pw.TextAlign.right,
+                    maxLines: 2,
+                  ),
+                  pw.SizedBox(height: 3),
+                  pw.Text('کارشناس رسمی دادگستری',
+                      style: pw.TextStyle(font: textFont, fontSize: 9)),
+                  pw.Text('رشته: وسائط نقلیه موتوری زمینی',
+                      style: pw.TextStyle(font: textFont, fontSize: 9)),
+                  pw.Text(
+                    'شماره پروانه: ' + (settings['license']!.isEmpty ? '................' : settings['license']!),
+                    style: pw.TextStyle(font: textFont, fontSize: 9),
+                  ),
+                ],
+              ),
             ),
           ),
         ],
