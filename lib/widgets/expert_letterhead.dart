@@ -52,8 +52,10 @@ class ExpertLetterheadPreferences {
     final j = Jalali.now();
 
     return [
-      pw.Row(
-        // ترتیب فرزندان در Row فایل PDF از چپ به راست است:
+      pw.Directionality(
+        // جهت فیزیکی سربرگ مستقل از RTL بودن متن فارسی تنظیم می‌شود.
+        textDirection: pw.TextDirection.ltr,
+        child: pw.Row(
         // اطلاعات پرونده در چپ، لوگو در مرکز و مشخصات کارشناس در راست.
         crossAxisAlignment: pw.CrossAxisAlignment.center,
         children: [
@@ -107,6 +109,7 @@ class ExpertLetterheadPreferences {
             ),
           ),
         ],
+        ),
       ),
       pw.SizedBox(height: 9),
       pw.Container(
