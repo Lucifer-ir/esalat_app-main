@@ -1647,10 +1647,10 @@ class _HomeScreenState extends State<HomeScreen> {
         width: 40,
         height: 40,
         decoration: BoxDecoration(
-          color: Colors.white.withOpacity(0.15),
+          color: const Color(0xFFE9EDF2),
           shape: BoxShape.circle,
         ),
-        child: Center(child: Icon(icon, color: Colors.white, size: 20)),
+        child: Center(child: Icon(icon, color: const Color(0xFF475569), size: 20)),
       ),
     );
   }
