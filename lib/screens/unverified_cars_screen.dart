@@ -90,20 +90,18 @@ class _UnverifiedCarsScreenState extends State<UnverifiedCarsScreen> {
           setState(() {
             List<Map<String, dynamic>> cars = List<Map<String, dynamic>>.from(data['data'] ?? []);
             
-            if (!_isAdmin()) {
-              cars = cars.where((car) {
-                bool isOwner = _isOwner(car);
-                
-                // ✅ خودروی خود کاربر - همیشه نمایش داده می‌شه
-                if (isOwner) return true;
-                
-                // ✅ خودروی تاییدشده‌ی عمومی از بقیه
-                bool isPublic = car['is_public'] == 1 || car['is_public'] == true || car['is_public'] == '1';
-                bool isVerified = car['is_verified'] == 1 || car['is_verified'] == true || car['is_verified'] == '1';
-                
-                return isVerified && isPublic;
-              }).toList();
-            }
+            // خودروهای تاییدنشده فقط برای مالک نمایش داده می‌شوند؛
+            // خودروهای تاییدشده فقط در صورت عمومی بودن برای دیگران قابل مشاهده‌اند.
+            cars = cars.where((car) {
+              final isOwner = _isOwner(car);
+              final isPublic = car['is_public'] == 1 ||
+                  car['is_public'] == true ||
+                  car['is_public'] == '1';
+              final isVerified = car['is_verified'] == 1 ||
+                  car['is_verified'] == true ||
+                  car['is_verified'] == '1';
+              return isOwner || (isVerified && isPublic);
+            }).toList();
             
             cars.sort((a, b) {
               String? dateA = a['created_at']?.toString();
