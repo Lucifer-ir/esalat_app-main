@@ -133,6 +133,7 @@ class _ExpertiseFormScreenState extends State<ExpertiseFormScreen> {
       documentNumber: _caseNumber.text.isEmpty ? '---' : _caseNumber.text,
       attachment: _attachment.text,
       reportTitle: 'تعیین اصالت',
+      expertTitle: _expertTitle,
       textFont: peydaFont,
       titleFont: titrFont,
     );
