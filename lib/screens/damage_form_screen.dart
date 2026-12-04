@@ -308,6 +308,12 @@ class _DamageFormScreenState extends State<DamageFormScreen> {
                           )
                         ),
                         pw.SizedBox(height: 10),
+                        if (widget.isPriceDrop)
+                          pw.Text(
+                            'ارزش روز خودرو: ${_marketValue.text.isEmpty ? '---' : _marketValue.text} تومان',
+                            style: pw.TextStyle(font: peydaFont, fontSize: 10, fontWeight: pw.FontWeight.bold),
+                          ),
+                        pw.SizedBox(height: 4),
                         pw.Text(
                           'افت قیمت خودرو: ${_priceDrop.text.isEmpty ? '---' : _priceDrop.text} تومان',
                           style: pw.TextStyle(
