@@ -56,7 +56,7 @@ class AuthService {
       SharedPreferences prefs = await SharedPreferences.getInstance();
       _sessionId = sessionId;
       _userPhone = userPhone;
-      _userPassword = userPassword;
+      if (userPassword.isNotEmpty) _userPassword = userPassword;
       _userId = userId;
       if (userPassword.isNotEmpty) _userPassword = userPassword;
       if ((authToken ?? '').isNotEmpty) _authToken = authToken;
@@ -107,36 +107,61 @@ class AuthService {
   // Session OTP ذخیره‌شده را برای ورود خودکار استفاده می‌کند.
   Future<bool> loginWithPassword() async {
     if ((_userPhone ?? '').isEmpty) return false;
-    try {
+
+    // Legacy app sessions can still be used during migration.
+    if ((_authToken ?? '').isEmpty && (_userPassword ?? '').isEmpty &&
+        (_sessionId ?? '').isNotEmpty) {
+      final legacy = await http.get(
+        Uri.parse('https://esalatcar.ir/api.php?action=getUserInfo'),
+        headers: {'Cookie': 'PHPSESSID=$_sessionId'},
+      ).timeout(const Duration(seconds: 12));
+      final raw = legacy.body.trimLeft();
+      final dynamic decoded = raw.startsWith('<') ? <String, dynamic>{} : jsonDecode(legacy.body);
+      if (legacy.statusCode == 200 && decoded is Map && decoded['success'] == true) {
+        _isLoggedIn = true;
+        return true;
+      }
+    }
+
+    Future<bool> attempt(String action, {String? token}) async {
       final response = await http.post(
         Uri.parse(_otpUrl),
         headers: {
           'Content-Type': 'application/json',
-          if ((_authToken ?? '').isNotEmpty) 'Authorization': 'Bearer $_authToken',
+          if ((token ?? '').isNotEmpty) 'Authorization': 'Bearer $token',
         },
-        body: jsonEncode({'action': (_authToken ?? '').isNotEmpty ? 'restore_session' : 'login_password',
-          'phone': _userPhone, 'password': _userPassword}),
+        body: jsonEncode({
+          'action': action,
+          'phone': _userPhone,
+          if (action == 'login_password') 'password': _userPassword,
+        }),
       ).timeout(const Duration(seconds: 15));
       final raw = response.body.trimLeft();
       final dynamic decoded = raw.startsWith('<') ? <String, dynamic>{} : jsonDecode(response.body);
       if (response.statusCode == 200 && decoded is Map && decoded['ok'] == true) {
         final data = decoded as Map<String, dynamic>;
+        final user = data['user'] is Map ? data['user'] as Map : <String, dynamic>{};
         await saveSession(
           sessionId: (data['session_id'] ?? _sessionId ?? '').toString(),
           userPhone: _userPhone!,
-          userId: ((data['user'] is Map ? data['user']['id'] : null) ?? _userId ?? _userPhone).toString(),
+          userId: (user['id'] ?? _userId ?? _userPhone).toString(),
           authToken: data['auth_token']?.toString(),
         );
         _isLoggedIn = true;
         return true;
       }
-      if (response.statusCode == 401 || response.statusCode == 403) {
-        await clearSession();
-        return false;
-      }
-      throw Exception('پاسخ نامعتبر از سرور احراز هویت');
+      return false;
+    }
+
+    try {
+      if ((_authToken ?? '').isNotEmpty &&
+          await attempt('restore_session', token: _authToken)) return true;
+      if ((_userPassword ?? '').isNotEmpty &&
+          await attempt('login_password')) return true;
+      await clearSession();
+      return false;
     } catch (error) {
-      // خطای شبکه نباید اطلاعات ورود ذخیره‌شده را پاک کند.
+      // Network failures never erase locally encrypted credentials.
       _isLoggedIn = true;
       rethrow;
     }
@@ -193,8 +218,8 @@ class AuthService {
       Uri.parse(url),
       headers: {
         'Content-Type': 'application/x-www-form-urlencoded',
-        if (_sessionId != null && _sessionId!.isNotEmpty) 
-          'Cookie': 'PHPSESSID=$_sessionId',
+        if (_sessionId != null && _sessionId!.isNotEmpty) 'Cookie': 'PHPSESSID=$_sessionId',
+        if (_authToken != null && _authToken!.isNotEmpty) 'Authorization': 'Bearer $_authToken',
       },
       body: body,
     );
@@ -210,8 +235,8 @@ class AuthService {
       Uri.parse(url),
       headers: {
         'Content-Type': 'application/json',
-        if (_sessionId != null && _sessionId!.isNotEmpty) 
-          'Cookie': 'PHPSESSID=$_sessionId',
+        if (_sessionId != null && _sessionId!.isNotEmpty) 'Cookie': 'PHPSESSID=$_sessionId',
+        if (_authToken != null && _authToken!.isNotEmpty) 'Authorization': 'Bearer $_authToken',
       },
       body: jsonEncode(body),
     );
