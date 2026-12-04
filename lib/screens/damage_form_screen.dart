@@ -62,7 +62,7 @@ class _DamageFormScreenState extends State<DamageFormScreen> {
 
   final List<String> _expertTitles = [
     'کارشناس رسمی دادگستری',
-    'کارشناس عالی تصادفات و امور فنی',
+    'کارشناس رسمی قوه قضائیه',
   ];
 
   @override
