@@ -129,6 +129,40 @@ $userId = $_SESSION['user_id'] ?? null;
 $currentUser = $_SESSION['username'] ?? null;
 $isAdmin = isAdmin();
 
+// پاک‌سازی سراسری آرشیوها به‌صورت خودکار، حداکثر یک‌بار در هر ۲۴ ساعت.
+// این بخش به باز کردن صفحه بایگانی توسط تک‌تک کاربران وابسته نیست.
+if ($userId) {
+    try {
+        $lastCleanup = (string)getSetting('archive_cleanup_last_run', '');
+        if ($lastCleanup === '' || strtotime($lastCleanup) === false || strtotime($lastCleanup) <= time() - 86400) {
+            $archiveTablesForCleanup = [
+                'damage_reports',
+                'price_drop_reports',
+                'expertise_reports',
+                'sale_contracts',
+                'color_inspection_reports',
+                'accident_reports',
+                'inquiry_archive',
+                'administrative_letters'
+            ];
+            foreach ($archiveTablesForCleanup as $archiveTable) {
+                try {
+                    $db->exec("DELETE FROM {$archiveTable} WHERE created_at < DATE_SUB(NOW(), INTERVAL 30 DAY)");
+                } catch (Throwable $cleanupError) {
+                    error_log('Daily archive cleanup failed for ' . $archiveTable . ': ' . $cleanupError->getMessage());
+                }
+            }
+            $saveCleanupTime = $db->prepare(
+                "INSERT INTO settings (setting_key, setting_value) VALUES ('archive_cleanup_last_run', :ran_at)
+                 ON DUPLICATE KEY UPDATE setting_value = VALUES(setting_value)"
+            );
+            $saveCleanupTime->execute([':ran_at' => date('Y-m-d H:i:s')]);
+        }
+    } catch (Throwable $cleanupStateError) {
+        error_log('Archive cleanup scheduler failed: ' . $cleanupStateError->getMessage());
+    }
+}
+
 $action = $_REQUEST['action'] ?? '';
 
 // Official inquiries: separate service module, uses the authenticated session and shared PDO.
