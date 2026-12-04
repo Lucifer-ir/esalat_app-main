@@ -88,7 +88,7 @@ class _UnverifiedCarFormScreenState extends State<UnverifiedCarFormScreen> {
     _chassisNumber = data['chassis_number'] ?? '';
     _expertName = data['expert_name'] ?? '';
     _description = data['description'] ?? '';
-    _isPublic = data['is_public'] == 1 || data['is_public'] == true || data['is_public'] == '1';
+    _isPublic = false; // خودروهای تاییدنشده همیشه خصوصی هستند
 
     _locationController.text = _location;
     _carNameController.text = _carName;
@@ -391,14 +391,14 @@ class _UnverifiedCarFormScreenState extends State<UnverifiedCarFormScreen> {
         'expert_name': _expertNameController.text.trim(),
         'expert_phone': '',
         'description': _descriptionController.text.trim(),
-        'is_public': _isPublic ? '1' : '0',  // ✅ مهم
+        'is_public': '0', // وضعیت خصوصی توسط بک‌اند نیز اجباری می‌شود
       };
 
       if (_isEditing && widget.carData != null) {
         bodyParams['id'] = widget.carData!['id'].toString();
       }
 
-      print('📱 is_public being sent: ${bodyParams['is_public']}');
+      // خودروهای تاییدنشده به‌صورت خصوصی ارسال می‌شوند.
 
       final response = await http.post(
         Uri.parse('$_apiUrl?action=save_unverified_car'),
@@ -578,23 +578,14 @@ class _UnverifiedCarFormScreenState extends State<UnverifiedCarFormScreen> {
                 ),
                 child: Row(
                   children: [
-                    Checkbox(
-                      value: _isPublic,
-                      onChanged: _isLoading ? null : (value) {
-                        setState(() {
-                          _isPublic = value ?? true;
-                        });
-                      },
-                      activeColor: AppColors.primary,
-                      materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                    ),
+                    const Icon(Icons.lock_outline, color: Colors.green, size: 22),
                     const SizedBox(width: 8),
                     Expanded(
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
                           Text(
-                            'نمایش به تمام کاربران',
+                            'نمایش خصوصی خودرو',
                             style: TextStyle(
                               fontFamily: 'Peyda',
                               fontSize: 15,
@@ -603,7 +594,7 @@ class _UnverifiedCarFormScreenState extends State<UnverifiedCarFormScreen> {
                             ),
                           ),
                           Text(
-                            'در صورت فعال بودن، این خودرو برای همه کاربران قابل مشاهده است',
+                            'این خودرو تا زمان تأیید فقط برای حساب شما قابل مشاهده است',
                             style: TextStyle(
                               fontFamily: 'Peyda',
                               fontSize: 12,
