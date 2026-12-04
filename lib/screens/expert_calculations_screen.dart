@@ -161,7 +161,7 @@ class _ExpertCalculationsScreenState extends State<ExpertCalculationsScreen> {
         select('نوع خودرو',rate,[item('passenger','سواری و پیکاپ'),item('taxi','تاکسی، وانت، ون'),item('heavy','سنگین و نیمه‌سنگین، اتوبوس')],(v)=>rate=v),
         input('تعداد روزهای توقف',days,hint:'مثلاً 30'),
         const SizedBox(height: 4),
-        const Text('درصد محاسبه روزانه',textAlign:TextAlign.right,style:TextStyle(fontFamily:'Peyda',fontWeight:FontWeight.w700,fontSize:14)),
+        const Text('درصد محاسبه',textAlign:TextAlign.right,style:TextStyle(fontFamily:'Peyda',fontWeight:FontWeight.w700,fontSize:14)),
         const SizedBox(height: 6),
         ...[
           (0.003,'۰٫۳٪','سه‌دهم درصد'),
