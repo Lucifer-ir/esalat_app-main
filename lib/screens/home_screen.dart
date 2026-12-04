@@ -862,14 +862,14 @@ class _HomeScreenState extends State<HomeScreen> {
     );
   }
 
-  void _navigateToExpertCalculations() {
+  void _navigateToExpertCalculations({String? section}) {
     if (!_isAppPurchased || !_hasSubscription) {
       _showForceSubscriptionDialog();
       return;
     }
     Navigator.push(
       context,
-      MaterialPageRoute(builder: (_) => const ExpertCalculationsScreen()),
+      MaterialPageRoute(builder: (_) => ExpertCalculationsScreen(section: section)),
     );
   }
 
@@ -2016,7 +2016,7 @@ class _HomeScreenState extends State<HomeScreen> {
         _buildReadyFormsPanel(isDark),
         sectionTitle('محاسبات و فرمول‌های کارشناسی'),
         Padding(padding: const EdgeInsets.symmetric(horizontal:4), child: GridView.count(shrinkWrap:true,physics:const NeverScrollableScrollPhysics(),crossAxisCount:3,crossAxisSpacing:12,mainAxisSpacing:12,childAspectRatio:.92,children:[
-          tile('محاسبه اجرت المثل',Icons.layers,const Color(0xFF9B51E0),_navigateToExpertCalculations),
+          tile('محاسبه اجرت المثل',Icons.layers,const Color(0xFF9B51E0),()=>_navigateToExpertCalculations(section: 'ejrat')),
           tile('محاسبه افت قیمت',Icons.show_chart,const Color(0xFF22C55E),()=>_checkAccessAndNavigate('محاسبه افت قیمت','price_drop')),
           tile('محاسبه سرعت خودرو',Icons.speed,const Color(0xFF3B82F6),_navigateToExpertCalculations),
           tile('مکاتبات اداری',Icons.mail_outline,const Color(0xFF14B8A6),()=>_checkAccessAndNavigate('مکاتبات اداری','administrative_letters')),
