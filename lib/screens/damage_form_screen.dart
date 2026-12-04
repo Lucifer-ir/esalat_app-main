@@ -144,6 +144,7 @@ class _DamageFormScreenState extends State<DamageFormScreen> {
       documentNumber: _caseNumber.text.isEmpty ? '---' : _caseNumber.text,
       attachment: _attachment.text,
       reportTitle: widget.reportTitle,
+      expertTitle: _expertTitle,
       textFont: peydaFont,
       titleFont: titrFont,
     );
