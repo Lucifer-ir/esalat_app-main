@@ -23,3 +23,13 @@ CREATE TABLE IF NOT EXISTS inquiry_archive (
 -- Prices are stored in settings by the backend on first save.
 -- Initial prices are applied by the backend defaults in inquiries_api.php.
 -- Contract price is configurable with settings.sale_contract_price.
+
+-- Existing wallet_transactions table in older installations may not have description.
+SET @has_description := (
+ SELECT COUNT(*) FROM INFORMATION_SCHEMA.COLUMNS
+ WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'wallet_transactions' AND COLUMN_NAME = 'description'
+);
+SET @ddl := IF(@has_description = 0,
+ 'ALTER TABLE wallet_transactions ADD COLUMN description VARCHAR(255) NULL AFTER receipt',
+ 'SELECT 1');
+PREPARE stmt FROM @ddl; EXECUTE stmt; DEALLOCATE PREPARE stmt;
