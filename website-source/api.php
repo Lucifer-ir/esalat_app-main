@@ -2872,7 +2872,7 @@ if ($action === 'save_unverified_car') {
         $description = isset($_POST['description']) ? trim($_POST['description']) : '';
         $id = isset($_POST['id']) ? intval($_POST['id']) : 0;
         // ✅ is_public از POST خونده می‌شه
-        $isPublic = $isAdmin ? 1 : (isset($_POST['is_public']) && $_POST['is_public'] === '1' ? 1 : 0);
+        $isPublic = 0; // خودروهای تاییدنشده همیشه خصوصی هستند
         error_log('save_unverified_car [POST]: is_public=' . $isPublic . ' car=' . $carName);
     } else {
         $json = file_get_contents('php://input');
@@ -2892,7 +2892,7 @@ if ($action === 'save_unverified_car') {
             $expertPhone = isset($input['expert_phone']) ? trim($input['expert_phone']) : '';
             $description = isset($input['description']) ? trim($input['description']) : '';
             $id = isset($input['id']) ? intval($input['id']) : 0;
-            $isPublic = $isAdmin ? 1 : (isset($input['is_public']) && $input['is_public'] == 1 ? 1 : 0);
+            $isPublic = 0; // مقدار ارسالی کاربر برای عمومی‌سازی نادیده گرفته می‌شود
             error_log('save_unverified_car [JSON]: is_public=' . $isPublic . ' car=' . $carName);
         } else {
             // GET
@@ -2908,7 +2908,7 @@ if ($action === 'save_unverified_car') {
             $expertPhone = isset($_GET['expert_phone']) ? trim($_GET['expert_phone']) : '';
             $description = isset($_GET['description']) ? trim($_GET['description']) : '';
             $id = isset($_GET['id']) ? intval($_GET['id']) : 0;
-            $isPublic = $isAdmin ? 1 : (isset($_GET['is_public']) && $_GET['is_public'] == 1 ? 1 : 0);
+            $isPublic = 0; // خودروهای تاییدنشده همیشه خصوصی هستند
         }
     }
     
@@ -3010,22 +3010,15 @@ if ($action === 'save_unverified_car') {
 }
 
 if ($action === 'getUnverifiedCars') {
-    if ($isAdmin) {
-        // ادمین: همه خودروها (تایید شده و نشده)
-        $stmt = $db->prepare("SELECT * FROM unverified_cars ORDER BY is_verified ASC, id DESC");
-        $stmt->execute();
-    } else {
-        // ✅ کاربر عادی:
-        // 1. خودروهای خودش (چه تایید شده چه نشده)
-        // 2. خودروهای تاییدشده‌ی عمومی بقیه
-        $stmt = $db->prepare("
-            SELECT * FROM unverified_cars 
-            WHERE created_by = :user_id 
-               OR (is_verified = 1 AND is_public = 1)
-            ORDER BY is_verified ASC, id DESC
-        ");
-        $stmt->execute([':user_id' => $userId]);
-    }
+    // همه حساب‌ها، حتی ادمین: خودروهای تاییدنشده فقط برای مالک.
+    // خودروهای تاییدشده‌ی عمومی برای همه قابل مشاهده‌اند.
+    $stmt = $db->prepare("
+        SELECT * FROM unverified_cars
+        WHERE (created_by = :user_id AND is_verified = 0)
+           OR (is_verified = 1 AND is_public = 1)
+        ORDER BY is_verified ASC, id DESC
+    ");
+    $stmt->execute([':user_id' => $userId]);
     
     $cars = $stmt->fetchAll(PDO::FETCH_ASSOC);
     foreach ($cars as &$car) { unset($car['expert_phone']); }
@@ -3044,15 +3037,10 @@ if ($action === 'deleteUnverifiedCar') {
     }
     
     try {
-        if ($isAdmin) {
-            $sql = "DELETE FROM unverified_cars WHERE id = :id";
-            $stmt = $db->prepare($sql);
-            $stmt->execute([':id' => $id]);
-        } else {
-            $sql = "DELETE FROM unverified_cars WHERE id = :id AND created_by = :user_id";
-            $stmt = $db->prepare($sql);
-            $stmt->execute([':id' => $id, ':user_id' => $userId]);
-        }
+        // حذف خودروهای تاییدنشده فقط توسط مالک همان خودرو مجاز است.
+        $sql = "DELETE FROM unverified_cars WHERE id = :id AND created_by = :user_id AND is_verified = 0";
+        $stmt = $db->prepare($sql);
+        $stmt->execute([':id' => $id, ':user_id' => $userId]);
         
         if ($stmt->rowCount() > 0) {
             echo json_encode(['success' => true, 'message' => 'خودرو با موفقیت حذف شد']);
@@ -3122,7 +3110,7 @@ if ($action === 'verifyUnverifiedCar') {
         $newVehicleId = (int)$db->lastInsertId();
         
         // علامت‌گذاری به عنوان تایید شده
-        $stmt = $db->prepare("UPDATE unverified_cars SET is_verified = 1, updated_at = :updated_at WHERE id = :id");
+        $stmt = $db->prepare("UPDATE unverified_cars SET is_verified = 1, is_public = 1, updated_at = :updated_at WHERE id = :id AND is_verified = 0");
         $stmt->execute([':updated_at' => $now, ':id' => $id]);
         
         echo json_encode([
@@ -3554,7 +3542,7 @@ if ($action === 'updateCarVisibility') {
     }
     
     try {
-        $stmt = $db->prepare("UPDATE unverified_cars SET is_public = :is_public, updated_at = :updated_at WHERE id = :id");
+        $stmt = $db->prepare("UPDATE unverified_cars SET is_public = :is_public, updated_at = :updated_at WHERE id = :id AND is_verified = 1");
         $stmt->execute([
             ':is_public' => $isPublic,
             ':updated_at' => date('Y-m-d H:i:s'),
