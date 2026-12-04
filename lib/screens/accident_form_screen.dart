@@ -85,7 +85,7 @@ class _AccidentFormScreenState extends State<AccidentFormScreen> {
   String _expertTitle = 'کارشناس رسمی دادگستری';
   final List<String> _expertTitles = [
     'کارشناس رسمی دادگستری',
-    'کارشناس عالی تصادفات و امور فنی',
+    'کارشناس رسمی قوه قضائیه',
   ];
   // ============================================================
 
