@@ -1035,3 +1035,24 @@ class _WalletScreenState extends State<WalletScreen> {
     }
   }
 }
+
+class Transaction {
+  final int id;
+  final int amount;
+  final String mobile;
+  final String trackingCode;
+  final String date;
+  final String type;
+  final String status;
+
+  const Transaction({
+    required this.id,
+    required this.amount,
+    required this.mobile,
+    required this.trackingCode,
+    required this.date,
+    required this.type,
+    required this.status,
+  });
+}
+
