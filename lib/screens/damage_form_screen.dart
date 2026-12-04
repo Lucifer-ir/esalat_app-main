@@ -163,7 +163,7 @@ class _DamageFormScreenState extends State<DamageFormScreen> {
     pdf.addPage(
       pw.MultiPage(
         pageFormat: PdfPageFormat.a4,
-        margin: const pw.EdgeInsets.all(64),
+        margin: const pw.EdgeInsets.all(84),
         textDirection: pw.TextDirection.rtl,
         crossAxisAlignment: pw.CrossAxisAlignment.stretch,
         pageTheme: pw.PageTheme(
@@ -355,6 +355,8 @@ class _DamageFormScreenState extends State<DamageFormScreen> {
                     ),
                     child: pw.Text(
                       _opinion.text.isEmpty ? '--------------------' : _opinion.text,
+                      textDirection: pw.TextDirection.rtl,
+                      textAlign: pw.TextAlign.right,
                       style: pw.TextStyle(
                         font: peydaFont,
                         fontSize: 10,
