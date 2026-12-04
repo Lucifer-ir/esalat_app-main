@@ -1,0 +1,1000 @@
+<!DOCTYPE html>
+<html lang="fa" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>آزمون آیین نامه رانندگی</title>
+<link href="https://cdn.jsdelivr.net/gh/rastikerdar/vazirmatn@v33.003/Vazirmatn-font-face.css" rel="stylesheet" type="text/css" />
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body { height: 100%; overflow: hidden; }
+  body {
+    font-family: 'Vazirmatn', Tahoma, 'Segoe UI', Arial, sans-serif;
+    background: linear-gradient(135deg, #e8e8e8, #d0d0d0);
+    color: #111;
+    font-weight: bold;
+  }
+
+  /* ==== صفحه اصلی: آیکون اپ ==== */
+  .landing {
+    height: 100vh;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 20px;
+  }
+  .app-icon {
+    width: 220px;
+    height: 220px;
+    background: linear-gradient(135deg, #1976d2, #0d47a1);
+    border-radius: 40px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    box-shadow: 0 12px 40px rgba(25,118,210,0.5), 0 4px 12px rgba(0,0,0,0.2);
+    transition: transform 0.25s, box-shadow 0.25s;
+    padding: 18px;
+    text-align: center;
+    color: #fff;
+    font-weight: 900;
+    user-select: none;
+    border: 3px solid #fff;
+  }
+  .app-icon:hover { transform: scale(1.06); box-shadow: 0 16px 50px rgba(25,118,210,0.65); }
+  .app-icon:active { transform: scale(1.02); }
+  .app-icon .icon-emoji { font-size: 3.4rem; margin-bottom: 10px; }
+  .app-icon .icon-text { font-size: 1.15rem; line-height: 1.4; }
+
+  /* ==== مودال ==== */
+  .modal-overlay {
+    display: none;
+    position: fixed;
+    inset: 0;
+    background: rgba(0,0,0,0.65);
+    z-index: 1000;
+    align-items: center;
+    justify-content: center;
+    padding: 8px;
+  }
+  .modal-overlay.active { display: flex; }
+
+  .modal-box {
+    width: min(96vw, 1000px);
+    height: min(96vh, 740px);
+    background: #f5f5f5;
+    border-radius: 14px;
+    display: flex;
+    flex-direction: column;
+    box-shadow: 0 20px 60px rgba(0,0,0,0.5);
+    overflow: hidden;
+    border: 2px solid #b0b0b0;
+  }
+
+  /* هدر آبی */
+  .modal-header {
+    flex-shrink: 0;
+    background: #1976d2;
+    color: #fff;
+    padding: 10px 14px;
+    display: grid;
+    grid-template-columns: 40px 1fr 40px;
+    align-items: center;
+    gap: 8px;
+  }
+  .modal-header h2 {
+    text-align: center;
+    font-size: 1.3rem;
+    font-weight: 900;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .modal-close, .back-btn {
+    background: rgba(255,255,255,0.2);
+    color: #fff;
+    border: none;
+    width: 36px;
+    height: 36px;
+    border-radius: 8px;
+    cursor: pointer;
+    font-size: 1.15rem;
+    font-weight: 900;
+    transition: background 0.2s;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+  .modal-close:hover, .back-btn:hover { background: rgba(255,255,255,0.45); }
+  .back-btn { visibility: hidden; }
+  .back-btn.show { visibility: visible; }
+
+  .modal-body {
+    flex: 1;
+    min-height: 0;
+    position: relative;
+    overflow: hidden;
+  }
+
+  /* ==== Views ==== */
+  .view { display: none; flex: 1; height: 100%; min-height: 0; }
+  .view.active { display: flex; flex-direction: column; }
+
+  /* ==== منوی آکاردئون (اولیه) ==== */
+  #viewMenu.active {
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    gap: 12px;
+    padding: 20px;
+    overflow-y: auto;
+  }
+
+  .acc-card {
+    background: #fff;
+    border: 2px solid #c8c8c8;
+    border-radius: 12px;
+    padding: 18px 20px;
+    cursor: pointer;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    transition: all 0.25s;
+    box-shadow: 0 2px 8px rgba(0,0,0,0.08);
+    flex-shrink: 0;
+  }
+  .acc-card:hover {
+    border-color: #1976d2;
+    background: #e3f2fd;
+    transform: translateY(-2px);
+    box-shadow: 0 8px 22px rgba(25,118,210,0.3);
+  }
+  .acc-card .acc-text { flex: 1; min-width: 0; text-align: right; }
+  .acc-card .acc-title {
+    font-size: 1.37rem;
+    font-weight: 900;
+    color: #111;
+    margin-bottom: 6px;
+  }
+  .acc-card .acc-subtitle {
+    font-size: 1.04rem;
+    font-weight: bold;
+    color: #555;
+    line-height: 1.55;
+  }
+  .acc-card .acc-arrow {
+    font-size: 1.5rem;
+    color: #1976d2;
+    margin-right: 14px;
+    flex-shrink: 0;
+    transition: transform 0.2s;
+  }
+  .acc-card:hover .acc-arrow {
+    transform: translateX(-4px);
+  }
+
+  /* ==== فضای آزمون (تمام صفحه) ==== */
+  #viewExam.active {
+    padding: 8px;
+    gap: 8px;
+    display: flex;
+    flex-direction: column;
+  }
+
+  .tabs-container {
+    flex-shrink: 0;
+    background: #fff;
+    border: 2px solid #c8c8c8;
+    border-radius: 10px;
+    padding: 8px;
+  }
+  .tabs-header { display: flex; flex-wrap: wrap; gap: 6px; }
+  .tab-btn {
+    flex: 0 0 calc(20% - 6px);
+    max-width: calc(20% - 6px);
+    padding: 8px 4px;
+    background: #f2f2f2;
+    color: #111;
+    font-weight: bold;
+    border: 2px solid #b0b0b0;
+    border-radius: 8px;
+    cursor: pointer;
+    font-size: 1rem;
+    transition: all 0.2s;
+    font-family: inherit;
+  }
+  .tab-btn:hover { background: #dbe9ff; border-color: #1976d2; }
+  .tab-btn.active { background: #1976d2; color: #fff; border-color: #1565c0; }
+
+  .panels-wrap { flex: 1; min-height: 0; overflow: hidden; }
+  .test-panel {
+    display: none;
+    flex-direction: column;
+    height: 100%;
+    gap: 8px;
+  }
+  .test-panel.active { display: flex; }
+
+  .status-bar {
+    flex-shrink: 0;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    background: #fff;
+    border: 2px solid #c8c8c8;
+    padding: 8px 14px;
+    border-radius: 10px;
+    gap: 8px;
+  }
+  .timer { font-size: 1.5rem; font-weight: 900; color: #111; font-variant-numeric: tabular-nums; }
+  .timer.warning { color: #d32f2f; animation: pulse 1s infinite; }
+  @keyframes pulse { 0%,100% { opacity: 1; } 50% { opacity: 0.4; } }
+  .progress-info { font-size: 1.05rem; color: #111; }
+
+  /* دکمه شروع آزمون - پرتقالی */
+  .btn-start {
+    background: #f57c00;
+    color: #fff;
+    border: none;
+    padding: 9px 20px;
+    border-radius: 8px;
+    font-size: 1.1rem;
+    font-weight: 900;
+    cursor: pointer;
+    transition: background 0.2s, transform 0.15s;
+    font-family: inherit;
+  }
+  .btn-start:hover:not(:disabled) { background: #e65100; transform: translateY(-1px); }
+  .btn-start:disabled { background: #9e9e9e; cursor: not-allowed; transform: none; }
+
+  .timeout-message {
+    flex-shrink: 0;
+    background: #c62828;
+    color: #fff;
+    padding: 10px 16px;
+    border-radius: 8px;
+    text-align: center;
+    font-size: 1.1rem;
+    font-weight: 900;
+    display: none;
+  }
+  .timeout-message.show { display: block; animation: fadeIn 0.4s; }
+  @keyframes fadeIn { from { opacity: 0; } to { opacity: 1; } }
+
+  .question-card {
+    flex: 1;
+    min-height: 0;
+    background: #fff;
+    border: 2px solid #c8c8c8;
+    border-radius: 10px;
+    padding: 10px;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    overflow-y: auto;
+    scrollbar-width: thin;
+  }
+  .question-card::-webkit-scrollbar { width: 5px; }
+  .question-card::-webkit-scrollbar-thumb { background: #b0b0b0; border-radius: 2px; }
+
+  .help-text {
+    flex-shrink: 0;
+    background: #e3f2fd;
+    color: #0d47a1;
+    border: 1px solid #90caf9;
+    border-radius: 6px;
+    padding: 6px 12px;
+    font-size: 0.95rem;
+    text-align: center;
+    font-weight: bold;
+  }
+  .question-number { flex-shrink: 0; color: #1976d2; font-size: 1rem; font-weight: bold; }
+  .question-text {
+    flex-shrink: 0;
+    font-size: 1.25rem;
+    line-height: 1.6;
+    color: #111;
+    font-weight: bold;
+  }
+  .question-text.sign-question {
+    font-size: 30px;
+    font-weight: 900;
+    line-height: 1.5;
+    color: #000;
+    background: #fffde7;
+    border-right: 6px solid #1976d2;
+    padding: 10px 14px;
+    border-radius: 8px;
+  }
+
+  .options-grid {
+    flex: 1;
+    min-height: 0;
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    grid-template-rows: auto auto;
+    gap: 8px;
+    align-content: center;
+  }
+  .option-item {
+    background: #f2f2f2;
+    border: 2px solid #c8c8c8;
+    border-radius: 8px;
+    padding: 10px 12px;
+    cursor: pointer;
+    transition: all 0.2s;
+    font-size: 1.05rem;
+    color: #111;
+    font-weight: bold;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+  .option-item:hover:not(.locked) { background: #dbe9ff; border-color: #1976d2; }
+  .option-item.correct { background: #2e7d32 !important; border-color: #1b5e20 !important; color: #fff !important; }
+  .option-item.wrong { background: #c62828 !important; border-color: #8e0000 !important; color: #fff !important; }
+  .option-item.locked { cursor: not-allowed; pointer-events: none; }
+
+  .option-letter {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 28px;
+    height: 28px;
+    border-radius: 50%;
+    background: #d0d0d0;
+    color: #111;
+    font-weight: 900;
+    flex-shrink: 0;
+    font-size: 0.9rem;
+  }
+  .option-item.correct .option-letter,
+  .option-item.wrong .option-letter {
+    background: rgba(255,255,255,0.25);
+    color: #fff;
+  }
+
+  .btn-next {
+    flex-shrink: 0;
+    background: #1976d2;
+    color: #fff;
+    border: none;
+    padding: 12px 20px;
+    border-radius: 8px;
+    font-size: 1.15rem;
+    font-weight: 900;
+    cursor: pointer;
+    transition: background 0.2s;
+    font-family: inherit;
+  }
+  .btn-next:hover:not(:disabled) { background: #1565c0; }
+  .btn-next:disabled { background: #bdbdbd; color: #666; cursor: not-allowed; }
+
+  .result-view {
+    height: 100%;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 14px;
+    text-align: center;
+    padding: 10px;
+  }
+  .result-title { font-size: 1.4rem; color: #1976d2; font-weight: 900; }
+  .result-stats {
+    display: flex;
+    gap: 14px;
+    justify-content: center;
+    width: 100%;
+    max-width: 460px;
+  }
+  .stat {
+    flex: 1;
+    border-radius: 10px;
+    padding: 12px 8px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 4px;
+  }
+  .correct-stat { background: #e8f5e9; border: 2px solid #2e7d32; }
+  .wrong-stat { background: #ffebee; border: 2px solid #c62828; }
+  .stat-label { font-size: 1rem; font-weight: bold; }
+  .correct-stat .stat-label, .correct-stat .stat-value { color: #2e7d32; }
+  .wrong-stat .stat-label, .wrong-stat .stat-value { color: #c62828; }
+  .stat-value { font-size: 2rem; font-weight: 900; }
+  .result-status {
+    padding: 12px 20px;
+    border-radius: 10px;
+    font-size: 1.2rem;
+    font-weight: 900;
+    width: 100%;
+    max-width: 460px;
+  }
+  .result-status.pass { background: #2e7d32; color: #fff; }
+  .result-status.fail { background: #c62828; color: #fff; }
+  .btn-restart {
+    background: #1976d2;
+    color: #fff;
+    border: none;
+    padding: 10px 24px;
+    border-radius: 8px;
+    font-size: 1.05rem;
+    font-weight: 900;
+    cursor: pointer;
+    font-family: inherit;
+    transition: background 0.2s;
+  }
+  .btn-restart:hover { background: #1565c0; }
+
+  /* ==== فضای رنگ‌ها و شکل‌ها / تابلوها (تمام صفحه) ==== */
+  #viewColors.active, #viewSigns.active {
+    display: block;
+    padding: 10px;
+    overflow-y: auto;
+    scrollbar-width: thin;
+  }
+  #viewColors::-webkit-scrollbar, #viewSigns::-webkit-scrollbar { width: 6px; }
+  #viewColors::-webkit-scrollbar-thumb, #viewSigns::-webkit-scrollbar-thumb { background: #b0b0b0; border-radius: 3px; }
+
+  .section-title {
+    text-align: center;
+    color: #111;
+    margin-bottom: 12px;
+    margin-top: 6px;
+    font-size: 1.3rem;
+    font-weight: 900;
+  }
+  .section-title::after {
+    content: '';
+    display: block;
+    width: 60px;
+    height: 3px;
+    background-color: #1976d2;
+    margin: 6px auto 0;
+    border-radius: 3px;
+  }
+  
+  .cards-grid {
+    display: grid;
+    grid-template-columns: repeat(2, 1fr);
+    gap: 10px;
+    margin-bottom: 16px;
+  }
+  @media (min-width: 700px) {
+    .cards-grid { grid-template-columns: repeat(3, 1fr); }
+    .cards-grid.signs-grid { grid-template-columns: repeat(4, 1fr); }
+  }
+  @media (min-width: 950px) {
+    .cards-grid.signs-grid { grid-template-columns: repeat(5, 1fr); }
+  }
+
+  .shape-card {
+    background: #fff;
+    border: 2px solid #e0e0e0;
+    border-radius: 12px;
+    padding: 12px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    text-align: center;
+    transition: all 0.2s;
+  }
+  .shape-card:hover {
+    transform: translateY(-3px);
+    box-shadow: 0 5px 15px rgba(0,0,0,0.1);
+    border-color: #1976d2;
+  }
+  
+  .shape-icon { width: 65px; height: 65px; margin-bottom: 8px; }
+  .color-box {
+    width: 65px;
+    height: 65px;
+    margin-bottom: 8px;
+    border: 1px solid #ccc;
+    border-radius: 8px;
+    box-shadow: inset 0 0 10px rgba(0,0,0,0.05);
+  }
+  
+  /* استایل مخصوص کارت‌های تابلو */
+  .sign-card {
+    padding: 12px 8px;
+  }
+  .sign-icon {
+    width: 100px;
+    height: 180px; /* افزایش ارتفاع برای نمایش کامل پایه‌های بلندتر */
+    margin-bottom: 8px;
+  }
+  .sign-card p { font-size: 0.85rem; color: #111; line-height: 1.4; font-weight: bold; }
+
+  .bg-blue { background-color: #0d47a1; }
+  .bg-red { background-color: #b71c1c; }
+  .bg-yellow { background-color: #fbc02d; }
+  .bg-green { background-color: #1b5e20; }
+  .bg-orange { background-color: #e65100; }
+  .bg-brown { background-color: #5d4037; }
+  .bg-bw { background: linear-gradient(to left, #ffffff 50%, #000000 50%); }
+
+  /* ==== ریسپانسیو ==== */
+  @media (max-width: 700px) {
+    .modal-box { width: 100%; height: 100%; border-radius: 0; border: none; }
+    .modal-header h2 { font-size: 1.05rem; }
+    .acc-card { padding: 16px 14px; }
+    .acc-card .acc-title { font-size: 1.2rem; }
+    .acc-card .acc-subtitle { font-size: 0.9rem; }
+    .acc-card .acc-arrow { font-size: 1.2rem; }
+    .tab-btn { font-size: 0.85rem; padding: 6px 2px; }
+    .question-text { font-size: 1.1rem; }
+    .question-text.sign-question { font-size: 22px; padding: 8px 10px; border-right-width: 4px; }
+    .option-item { font-size: 0.95rem; padding: 8px 10px; }
+    .timer { font-size: 1.25rem; }
+    .btn-start { padding: 7px 14px; font-size: 0.95rem; }
+    .progress-info { font-size: 0.9rem; }
+    .help-text { font-size: 0.8rem; }
+    .stat-value { font-size: 1.6rem; }
+    .result-title { font-size: 1.2rem; }
+    .result-status { font-size: 1.05rem; }
+    .btn-next { font-size: 1rem; }
+    .shape-icon, .color-box { width: 52px; height: 52px; }
+    .sign-icon { width: 80px; height: 144px; }
+    .shape-card p { font-size: 0.75rem; }
+    .section-title { font-size: 1.1rem; }
+  }
+  @media (max-width: 500px) {
+    .options-grid { grid-template-columns: 1fr; grid-template-rows: repeat(4, auto); }
+    .tab-btn { font-size: 0.75rem; padding: 6px 1px; }
+    .question-text.sign-question { font-size: 18px; }
+    .cards-grid { grid-template-columns: 1fr 1fr; gap: 8px; }
+    .acc-card .acc-title { font-size: 1.05rem; }
+    .acc-card .acc-subtitle { font-size: 0.8rem; }
+  }
+</style>
+</head>
+<body>
+
+<!-- صفحه اصلی -->
+<div class="landing">
+  <div class="app-icon" onclick="openModal()">
+    <div class="icon-emoji">🚗</div>
+    <div class="icon-text">آزمون<br>آیین نامه رانندگی</div>
+  </div>
+</div>
+
+<!-- مودال -->
+<div class="modal-overlay" id="modalOverlay">
+  <div class="modal-box">
+    <div class="modal-header">
+      <button class="back-btn" id="backBtn" onclick="goToView('menu')" title="بازگشت">→</button>
+      <h2 id="modalTitle">آزمون آیین نامه رانندگی</h2>
+      <button class="modal-close" onclick="closeModal()">✕</button>
+    </div>
+
+    <div class="modal-body">
+
+      <!-- نمای منوی آکاردئون (اولیه) -->
+      <div class="view active" id="viewMenu">
+        <div class="acc-card" onclick="goToView('exam')">
+          <div class="acc-text">
+            <div class="acc-title">نمونه سوالات تستی سال ۱۴۰۵</div>
+            <div class="acc-subtitle">۱۰ آزمون ۳۰ سؤالی با تایمر ۲۰ دقیقه‌ای - شامل تابلوها، حق تقدم و نکات فنی</div>
+          </div>
+          <div class="acc-arrow">◀</div>
+        </div>
+        
+        <div class="acc-card" onclick="goToView('colors')">
+          <div class="acc-text">
+            <div class="acc-title">مفهوم رنگ ها و شکل ها</div>
+            <div class="acc-subtitle">آشنایی کامل با معنی رنگ‌ها و اشکال هندسی در تابلوهای راهنمایی و رانندگی</div>
+          </div>
+          <div class="acc-arrow">◀</div>
+        </div>
+
+        <!-- فیلد آکاردئونی تابلوها -->
+        <div class="acc-card" onclick="goToView('signs')">
+          <div class="acc-text">
+            <div class="acc-title">تابلو ها و علائم رانندگی</div>
+            <div class="acc-subtitle">مجموعه کامل تابلوهای اخطاری، اخباری و علائم راهنمایی و رانندگی</div>
+          </div>
+          <div class="acc-arrow">◀</div>
+        </div>
+      </div>
+
+      <!-- نمای آزمون (تمام صفحه) -->
+      <div class="view" id="viewExam">
+        <div class="tabs-container">
+          <div class="tabs-header" id="tabsHeader"></div>
+        </div>
+        <div class="panels-wrap" id="panelsContainer"></div>
+      </div>
+
+      <!-- نمای رنگ‌ها و شکل‌ها (تمام صفحه) -->
+      <div class="view" id="viewColors">
+        <div id="colorsInner"></div>
+      </div>
+
+      <!-- نمای تابلوها (تمام صفحه) -->
+      <div class="view" id="viewSigns">
+        <div id="signsInner"></div>
+      </div>
+
+    </div>
+  </div>
+</div>
+
+<script>
+// ============================================================
+//  بانک سوالات آیین‌نامه ۱۴۰۵
+// ============================================================
+const QUESTION_BANK = [
+  { question: "🚦 تابلوی «ایست» چه شکلی دارد؟", options: ["مثلث", "دایره", "هشت‌ضلعی", "مستطیل"], correct: 2, color: true },
+  { question: "🔺 تابلوهای مثلثی با حاشیه قرمز معمولاً بیانگر چه مفهومی هستند؟", options: ["هشدار خطر", "معرفی مسیر", "محل پارک", "پایان محدودیت"], correct: 0, color: true },
+  { question: "🔵 تابلوهای دایره‌ای آبی معمولاً چه مفهومی دارند؟", options: ["هشدار", "دستور الزامی", "ممنوعیت توقف", "پایان راه"], correct: 1, color: true },
+  { question: "⛔ تابلوی «ورود ممنوع» چه مفهومی دارد؟", options: ["توقف آزاد است", "عبور با سرعت کم مجاز است", "عبور خودروهای سبک مجاز است", "ورود از مسیر مشخص‌شده ممنوع است"], correct: 3, color: true },
+  { question: "🟡 رنگ زرد یا نارنجی در علائم موقت کارگاهی نشان‌دهنده چیست؟", options: ["عملیات راهسازی یا تغییرات موقت مسیر", "محل استراحت", "پایان آزادراه", "پارکینگ عمومی"], correct: 0, color: true },
+  { question: "🚫 تابلوی «دور زدن ممنوع» چه مفهومی دارد؟", options: ["انجام گردش U یا دور زدن ممنوع است", "فقط دور زدن مجاز است", "گردش به راست ممنوع است", "سبقت ممنوع است"], correct: 0, color: true },
+  { question: "🛑 تابلوی «سبقت ممنوع» چه مفهومی دارد؟", options: ["سبقت‌گرفتن از وسایل نقلیه ممنوع است", "سبقت فقط برای کامیون مجاز است", "پایان ممنوعیت سبقت است", "عبور خودرو سواری ممنوع است"], correct: 0, color: true },
+  { question: "🅿️ تابلوی محل پارک چگونه شناخته می‌شود؟", options: ["مربع آبی با حرف P سفید", "دایره قرمز با حرف P", "مثلث قرمز با حرف H", "دایره سفید با دو خط قرمز"], correct: 0, color: true },
+  { question: "🏥 تابلوی بیمارستان چه شکلی دارد؟", options: ["مربع یا مستطیل آبی با حرف H سفید", "دایره قرمز با حرف H", "مثلث قرمز با حرف P", "دایره آبی با عدد ۳۰"], correct: 0, color: true },
+  { question: "⚪ دایره سفید با چند خط مورب سیاه چه مفهومی دارد؟", options: ["پایان تمام محدودیت‌های قبلی", "شروع محدودیت سرعت", "سبقت ممنوع", "توقف مطلقاً ممنوع"], correct: 0, color: true },
+  { question: "🛣️ در تقاطع هم‌عرض بدون علامت، حق تقدم با کدام خودرو است؟", options: ["خودروی سمت چپ", "خودروی سمت راست", "خودروی سنگین‌تر", "خودروی سریع‌تر"], correct: 1, color: false },
+  { question: "🚗 هنگام ورود از راه فرعی به راه اصلی، حق تقدم با کدام خودرو است؟", options: ["خودروی راه فرعی", "خودروی بزرگتر", "خودروی در حال حرکت در راه اصلی", "خودرویی که بوق می‌زند"], correct: 2, color: false },
+  { question: "🔄 در میدان فاقد علائم تعیین‌کننده متفاوت، حق تقدم با کدام خودرو است؟", options: ["خودروی در حال حرکت داخل میدان", "خودروی در حال ورود", "خودروی دارای سرعت بیشتر", "خودروی دارای ابعاد بزرگتر"], correct: 0, color: false },
+  { question: "👮 در صورت مغایرت دستور پلیس با چراغ راهنمایی، از کدام باید پیروی کرد؟", options: ["چراغ راهنمایی", "خط‌کشی خیابان", "تصمیم سایر رانندگان", "دستور پلیس"], correct: 3, color: false },
+  { question: "🚙 هنگام خروج خودرو از پارک، حق تقدم با چه کسی است؟", options: ["خودروی خارج‌شونده از پارک", "وسایل نقلیه در حال حرکت در مسیر", "خودروی گران‌تر", "خودروی دارای چراغ روشن"], correct: 1, color: false },
+  { question: "🚑 هنگام نزدیک شدن آمبولانس در مأموریت با علائم هشدار فعال چه باید کرد؟", options: ["با رعایت ایمنی مسیر عبور را باز کرد", "سرعت را افزایش داد", "پشت آمبولانس حرکت کرد", "مسیر را مسدود کرد"], correct: 0, color: false },
+  { question: "⛰️ در راه‌های کوهستانی حق تقدم با کدام راننده است؟", options: ["راننده‌ای که در جهت سرازیری حرکت می‌کند", "راننده‌ای که در جهت سربالایی حرکت می‌کند", "راننده‌ای که وسیله نقلیه سنگین‌تری دارد", "راننده‌ای که سرعت بیشتری دارد"], correct: 1, color: false },
+  { question: "🔴 چراغ قرمز چشمک‌زن به چه معناست؟", options: ["افزایش سرعت", "توقف کامل و ادامه حرکت پس از اطمینان از ایمنی", "عبور بدون توقف", "گردش اجباری"], correct: 1, color: false },
+  { question: "🟡 چراغ زرد چشمک‌زن چه دستوری می‌دهد؟", options: ["توقف و خاموش کردن خودرو", "افزایش سرعت", "عبور با احتیاط و کاهش سرعت", "توقف دائمی"], correct: 2, color: false },
+  { question: "🟢 اگر چراغ سبز باشد اما مسیر خروجی تقاطع مسدود باشد، چه باید کرد؟", options: ["منتظر باز شدن مسیر ماند", "وارد تقاطع شد", "بوق ممتد زد", "از مسیر مخالف عبور کرد"], correct: 0, color: false },
+  { question: "🌧️ در هوای بارانی چه تغییری در فاصله طولی لازم است؟", options: ["کاهش فاصله", "افزایش فاصله", "حذف فاصله", "بدون تغییر"], correct: 1, color: false },
+  { question: "⚡ سرعت مطمئنه چگونه تعیین می‌شود؟", options: ["بر اساس قدرت موتور", "بر اساس سرعت خودروی جلویی", "متناسب با شرایط راه، دید و ترافیک", "بر اساس عجله راننده"], correct: 2, color: false },
+  { question: "📏 افزایش سرعت معمولاً چه تأثیری بر مسافت توقف خودرو دارد؟", options: ["آن را افزایش می‌دهد", "آن را کاهش می‌دهد", "تأثیری ندارد", "آن را به صفر می‌رساند"], correct: 0, color: false },
+  { question: "🌫️ هنگام رانندگی در مه غلیظ استفاده از کدام نور مناسب‌تر است؟", options: ["نور بالا", "چراغ خاموش", "چراغ داخل خودرو", "نور پایین و چراغ مه‌شکن در صورت نیاز"], correct: 3, color: false },
+  { question: "↔️ پیش از تغییر خط عبور چه اقدامی ضروری است؟", options: ["افزایش ناگهانی سرعت", "بررسی آینه‌ها، نقطه کور و استفاده از راهنما", "ترمز شدید", "خاموش کردن چراغ‌ها"], correct: 1, color: false },
+  { question: "➖ آیا عبور از خط ممتد برای سبقت گرفتن مجاز است؟", options: ["همیشه مجاز است", "فقط در شب مجاز است", "ممنوع است", "برای خودروهای سبک مجاز است"], correct: 2, color: false },
+  { question: "🌀 سبقت گرفتن در پیچ‌هایی که دید کافی ندارند چه حکمی دارد؟", options: ["ممنوع است", "با بوق زدن مجاز است", "با افزایش سرعت مجاز است", "فقط برای موتورسیکلت مجاز است"], correct: 0, color: false },
+  { question: "🚘 وقتی خودروی دیگری از شما سبقت می‌گیرد چه اقدامی صحیح است؟", options: ["افزایش سرعت", "حرکت به سمت چپ", "جلوگیری از سبقت", "خودداری از افزایش سرعت و فراهم کردن شرایط عبور ایمن"], correct: 3, color: false },
+  { question: "🌡️ وظیفه اصلی رادیاتور خودرو چیست؟", options: ["افزایش فشار باد لاستیک‌ها", "شارژ باتری", "کمک به دفع گرمای موتور", "کاهش مصرف روغن ترمز"], correct: 2, color: false },
+  { question: "🛞 کاهش بیش از حد فشار باد لاستیک‌ها چه پیامدی دارد؟", options: ["افزایش مصرف سوخت و فرسایش لاستیک", "افزایش عمر لاستیک", "افزایش توان موتور", "کاهش دمای موتور"], correct: 0, color: false },
+  { question: "🛑 هنگام رانندگی در جاده لغزنده چه اقدامی مناسب است؟", options: ["افزایش سرعت", "کاهش فاصله با خودروی جلویی", "ترمزگیری ناگهانی", "کاهش سرعت و افزایش فاصله طولی"], correct: 3, color: false },
+  { question: "📐 هدف اصلی رعایت فاصله طولی چیست؟", options: ["افزایش سرعت متوسط", "ایجاد فرصت کافی برای واکنش و توقف", "تسهیل استفاده از تلفن همراه", "کاهش صدای موتور"], correct: 1, color: false },
+  { question: "🏫 هنگام نزدیک شدن به محل عبور دانش‌آموزان چه باید کرد؟", options: ["افزایش سرعت برای عبور سریع", "کاهش سرعت و آمادگی برای توقف", "استفاده مداوم از بوق", "سبقت از خودروهای جلویی"], correct: 1, color: false },
+  { question: "😴 هنگام احساس خواب‌آلودگی در رانندگی، بهترین اقدام چیست؟", options: ["افزایش صدای موسیقی", "افزایش سرعت", "توقف در محل امن و استراحت کافی", "ادامه رانندگی با شیشه باز"], correct: 2, color: false },
+  { question: "💡 در خیابان‌هایی که نور کافی وجود دارد، از کدام چراغ باید استفاده کرد؟", options: ["نور بالا", "تنها چراغ‌های جانبی جلو و عقب", "تنها نور پایین", "تمام چراغ‌های ماشین را باید خاموش نمود"], correct: 2, color: false },
+  { question: "🚶 ورود و عبور عابرین پیاده در آزادراه‌ها چگونه است؟", options: ["با رعایت ضوابط و مقررات مجاز است", "ممنوع است", "در مواقع اضطراری مجاز است", "با رعایت نکات ایمنی مجاز است"], correct: 1, color: false },
+  { question: "📋 محدودیت‌های حرکت و سرعت در جاده‌ها به وسیله .......... تعیین می‌گردد.", options: ["رانندگان", "علایم و تابلوها", "استفاده‌کنندگان از راه", "افراد صلاحیت‌دار"], correct: 1, color: false },
+  { question: "🛢️ کدام مورد زیر صحیح نمی‌باشد؟", options: ["کنترل دوره‌ای تایر زاپاس الزامی می‌باشد", "عدم تنظیم چرخ‌ها در ساییدگی نامتوازن تایرها مؤثر است", "یکی از نکات در خصوص سیستم ترمز کنترل روغن ترمز است", "در صورتی که باد تایر بیش از حد مجاز باشد سطح اتصال تایر با زمین در بیشترین حد خود قرار می‌گیرد"], correct: 3, color: false },
+  { question: "⏸️ منظور از توقف چیست؟", options: ["ایست وسیله نقلیه در زمان طولانی بدون حضور راننده", "ایست وسیله نقلیه در زمان کوتاه", "ایست وسیله نقلیه در زمان طولانی با حضور راننده", "ایست وسیله نقلیه برای هر مدت ممنوع"], correct: 2, color: false }
+];
+
+// ============================================================
+//  حذف ایموجی از ابتدای متن سؤال
+// ============================================================
+function cleanQuestion(text) {
+  return text.replace(/^[\p{Extended_Pictographic}\u{FE0F}\u{200D}\s]+/u, '').trim();
+}
+
+// ============================================================
+//  تنظیمات
+// ============================================================
+const TOTAL_TESTS = 10;
+const QUESTIONS_PER_TEST = 30;
+const TIME_LIMIT = 20 * 60;
+const MAX_WRONG_TO_PASS = 5;
+
+function shuffleArray(arr) {
+  const a = [...arr];
+  for (let i = a.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [a[i], a[j]] = [a[j], a[i]];
+  }
+  return a;
+}
+
+function generateTests() {
+  const tests = [];
+  for (let t = 0; t < TOTAL_TESTS; t++) {
+    let shuffled = shuffleArray(QUESTION_BANK);
+    while (shuffled.length < QUESTIONS_PER_TEST) {
+      shuffled = shuffled.concat(shuffleArray(QUESTION_BANK));
+    }
+    tests.push(shuffled.slice(0, QUESTIONS_PER_TEST));
+  }
+  return tests;
+}
+
+const TESTS = generateTests();
+const testStates = TESTS.map(() => ({
+  started: false, finished: false, timeLeft: TIME_LIMIT,
+  currentQuestion: 0, answers: new Array(QUESTIONS_PER_TEST).fill(null),
+  timerInterval: null
+}));
+
+// ============================================================
+//  مودال و ناوبری
+// ============================================================
+function openModal() {
+  document.getElementById('modalOverlay').classList.add('active');
+  goToView('menu');
+}
+
+function closeModal() {
+  document.getElementById('modalOverlay').classList.remove('active');
+}
+
+function goToView(viewName) {
+  document.querySelectorAll('.view').forEach(v => v.classList.remove('active'));
+  const viewId = 'view' + viewName.charAt(0).toUpperCase() + viewName.slice(1);
+  document.getElementById(viewId).classList.add('active');
+
+  const backBtn = document.getElementById('backBtn');
+  const title = document.getElementById('modalTitle');
+
+  if (viewName === 'menu') {
+    backBtn.classList.remove('show');
+    title.textContent = 'آزمون آیین نامه رانندگی';
+  } else if (viewName === 'exam') {
+    backBtn.classList.add('show');
+    title.textContent = 'نمونه سوالات تستی سال ۱۴۰۵';
+  } else if (viewName === 'colors') {
+    backBtn.classList.add('show');
+    title.textContent = 'مفهوم رنگ ها و شکل ها';
+  } else if (viewName === 'signs') {
+    backBtn.classList.add('show');
+    title.textContent = 'تابلو ها و علائم رانندگی';
+  }
+}
+
+// ============================================================
+//  ساخت تب‌ها و پنل‌های آزمون
+// ============================================================
+const tabsHeader = document.getElementById('tabsHeader');
+const panelsContainer = document.getElementById('panelsContainer');
+
+function buildPanelHTML(i) {
+  return `
+    <div class="status-bar">
+      <span class="timer" id="timer-${i}">۲۰:۰۰</span>
+      <span class="progress-info" id="progress-${i}">سؤال ۱ از ۳۰</span>
+      <button class="btn-start" id="start-btn-${i}" onclick="startTest(${i})">شروع آزمون</button>
+    </div>
+    <div class="timeout-message" id="timeout-${i}">⏰ تایم شما به پایان رسید! پاسخ‌دهی به سوالات بعدی امکان‌پذیر نیست.</div>
+    <div class="question-card" id="question-card-${i}">
+      <div class="help-text">📌 راهنما: جواب درست به رنگ سبز و جواب غلط به رنگ قرمز نمایش داده می‌شود</div>
+      <div class="question-number" id="q-number-${i}">سؤال ۱ از ۳۰</div>
+      <div class="question-text" id="q-text-${i}">برای شروع آزمون روی دکمه «شروع آزمون» کلیک کنید.</div>
+      <div class="options-grid" id="options-${i}"></div>
+    </div>
+    <button class="btn-next" id="next-btn-${i}" onclick="nextQuestion(${i})" disabled>سؤال بعدی</button>
+  `;
+}
+
+for (let i = 0; i < TOTAL_TESTS; i++) {
+  const btn = document.createElement('button');
+  btn.className = 'tab-btn' + (i === 0 ? ' active' : '');
+  btn.textContent = `آزمون ${i + 1}`;
+  btn.addEventListener('click', () => switchTab(i));
+  tabsHeader.appendChild(btn);
+
+  const panel = document.createElement('div');
+  panel.className = 'test-panel' + (i === 0 ? ' active' : '');
+  panel.id = `test-panel-${i}`;
+  panel.innerHTML = buildPanelHTML(i);
+  panelsContainer.appendChild(panel);
+}
+
+// ============================================================
+//  توابع آزمون
+// ============================================================
+function switchTab(index) {
+  document.querySelectorAll('.tab-btn').forEach((btn, i) => {
+    btn.classList.toggle('active', i === index);
+  });
+  document.querySelectorAll('.test-panel').forEach((panel, i) => {
+    panel.classList.toggle('active', i === index);
+  });
+}
+
+function startTest(testIndex) {
+  const state = testStates[testIndex];
+  if (state.started) return;
+
+  state.started = true;
+  state.timeLeft = TIME_LIMIT;
+  state.currentQuestion = 0;
+  state.answers = new Array(QUESTIONS_PER_TEST).fill(null);
+  state.finished = false;
+
+  document.getElementById(`start-btn-${testIndex}`).disabled = true;
+  document.getElementById(`start-btn-${testIndex}`).textContent = 'در حال آزمون...';
+  document.getElementById(`timeout-${testIndex}`).classList.remove('show');
+
+  renderQuestion(testIndex);
+
+  if (state.timerInterval) clearInterval(state.timerInterval);
+  state.timerInterval = setInterval(() => {
+    if (state.finished) return;
+    state.timeLeft--;
+    updateTimerDisplay(testIndex);
+    if (state.timeLeft <= 0) {
+      state.timeLeft = 0;
+      state.finished = true;
+      clearInterval(state.timerInterval);
+      state.timerInterval = null;
+      handleTimeout(testIndex);
+    }
+  }, 1000);
+
+  updateTimerDisplay(testIndex);
+}
+
+function updateTimerDisplay(testIndex) {
+  const state = testStates[testIndex];
+  const timerEl = document.getElementById(`timer-${testIndex}`);
+  const m = Math.floor(state.timeLeft / 60);
+  const s = state.timeLeft % 60;
+  timerEl.textContent = `${String(m).padStart(2,'0')}:${String(s).padStart(2,'0')}`;
+  if (state.timeLeft <= 120) timerEl.classList.add('warning');
+  else timerEl.classList.remove('warning');
+}
+
+function handleTimeout(testIndex) {
+  const state = testStates[testIndex];
+  state.finished = true;
+  document.getElementById(`timeout-${testIndex}`).classList.add('show');
+  showTestFinished(testIndex, true);
+}
+
+function renderQuestion(testIndex) {
+  const state = testStates[testIndex];
+  const test = TESTS[testIndex];
+  const qIndex = state.currentQuestion;
+
+  if (qIndex >= QUESTIONS_PER_TEST) {
+    showTestFinished(testIndex, false);
+    return;
+  }
+
+  const q = test[qIndex];
+  const qNumberEl = document.getElementById(`q-number-${testIndex}`);
+  const qTextEl = document.getElementById(`q-text-${testIndex}`);
+  const optionsEl = document.getElementById(`options-${testIndex}`);
+  const nextBtn = document.getElementById(`next-btn-${testIndex}`);
+  const progressEl = document.getElementById(`progress-${testIndex}`);
+
+  qNumberEl.textContent = `سؤال ${qIndex + 1} از ${QUESTIONS_PER_TEST}`;
+  progressEl.textContent = `سؤال ${qIndex + 1} از ${QUESTIONS_PER_TEST}`;
+
+  qTextEl.textContent = cleanQuestion(q.question);
+  qTextEl.className = 'question-text' + (q.color ? ' sign-question' : '');
+
+  optionsEl.innerHTML = '';
+  const letters = ['الف', 'ب', 'ج', 'د'];
+  q.options.forEach((opt, optIndex) => {
+    const div = document.createElement('div');
+    div.className = 'option-item';
+    div.innerHTML = `<span class="option-letter">${letters[optIndex]}</span><span>${opt}</span>`;
+
+    const prevAns = state.answers[qIndex];
+    if (prevAns !== null) {
+      div.classList.add('locked');
+      if (optIndex === q.correct) div.classList.add('correct');
+      else if (optIndex === prevAns) div.classList.add('wrong');
+    } else {
+      div.addEventListener('click', () => selectOption(testIndex, qIndex, optIndex));
+    }
+    optionsEl.appendChild(div);
+  });
+
+  nextBtn.disabled = state.finished || state.answers[qIndex] === null;
+  nextBtn.textContent = qIndex === QUESTIONS_PER_TEST - 1 ? 'پایان آزمون' : 'سؤال بعدی';
+}
+
+function selectOption(testIndex, qIndex, optIndex) {
+  const state = testStates[testIndex];
+  if (state.finished) return;
+  if (state.answers[qIndex] !== null) return;
+
+  const q = TESTS[testIndex][qIndex];
+  state.answers[qIndex] = optIndex;
+
+  const optionsEl = document.getElementById(`options-${testIndex}`);
+  optionsEl.querySelectorAll('.option-item').forEach((item, idx) => {
+    item.classList.add('locked');
+    if (idx === q.correct) item.classList.add('correct');
+    else if (idx === optIndex) item.classList.add('wrong');
+  });
+
+  const nextBtn = document.getElementById(`next-btn-${testIndex}`);
+  if (!state.finished) nextBtn.disabled = false;
+}
+
+function nextQuestion(testIndex) {
+  const state = testStates[testIndex];
+  if (state.finished) return;
+
+  const qIndex = state.currentQuestion;
+  if (state.answers[qIndex] === null) return;
+
+  state.currentQuestion++;
+
+  if (state.currentQuestion >= QUESTIONS_PER_TEST) {
+    state.finished = true;
+    if (state.timerInterval) {
+      clearInterval(state.timerInterval);
+      state.timerInterval = null;
+    }
+    showTestFinished(testIndex, false);
+  } else {
+    renderQuestion(testIndex);
+  }
+}
+
+function showTestFinished(testIndex) {
+  const state = testStates[testIndex];
+  const test = TESTS[testIndex];
+  const card = document.getElementById(`question-card-${testIndex}`);
+  const nextBtn = document.getElementById(`next-btn-${testIndex}`);
+  const progressEl = document.getElementById(`progress-${testIndex}`);
+  const timerEl = document.getElementById(`timer-${testIndex}`);
+
+  let correctCount = 0;
+  state.answers.forEach((ans, i) => {
+    if (ans !== null && ans === test[i].correct) correctCount++;
+  });
+  const wrongCount = QUESTIONS_PER_TEST - correctCount;
+  const passed = wrongCount < MAX_WRONG_TO_PASS;
+
+  card.innerHTML = `
+    <div class="result-view">
+      <div class="result-title">✅ آزمون به پایان رسید</div>
+      <div class="result-stats">
+        <div class="stat correct-stat">
+          <div class="stat-label">پاسخ صحیح</div>
+          <div class="stat-value">${correctCount}</div>
+        </div>
+        <div class="stat wrong-stat">
+          <div class="stat-label">پاسخ غلط</div>
+          <div class="stat-value">${wrongCount}</div>
+        </div>
+      </div>
+      <div class="result-status ${passed ? 'pass' : 'fail'}">
+        ${passed ? '🎉 تبریک شما قبول شدید' : '❌ متاسفانه شما مردود شدید'}
+      </div>
+      <button class="btn-restart" onclick="restartTest(${testIndex})">🔄 شروع مجدد</button>
+    </div>
+  `;
+
+  nextBtn.disabled = true;
+  nextBtn.textContent = 'آزمون تمام شد';
+  progressEl.textContent = 'آزمون تمام شد';
+  timerEl.classList.remove('warning');
+}
+
+function restartTest(testIndex) {
+  const state = testStates[testIndex];
+  if (state.timerInterval) clearInterval(state.timerInterval);
+  Object.assign(state, {
+    started: false, finished: false, timeLeft: TIME_LIMIT,
+    currentQuestion: 0, answers: new Array(QUESTIONS_PER_TEST).fill(null),
+    timerInterval: null
+  });
+
+  const panel = document.getElementById(`test-panel-${testIndex}`);
+  panel.innerHTML = buildPanelHTML(testIndex);
+}
+
+// ============================================================
+//  ساخت محتوای رنگ‌ها و شکل‌ها
+// ============================================================
+const SHAPES = [
+  { svg: '<polygon points="50,5 95,50 50,95 5,50" fill="none" stroke="#222" stroke-width="4" stroke-linejoin="round"/>', desc: 'شروع و پایان حق تقدم مسیر' },
+  { svg: '<polygon points="30,5 70,5 95,30 95,70 70,95 30,95 5,70 5,30" fill="none" stroke="#222" stroke-width="4" stroke-linejoin="round"/>', desc: 'صرفاً برای تابلوهای ایست "توقف"' },
+  { svg: '<polygon points="50,10 90,85 10,85" fill="none" stroke="#222" stroke-width="4" stroke-linejoin="round"/>', desc: 'علامت هشدار دهنده برای خطر' },
+  { svg: '<polygon points="50,10 90,40 75,90 25,90 10,40" fill="none" stroke="#222" stroke-width="4" stroke-linejoin="round"/>', desc: 'علائم هشدار برای مدرسه و دبیرستان' },
+  { svg: '<polygon points="10,15 90,15 50,90" fill="none" stroke="#222" stroke-width="4" stroke-linejoin="round"/>', desc: 'صرفاً برای رعایت حق تقدم' },
+  { svg: '<rect x="30" y="10" width="40" height="80" fill="none" stroke="#222" stroke-width="4" stroke-linejoin="round"/>', desc: 'معمولاً برای تابلوهای دستوری و خدمات' },
+  { svg: '<polygon points="10,30 65,30 85,50 65,70 10,70" fill="none" stroke="#222" stroke-width="4" stroke-linejoin="round"/>', desc: 'معمولاً برای علائم راهنما' },
+  { svg: '<rect x="10" y="25" width="80" height="50" fill="none" stroke="#222" stroke-width="4" stroke-linejoin="round"/>', desc: 'معمولاً برای تابلوهای راهنما و هشدار' },
+  { svg: '<circle cx="50" cy="50" r="38" fill="none" stroke="#222" stroke-width="4" stroke-linejoin="round"/>', desc: 'علامت دستوری، بازدارنده' }
