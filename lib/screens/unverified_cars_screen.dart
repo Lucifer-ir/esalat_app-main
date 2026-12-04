@@ -90,6 +90,7 @@ class _UnverifiedCarsScreenState extends State<UnverifiedCarsScreen> {
           setState(() {
             List<Map<String, dynamic>> cars = List<Map<String, dynamic>>.from(data['data'] ?? []);
             
+            // محدودیت مالکیت در بک‌اند نیز اعمال می‌شود؛ این فیلتر لایه‌ی رابط کاربری است.
             // خودروهای تاییدنشده فقط برای مالک نمایش داده می‌شوند؛
             // خودروهای تاییدشده فقط در صورت عمومی بودن برای دیگران قابل مشاهده‌اند.
             cars = cars.where((car) {
