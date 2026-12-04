@@ -44,7 +44,7 @@ function inquiry_validate(string $id,array $input,array $fields): ?string {
  return null;
 }
 function handle_inquiries_api(PDO $db, string $action, int $userId, bool $isAdmin): void {
- if (!in_array($action,['get_inquiry_catalog','run_inquiry','get_inquiry_archive','get_inquiry_details','delete_inquiry_archive','save_inquiry_prices','get_inquiry_prices'],true)) return;
+ if (!in_array($action,['pay_sale_contract','get_inquiry_catalog','run_inquiry','get_inquiry_archive','get_inquiry_details','delete_inquiry_archive','save_inquiry_prices','get_inquiry_prices'],true)) return;
  if ($userId<1) inquiry_json(['success'=>false,'message'=>'ابتدا وارد حساب شوید'],401);
  $services=inquiry_services();
  if($action==='pay_sale_contract'){
