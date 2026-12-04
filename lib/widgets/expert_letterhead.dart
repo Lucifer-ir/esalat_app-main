@@ -53,6 +53,9 @@ class ExpertLetterheadPreferences {
 
     return [
       pw.Row(
+        // چیدمان فیزیکی سربرگ مستقل از RTL بودن متن باشد:
+        // اطلاعات پرونده در چپ، لوگو در مرکز و مشخصات کارشناس در راست.
+        textDirection: pw.TextDirection.ltr,
         crossAxisAlignment: pw.CrossAxisAlignment.center,
         children: [
           // اطلاعات پرونده در لبه چپ سربرگ
@@ -135,7 +138,7 @@ class ExpertLetterheadPreferences {
     required pw.Font textFont,
     required pw.Font titleFont,
     String? typedSignature,
-    String? electronicSignature,
+    bool showElectronicSignature = false,
   }) async {
     final settings = await load();
     return pw.Align(
@@ -160,12 +163,20 @@ class ExpertLetterheadPreferences {
                 : settings['name']!,
             style: pw.TextStyle(font: textFont, fontSize: 9),
           ),
-          if (electronicSignature != null && electronicSignature.trim().isNotEmpty) ...[
-            pw.SizedBox(height: 4),
+          if (showElectronicSignature) ...[
+            pw.SizedBox(height: 8),
             pw.Text(
-              'امضای الکترونیکی: ${electronicSignature.trim()}',
-              style: pw.TextStyle(font: textFont, fontSize: 8),
+              'امضای الکترونیکی کارشناس (اختیاری)',
+              style: pw.TextStyle(font: titleFont, fontSize: 9),
               textDirection: pw.TextDirection.rtl,
+            ),
+            pw.SizedBox(height: 4),
+            pw.Container(
+              width: 130,
+              height: 66,
+              decoration: pw.BoxDecoration(
+                border: pw.Border.all(color: PdfColors.grey500, width: .8),
+              ),
             ),
           ],
         ],
