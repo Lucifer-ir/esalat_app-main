@@ -237,6 +237,7 @@ class _AccidentFormScreenState extends State<AccidentFormScreen> {
       documentNumber: _caseNumber.text.isEmpty ? '---' : _caseNumber.text,
       attachment: _attachment.text,
       reportTitle: 'کارشناسی تصادفات',
+      expertTitle: _expertTitle,
       textFont: peydaFont,
       titleFont: titrFont,
     );
