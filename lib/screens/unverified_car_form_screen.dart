@@ -456,7 +456,7 @@ class _UnverifiedCarFormScreenState extends State<UnverifiedCarFormScreen> {
         backgroundColor: isDark ? const Color(0xFF1E1E1E) : Colors.white,
         elevation: 0,
         title: Text(
-          _isEditing ? 'ویرایش خودروی تایید نشده' : 'ثبت خودروی تایید نشده',
+          _isEditing ? 'ویرایش خودروی شخصی' : 'ثبت خودروی شخصی',
           style: const TextStyle(
             fontFamily: 'Peyda',
             fontWeight: FontWeight.w700,
