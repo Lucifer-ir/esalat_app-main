@@ -91,7 +91,7 @@ class ExpertLetterheadPreferences {
                     maxLines: 2,
                   ),
                   pw.SizedBox(height: 3),
-                  pw.Text('کارشناس رسمی دادگستری',
+                  pw.Text('کارشناس رسمی قوه قضائیه',
                       style: pw.TextStyle(font: textFont, fontSize: 9)),
                   pw.Text('رشته: وسائط نقلیه موتوری زمینی',
                       style: pw.TextStyle(font: textFont, fontSize: 9)),
@@ -134,6 +134,7 @@ class ExpertLetterheadPreferences {
     required pw.Font textFont,
     required pw.Font titleFont,
     String? typedSignature,
+    String? electronicSignature,
   }) async {
     final settings = await load();
     return pw.Align(
@@ -158,6 +159,14 @@ class ExpertLetterheadPreferences {
                 : settings['name']!,
             style: pw.TextStyle(font: textFont, fontSize: 9),
           ),
+          if (electronicSignature != null && electronicSignature.trim().isNotEmpty) ...[
+            pw.SizedBox(height: 4),
+            pw.Text(
+              'امضای الکترونیکی: ${electronicSignature.trim()}',
+              style: pw.TextStyle(font: textFont, fontSize: 8),
+              textDirection: pw.TextDirection.rtl,
+            ),
+          ],
         ],
       ),
     );
