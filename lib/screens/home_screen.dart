@@ -2050,7 +2050,6 @@ class _HomeScreenState extends State<HomeScreen> {
         ])),
         sectionTitle('مشخصات ارکان وسایل نقلیه'),
         Padding(padding:const EdgeInsets.symmetric(horizontal:4),child:_isLoadingGroups?_buildSkeletonGrid(isDark):GridView.builder(shrinkWrap:true,physics:const NeverScrollableScrollPhysics(),itemCount:_carBrands.length,gridDelegate:const SliverGridDelegateWithFixedCrossAxisCount(crossAxisCount:3,crossAxisSpacing:12,mainAxisSpacing:12,childAspectRatio:1.05),itemBuilder:(context,index)=>_buildBrandCardRounded(_carBrands[index],isDark))),
-        if(_userCars.isNotEmpty)...[sectionTitle('خودروهای ثبت‌شده من'),Padding(padding:const EdgeInsets.symmetric(horizontal:4),child:ListView.builder(shrinkWrap:true,physics:const NeverScrollableScrollPhysics(),itemCount:_userCars.length,itemBuilder:(context,index)=>_buildUserCarCard(_userCars[index],isDark)))],
       ]),
     );
   }
@@ -2607,26 +2606,6 @@ class _HomeScreenState extends State<HomeScreen> {
                                 theme,
                               ),
                         ),
-                  if (_userCars.isNotEmpty) ...[
-                    const SizedBox(height: 32),
-                    Text(
-                      'خودروهای من',
-                      style: theme.textTheme.titleMedium?.copyWith(
-                        fontFamily: 'Peyda',
-                        fontWeight: FontWeight.w800,
-                      ),
-                    ),
-                    const SizedBox(height: 16),
-                    ListView.builder(
-                      shrinkWrap: true,
-                      physics: const NeverScrollableScrollPhysics(),
-                      itemCount: _userCars.length,
-                      itemBuilder: (context, index) {
-                        final car = _userCars[index];
-                        return _buildDesktopUserCarCard(car, isDark, theme);
-                      },
-                    ),
-                  ],
                 ],
               ),
             ),
