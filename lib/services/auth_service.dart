@@ -67,6 +67,8 @@ class AuthService {
       await _secure.write(key: 'userId', value: userId);
       if ((_userPassword ?? '').isNotEmpty) await _secure.write(key: 'userPassword', value: _userPassword);
       if ((_authToken ?? '').isNotEmpty) await _secure.write(key: 'authToken', value: _authToken);
+      // Keep PHPSESSID in SharedPreferences for older screens that read it directly.
+      await prefs.setString('PHPSESSID', sessionId);
       await prefs.setString('userPhone', userPhone);
       await prefs.setString('userId', userId);
       await prefs.setBool('isLoggedIn', true);
