@@ -347,7 +347,13 @@ class _InquiriesScreenState extends State<InquiriesScreen>{
   try {
     final value = raw.toString().trim().replaceFirst(' ', 'T');
     final date = DateTime.parse(value);
-    return Jalali.fromDateTime(date).format(pattern: 'yyyy/MM/dd  HH:mm');
+    final jalali = Jalali.fromDateTime(date);
+    final y = jalali.year.toString().padLeft(4, '0');
+    final m = jalali.month.toString().padLeft(2, '0');
+    final d = jalali.day.toString().padLeft(2, '0');
+    final h = date.hour.toString().padLeft(2, '0');
+    final minute = date.minute.toString().padLeft(2, '0');
+    return '$y/$m/$d  $h:$minute';
   } catch (_) {
     return raw.toString();
   }
@@ -541,5 +547,4 @@ class _InquiriesScreenState extends State<InquiriesScreen>{
     ),
   );
  }
-}
 }
