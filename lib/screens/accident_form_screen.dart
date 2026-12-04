@@ -124,7 +124,7 @@ class _AccidentFormScreenState extends State<AccidentFormScreen> {
         // ============================================================
         // بارگذاری عنوان کارشناس از دیتابیس
         // ============================================================
-        _expertTitle = widget.editData!['expert_title'] ?? 'کارشناس رسمی دادگستری';
+        _expertTitle = widget.editData!['expert_title'] == 'کارشناس عالی تصادفات و امور فنی' ? 'کارشناس رسمی قوه قضائیه' : (widget.editData!['expert_title'] ?? 'کارشناس رسمی دادگستری');
         // ============================================================
 
         var g1 = widget.editData!['guilty1'] ?? {};
