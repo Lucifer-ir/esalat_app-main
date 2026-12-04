@@ -281,6 +281,13 @@ class _ArchiveScreenState extends State<ArchiveScreen> {
                                     if ((report['buyer_name'] ?? '').toString().isNotEmpty) _buildInfoRow('خریدار:', report['buyer_name'].toString(), isDark),
                                     if ((report['vehicle_type'] ?? '').toString().isNotEmpty) _buildInfoRow('خودرو:', report['vehicle_type'].toString(), isDark),
                                     if ((report['police_number'] ?? '').toString().isNotEmpty) _buildInfoRow('پلاک:', report['police_number'].toString(), isDark),
+                                    _buildInfoRow(
+                                      'وضعیت پرداخت:',
+                                      report['payment_status'] == 'paid' ? 'پرداخت‌شده' : 'در انتظار پرداخت',
+                                      isDark,
+                                    ),
+                                    if (report['payment_amount'] != null)
+                                      _buildInfoRow('مبلغ پرداخت:', '${report['payment_amount']} تومان', isDark),
                                   ],
                                   if (type == 'تشخیص رنگ') ...[
                                     if ((report['customer_name'] ?? '').toString().isNotEmpty) _buildInfoRow('مراجعه‌کننده:', report['customer_name'].toString(), isDark),
