@@ -2575,6 +2575,29 @@ if ($action === 'delete_expertise') {
 // ####################################################################
 
 if ($action === 'get_all_user_reports') {
+    // پاک‌سازی خودکار بایگانی: اطلاعات قدیمی‌تر از ۳۰ روز برای همین کاربر حذف می‌شوند.
+    // اجرای پاک‌سازی هنگام دریافت بایگانی، بدون وابستگی به Cron یا درخواست جداگانه.
+    $archiveTables = [
+        'damage_reports',
+        'price_drop_reports',
+        'expertise_reports',
+        'sale_contracts',
+        'color_inspection_reports',
+        'accident_reports',
+        'inquiry_archive',
+        'administrative_letters'
+    ];
+    foreach ($archiveTables as $archiveTable) {
+        try {
+            $cleanup = $db->prepare(
+                "DELETE FROM {$archiveTable} WHERE user_id = :user_id AND created_at < DATE_SUB(NOW(), INTERVAL 30 DAY)"
+            );
+            $cleanup->execute([':user_id' => $userId]);
+        } catch (Throwable $cleanupError) {
+            error_log('Archive 30-day cleanup failed for ' . $archiveTable . ': ' . $cleanupError->getMessage());
+        }
+    }
+
     $finalData = [];
 
     $stmt = $db->prepare("SELECT * FROM damage_reports WHERE user_id = :user_id ORDER BY created_at DESC");
