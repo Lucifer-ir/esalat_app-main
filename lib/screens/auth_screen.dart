@@ -2,6 +2,7 @@
 import '../core/app_theme.dart';
 import 'dart:async';
 import 'dart:convert';
+import 'dart:math';
 import 'package:flutter/material.dart';
 import 'package:http/http.dart' as http;
 import '../main.dart';
@@ -187,9 +188,24 @@ class _AuthFormScreenState extends State<AuthFormScreen> {
           userPassword: '',
           authToken: data['auth_token']?.toString(),
         );
+        // Create a strong device/server password silently. The user signs in
+        // with OTP; this credential is only for secure session restoration.
         final hasPassword = user['has_password'] == true;
-        final passwordConfigured = await _promptPasswordSetup(required: !hasPassword);
-        if (!passwordConfigured && !hasPassword) return;
+        if (!hasPassword) {
+          final random = Random.secure();
+          const alphabet = 'ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz23456789!@#%';
+          final generatedPassword = List.generate(
+            32,
+            (_) => alphabet[random.nextInt(alphabet.length)],
+          ).join();
+          try {
+            await authService.setPassword(generatedPassword);
+          } catch (error) {
+            // OTP token remains stored, so login still works. A later
+            // authenticated session can retry setting a password silently.
+            debugPrint('Automatic password setup deferred: $error');
+          }
+        }
         if (mounted) {
           Navigator.pushAndRemoveUntil(context, MaterialPageRoute(
             settings: const RouteSettings(name: '/home'),
