@@ -1248,16 +1248,21 @@ class _ContractScreenState extends State<ContractScreen> {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final dark = theme.brightness == Brightness.dark;
-    final progress = (_currentStep + 1) / 12;
     return Scaffold(
       backgroundColor: theme.scaffoldBackgroundColor,
       appBar: AppBar(
-        title: const Text('مبایعه‌نامه الکترونیکی',
+        title: const Text('مبایعه‌نامه خودرو',
           style: TextStyle(fontFamily: 'Peyda', fontWeight: FontWeight.w800)),
         centerTitle: true,
         actions: [
+          if (widget.viewOnly)
+            IconButton(
+              tooltip: 'چاپ مبایعه‌نامه',
+              onPressed: () => _print(widget.initialData ?? <String, dynamic>{}, share: false),
+              icon: const Icon(Icons.print_rounded),
+            ),
           IconButton(
-            tooltip: 'پیش‌نیازها',
+            tooltip: 'مدارک موردنیاز',
             onPressed: () => showModalBottomSheet(
               context: context, showDragHandle: true,
               builder: (ctx) => SafeArea(child: Padding(
@@ -1274,116 +1279,124 @@ class _ContractScreenState extends State<ContractScreen> {
           ),
         ],
       ),
-      body: Form(key: _formKey, child: Column(children: [
-        Container(
-          margin: const EdgeInsets.fromLTRB(16, 10, 16, 12),
-          padding: const EdgeInsets.all(16),
-          decoration: BoxDecoration(
-            borderRadius: BorderRadius.circular(20),
-            gradient: LinearGradient(
-              colors: dark
-                ? const [Color(0xFF173A35), Color(0xFF17283A)]
-                : const [Color(0xFFE7F4F1), Color(0xFFEAF0FF)],
-              begin: Alignment.topRight, end: Alignment.bottomLeft,
-            ),
-          ),
-          child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-            Row(children: [
-              Icon(Icons.description_outlined, size: 32, color: theme.colorScheme.primary),
-              const SizedBox(width: 12),
-              Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                Text('تنظیم قرارداد خودرو', style: theme.textTheme.titleMedium),
-                Text('مرحله ' + _toPersianDigits((_currentStep + 1).toString()) + ' از ۱۲',
-                  style: theme.textTheme.bodySmall),
-              ])),
-              Text((progress * 100).round().toString() + '٪',
-                style: TextStyle(fontFamily: 'Peyda', fontWeight: FontWeight.w800,
-                  color: theme.colorScheme.primary)),
-            ]),
-            const SizedBox(height: 12),
-            ClipRRect(borderRadius: BorderRadius.circular(20),
-              child: LinearProgressIndicator(value: progress, minHeight: 7)),
-          ]),
-        ),
-        SizedBox(
-          height: 54,
-          child: ListView.separated(
-            padding: const EdgeInsets.symmetric(horizontal: 16),
-            scrollDirection: Axis.horizontal,
-            itemCount: _stepTitles.length,
-            separatorBuilder: (_, __) => const SizedBox(width: 8),
-            itemBuilder: (ctx, index) {
-              final active = index == _currentStep;
-              final done = index < _currentStep;
-              return InkWell(
-                borderRadius: BorderRadius.circular(13),
-                onTap: widget.viewOnly ? null : () {
-                  if (index <= _currentStep || _validateStep(_currentStep)) {
-                    setState(() => _currentStep = index);
-                  }
-                },
-                child: AnimatedContainer(
-                  duration: const Duration(milliseconds: 180),
-                  padding: const EdgeInsets.symmetric(horizontal: 13, vertical: 9),
+      body: Form(
+        key: _formKey,
+        child: Column(children: [
+          Expanded(
+            child: ListView(
+              padding: const EdgeInsets.fromLTRB(16, 14, 16, 24),
+              children: [
+                Container(
+                  padding: const EdgeInsets.all(18),
                   decoration: BoxDecoration(
-                    color: active ? theme.colorScheme.primary :
-                      done ? theme.colorScheme.primary.withOpacity(.10) : theme.colorScheme.surface,
-                    borderRadius: BorderRadius.circular(13),
-                    border: Border.all(color: active ? theme.colorScheme.primary : theme.colorScheme.outlineVariant),
+                    borderRadius: BorderRadius.circular(20),
+                    gradient: LinearGradient(
+                      colors: dark
+                        ? const [Color(0xFF173A35), Color(0xFF17283A)]
+                        : const [Color(0xFFE7F4F1), Color(0xFFEAF0FF)],
+                      begin: Alignment.topRight, end: Alignment.bottomLeft,
+                    ),
                   ),
                   child: Row(children: [
-                    Icon(done ? Icons.check_circle : Icons.circle_outlined, size: 15,
-                      color: active ? Colors.white : theme.colorScheme.primary),
-                    const SizedBox(width: 6),
-                    Text(_stepTitles[index], style: TextStyle(fontFamily: 'Peyda', fontSize: 12,
-                      fontWeight: FontWeight.w700,
-                      color: active ? Colors.white : theme.colorScheme.onSurface)),
+                    Container(
+                      width: 48, height: 48,
+                      decoration: BoxDecoration(
+                        color: const Color(0xFF0E6B68).withOpacity(.12),
+                        borderRadius: BorderRadius.circular(15),
+                      ),
+                      child: const Icon(Icons.description_outlined, color: Color(0xFF0E6B68), size: 27),
+                    ),
+                    const SizedBox(width: 12),
+                    Expanded(child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text('تنظیم مبایعه‌نامه خودرو', style: theme.textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w900)),
+                        const SizedBox(height: 4),
+                        Text(widget.viewOnly ? 'نسخه بایگانی‌شده · فقط مشاهده و چاپ' : 'تمام اطلاعات را در یک فرم تکمیل کنید',
+                          style: theme.textTheme.bodySmall),
+                      ],
+                    )),
+                    if (widget.viewOnly)
+                      const Icon(Icons.lock_outline_rounded, color: Color(0xFF0E6B68)),
                   ]),
                 ),
-              );
-            },
-          ),
-        ),
-        const SizedBox(height: 8),
-        Expanded(child: ListView(
-          padding: const EdgeInsets.fromLTRB(16, 8, 16, 20),
-          children: [
-            Text(_stepTitles[_currentStep],
-              style: theme.textTheme.titleLarge?.copyWith(fontWeight: FontWeight.w900)),
-            const SizedBox(height: 12),
-            _stepContent(_currentStep),
-          ],
-        )),
-        if (!widget.viewOnly)
-          SafeArea(top: false, child: Container(
-            padding: const EdgeInsets.fromLTRB(16, 10, 16, 10),
-            decoration: BoxDecoration(
-              color: theme.colorScheme.surface,
-              border: Border(top: BorderSide(color: theme.colorScheme.outlineVariant.withOpacity(.5))),
-              boxShadow: [BoxShadow(color: Colors.black.withOpacity(dark ? .12 : .04),
-                blurRadius: 16, offset: const Offset(0, -4))],
+                const SizedBox(height: 14),
+                for (final group in _groups)
+                  _section(group.$1, [
+                    for (final (id, label, required) in group.$2)
+                      if (id == 'carPlate')
+                        _iranianPlateField()
+                      else
+                        Padding(
+                          padding: const EdgeInsets.only(bottom: 10),
+                          child: _isJalaliDateField(id)
+                            ? TextFormField(
+                                readOnly: true, controller: _fields[id],
+                                style: const TextStyle(fontFamily: 'Peyda'),
+                                decoration: InputDecoration(
+                                  labelText: required ? '$label *' : label,
+                                  hintText: '۱۴۰۵/۰۱/۰۱',
+                                  suffixIcon: const Icon(Icons.calendar_month_rounded),
+                                ),
+                                onTap: widget.viewOnly ? null : () => _pickJalaliDate(id),
+                                validator: (v) => _validateJalaliDate(id, v, required),
+                              )
+                            : TextFormField(
+                                readOnly: widget.viewOnly,
+                                controller: _fields[id],
+                                keyboardType: _isNumeric(id) ? TextInputType.number : TextInputType.text,
+                                maxLines: _isLong(id) ? 4 : 1,
+                                style: const TextStyle(fontFamily: 'Peyda'),
+                                decoration: InputDecoration(
+                                  labelText: required ? '$label *' : label,
+                                  filled: true,
+                                  fillColor: dark ? const Color(0xFF111C2B) : const Color(0xFFF6F8FA),
+                                  contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 14),
+                                  border: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: BorderSide.none),
+                                  enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: BorderSide(color: theme.colorScheme.outlineVariant.withOpacity(.45))),
+                                  focusedBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: const BorderSide(color: Color(0xFF0E6B68), width: 1.6)),
+                                ),
+                                validator: (v) => _validate(id, v, required),
+                              ),
+                        ),
+                  ]),
+                _stepContent(5),
+                _stepContent(6),
+                _stepContent(9),
+                _stepContent(10),
+                _stepContent(11),
+                if (!widget.viewOnly)
+                  const Padding(
+                    padding: EdgeInsets.only(bottom: 12),
+                    child: _ContractPaymentStepHint(),
+                  ),
+              ],
             ),
-            child: Row(children: [
-              if (_currentStep > 0)
-                Expanded(flex: 2, child: OutlinedButton.icon(
-                  onPressed: _saving ? null : () => setState(() => _currentStep--),
-                  icon: const Icon(Icons.arrow_forward_rounded),
-                  label: const Text('قبلی', style: TextStyle(fontFamily: 'Peyda')),
-                )),
-              if (_currentStep > 0) const SizedBox(width: 10),
-              Expanded(flex: 5, child: FilledButton.icon(
-                onPressed: _saving ? null : _goNext,
-                icon: Icon(_currentStep == 11 ? Icons.verified_outlined : Icons.arrow_back_rounded),
-                label: Text(_currentStep == 11 ? 'ثبت و دریافت PDF' : 'ادامه',
-                  style: const TextStyle(fontFamily: 'Peyda', fontWeight: FontWeight.w800)),
-              )),
-            ]),
-          )),
-        if (_saving) const Padding(
-          padding: EdgeInsets.only(bottom: 6),
-          child: LinearProgressIndicator(minHeight: 3),
-        ),
-      ])),
+          ),
+          if (!widget.viewOnly)
+            SafeArea(
+              top: false,
+              child: Container(
+                padding: const EdgeInsets.fromLTRB(16, 10, 16, 10),
+                decoration: BoxDecoration(
+                  color: theme.colorScheme.surface,
+                  border: Border(top: BorderSide(color: theme.colorScheme.outlineVariant.withOpacity(.5))),
+                  boxShadow: [BoxShadow(color: Colors.black.withOpacity(dark ? .12 : .04), blurRadius: 16, offset: const Offset(0, -4))],
+                ),
+                child: SizedBox(
+                  width: double.infinity,
+                  child: FilledButton.icon(
+                    onPressed: _saving ? null : _saveAndGeneratePdf,
+                    icon: const Icon(Icons.verified_outlined),
+                    label: const Text('ثبت نهایی، پرداخت و دریافت نسخه چاپی',
+                      style: TextStyle(fontFamily: 'Peyda', fontWeight: FontWeight.w800)),
+                  ),
+                ),
+              ),
+            ),
+          if (_saving) const LinearProgressIndicator(minHeight: 3),
+        ]),
+      ),
     );
   }
 
