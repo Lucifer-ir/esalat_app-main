@@ -87,6 +87,8 @@ function handle_inquiries_api(PDO $db, string $action, int $userId, bool $isAdmi
   }catch(Throwable $e){if($db->inTransaction())$db->rollBack();inquiry_json(['success'=>false,'message'=>$e->getMessage()],422);}
  }
  if($action==='get_inquiry_archive'){
+  $cleanup=$db->prepare('DELETE FROM inquiry_archive WHERE user_id=? AND created_at < DATE_SUB(NOW(), INTERVAL 30 DAY)');
+  $cleanup->execute([$userId]);
   $st=$db->prepare('SELECT id,service_id,service_title,amount,status,provider_reference,created_at FROM inquiry_archive WHERE user_id=? ORDER BY id DESC LIMIT 200');$st->execute([$userId]);inquiry_json(['success'=>true,'data'=>$st->fetchAll(PDO::FETCH_ASSOC)]);
  }
  if($action==='get_inquiry_details'||$action==='delete_inquiry_archive'){
