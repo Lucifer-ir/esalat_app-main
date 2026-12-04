@@ -1959,7 +1959,7 @@ class _HomeScreenState extends State<HomeScreen> {
     );
     Widget headerIcon(IconData icon, VoidCallback onTap) => InkWell(
       onTap: onTap, borderRadius: BorderRadius.circular(30),
-      child: Container(width: 34, height: 34, decoration: BoxDecoration(color: isDark ? const Color(0xFF334155) : Colors.white.withOpacity(.22), shape: BoxShape.circle), child: Icon(icon, color: Colors.white, size: 17)),
+      child: Container(width: 34, height: 34, decoration: BoxDecoration(color: isDark ? const Color(0xFF334155) : const Color(0xFF2757A3), shape: BoxShape.circle), child: Icon(icon, color: Colors.white, size: 17)),
     );
     Widget tile(String title, IconData icon, Color color, VoidCallback action) => Material(
       color: Colors.transparent, child: InkWell(onTap: action, borderRadius: BorderRadius.circular(22),
