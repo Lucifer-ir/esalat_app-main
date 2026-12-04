@@ -8,9 +8,9 @@ import '../core/app_theme.dart';
 
 String _normalizeKnowledgeContent(String value) {
   return value
-      .replaceAll(r'\\n', '\n')
+      .replaceAll(r'\n', '\n')
       .replaceAll('/n', '\n')
-      .replaceAll(RegExp(r'<br\\s*/?>', caseSensitive: false), '\n');
+      .replaceAll(RegExp(r'<br\s*/?>', caseSensitive: false), '\n');
 }
 
 class KnowledgeScreen extends StatefulWidget {
