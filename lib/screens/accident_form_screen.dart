@@ -78,6 +78,7 @@ class _AccidentFormScreenState extends State<AccidentFormScreen> {
   final TextEditingController _analysis = TextEditingController();
   final TextEditingController _theory = TextEditingController();
   final TextEditingController _expertSignature = TextEditingController();
+  final TextEditingController _electronicSignature = TextEditingController();
 
   // ============================================================
   // اضافه شدن متغیر عنوان کارشناس
@@ -120,6 +121,7 @@ class _AccidentFormScreenState extends State<AccidentFormScreen> {
         _analysis.text = widget.editData!['analysis'] ?? '';
         _theory.text = widget.editData!['theory'] ?? '';
         _expertSignature.text = widget.editData!['expert_signature'] ?? '';
+        _electronicSignature.text = widget.editData!['expert_electronic_signature'] ?? '';
         
         // ============================================================
         // بارگذاری عنوان کارشناس از دیتابیس
@@ -196,6 +198,7 @@ class _AccidentFormScreenState extends State<AccidentFormScreen> {
     _analysis.dispose();
     _theory.dispose();
     _expertSignature.dispose();
+    _electronicSignature.dispose();
     super.dispose();
   }
 
@@ -241,6 +244,7 @@ class _AccidentFormScreenState extends State<AccidentFormScreen> {
       textFont: peydaFont,
       titleFont: titrFont,
       typedSignature: _expertSignature.text,
+      electronicSignature: _electronicSignature.text,
     );
 
     final pdf = pw.Document(theme: pw.ThemeData.withFont(base: pw.Font.helvetica()));
@@ -689,6 +693,7 @@ class _AccidentFormScreenState extends State<AccidentFormScreen> {
       'analysis': _analysis.text,
       'theory': _theory.text,
       'expert_signature': _expertSignature.text,
+      'expert_electronic_signature': _electronicSignature.text,
       // ============================================================
       // اضافه شدن expert_title به داده‌های ارسالی
       // ============================================================
@@ -944,6 +949,8 @@ class _AccidentFormScreenState extends State<AccidentFormScreen> {
                     ),
                     const SizedBox(height: 10),
                     _buildFormField(controller: _expertSignature, label: 'نام کارشناس'),
+                    const SizedBox(height: 10),
+                    _buildFormField(controller: _electronicSignature, label: 'امضای الکترونیکی کارشناس (اختیاری)', maxLines: 2),
                   ]),
                   // ============================================================
                   _buildToggleCard('مقصر', _showGuilty1, (val) => setState(() => _showGuilty1 = val), [
