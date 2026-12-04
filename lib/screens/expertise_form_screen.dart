@@ -48,7 +48,7 @@ class _ExpertiseFormScreenState extends State<ExpertiseFormScreen> {
   final TextEditingController _axles = TextEditingController();
   final TextEditingController _model = TextEditingController();
   final TextEditingController _expertSignature = TextEditingController();
-  final TextEditingController _electronicSignature = TextEditingController();
+  bool _showElectronicSignature = false;
 
   String _expertTitle = 'کارشناس رسمی دادگستری';
   final List<String> _expertTitles = [
@@ -76,7 +76,7 @@ class _ExpertiseFormScreenState extends State<ExpertiseFormScreen> {
         _reportText.text = widget.editData!['report_text'] ?? _reportText.text;
         _opinion.text = widget.editData!['opinion_text'] ?? _opinion.text;
         _expertSignature.text = widget.editData!['expert_signature'] ?? '';
-        _electronicSignature.text = widget.editData!['expert_electronic_signature'] ?? '';
+        _showElectronicSignature = ['1', 'true', 'yes'].contains((widget.editData!['expert_electronic_signature'] ?? '').toString().toLowerCase());
         
         _expertTitle = widget.editData!['expert_title'] == 'کارشناس عالی تصادفات و امور فنی' ? 'کارشناس رسمی قوه قضائیه' : (widget.editData!['expert_title'] ?? 'کارشناس رسمی دادگستری');
         
@@ -141,7 +141,7 @@ class _ExpertiseFormScreenState extends State<ExpertiseFormScreen> {
       textFont: peydaFont,
       titleFont: titrFont,
       typedSignature: _expertSignature.text,
-      electronicSignature: _electronicSignature.text,
+      showElectronicSignature: _showElectronicSignature,
     );
 
     final pdf = pw.Document(theme: pw.ThemeData.withFont(base: pw.Font.helvetica()));
@@ -170,19 +170,6 @@ class _ExpertiseFormScreenState extends State<ExpertiseFormScreen> {
                 children: [
                   ...letterheadWidgets,
 
-                  pw.SizedBox(height: 16),
-                  
-                  pw.Center(
-                    child: pw.Text(
-                      'تعیین اصالت',
-                      style: pw.TextStyle(
-                        font: titrFont,
-                        fontSize: 14,
-                        fontWeight: pw.FontWeight.bold,
-                        color: PdfColors.black,
-                      )
-                    )
-                  ),
                   pw.SizedBox(height: 12),
                   
                   pw.Text(
@@ -345,7 +332,7 @@ class _ExpertiseFormScreenState extends State<ExpertiseFormScreen> {
       'report_text': _reportText.text,
       'opinion_text': _opinion.text,
       'expert_signature': _expertSignature.text,
-      'expert_electronic_signature': _electronicSignature.text,
+      'expert_electronic_signature': _showElectronicSignature ? '1' : '0',
       'expert_title': _expertTitle,
       'vehicle_type': _vehicleType.text,
       'vehicle_system': _system.text,
@@ -637,8 +624,19 @@ class _ExpertiseFormScreenState extends State<ExpertiseFormScreen> {
                     ),
                     const SizedBox(height: 10),
                     _buildFormField(controller: _expertSignature, label: 'نام کارشناس'),
-                    const SizedBox(height: 10),
-                    _buildFormField(controller: _electronicSignature, label: 'امضای الکترونیکی کارشناس (اختیاری)', maxLines: 2),
+                    const SizedBox(height: 6),
+                    SwitchListTile(
+                      contentPadding: EdgeInsets.zero,
+                      title: const Text(
+                        'نمایش کادر امضای الکترونیکی کارشناس (اختیاری)',
+                        style: TextStyle(fontFamily: 'Peyda', fontSize: 13),
+                      ),
+                      value: _showElectronicSignature,
+                      onChanged: widget.viewOnly
+                          ? null
+                          : (value) => setState(() => _showElectronicSignature = value),
+                      activeColor: AppColors.primary,
+                    ),
                   ]),
                   _buildToggleCard('مشخصات وسیله نقلیه', _showVehicleFields, (val) => setState(() => _showVehicleFields = val), [
                     Row(children: [
