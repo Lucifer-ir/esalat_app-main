@@ -117,8 +117,8 @@ class _ColorInspectionScreenState extends State<ColorInspectionScreen> {
               'data:image/png;base64,${base64Encode(png)}';
         }
       }
-      if ((record['signatures'] as Map).length < 2) {
-        throw Exception('امضای مشتری و کارشناس هر دو لازم است.');
+      if (!(record['signatures'] as Map).containsKey('customer')) {
+        throw Exception('امضای مشتری الزامی است. امضای الکترونیکی کارشناس اختیاری است.');
       }
       final prefs = await SharedPreferences.getInstance();
       final sid = prefs.getString('PHPSESSID');
@@ -525,7 +525,7 @@ class _ColorInspectionScreenState extends State<ColorInspectionScreen> {
                         pw.SizedBox(width: 8),
                         pw.Expanded(
                           child: _signaturePdfBox(
-                              'expert', 'مهر و امضای کارشناس', signatureData, font, fontBold),
+                              'expert', 'امضای الکترونیکی کارشناس (اختیاری)', signatureData, font, fontBold),
                         ),
                       ],
                     ),
@@ -724,7 +724,7 @@ class _ColorInspectionScreenState extends State<ColorInspectionScreen> {
                 ]),
                 _card('امضاها', [
                   _signatureBox('customer', 'امضای مشتری'),
-                  _signatureBox('expert', 'مهر و امضای کارشناس'),
+                  _signatureBox('expert', 'امضای الکترونیکی کارشناس (اختیاری)'),
                 ]),
                 const SizedBox(height: 84),
               ],
