@@ -76,7 +76,7 @@ class _ExpertiseFormScreenState extends State<ExpertiseFormScreen> {
         _opinion.text = widget.editData!['opinion_text'] ?? _opinion.text;
         _expertSignature.text = widget.editData!['expert_signature'] ?? '';
         
-        _expertTitle = widget.editData!['expert_title'] ?? 'کارشناس رسمی دادگستری';
+        _expertTitle = widget.editData!['expert_title'] == 'کارشناس عالی تصادفات و امور فنی' ? 'کارشناس رسمی قوه قضائیه' : (widget.editData!['expert_title'] ?? 'کارشناس رسمی دادگستری');
         
         _vehicleType.text = widget.editData!['vehicle_type'] ?? '';
         _system.text = widget.editData!['vehicle_system'] ?? '';
