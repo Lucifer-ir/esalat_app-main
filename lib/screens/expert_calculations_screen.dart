@@ -1,7 +1,9 @@
 import 'dart:math' as math;
+import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:url_launcher/url_launcher.dart';
 import '../core/app_theme.dart';
+import '../services/auth_service.dart';
 
 class ExpertCalculationsScreen extends StatefulWidget {
   final String? section;
@@ -15,6 +17,8 @@ class _ExpertCalculationsScreenState extends State<ExpertCalculationsScreen> {
   double? ratePercent;
   bool originality = false, accident = false, tonnage = false, panel = false;
   double ejrat = 0, depreciation = 0, speed = 0, baseFee = 0, vehicleFee = 0, finalFee = 0, discount = 0;
+  bool isEjratLoading = false;
+  String ejratError = '';
   String speedError = '';
   final factors = <String, List<int>>{'1':[3,5,7],'2':[2,3,4],'3':[2,3,4],'4':[2,3,4],'5':[1,2,3],'6':[3,5,7],'7':[1,2,3],'8':[1,2,3],'9':[1,2,3],'10':[1,2,3],'11':[2,3,5],'12':[1,3,5],'13':[2,3,5],'14':[2,4,5],'15':[2,4,6],'16':[4,6,8],'17':[0,0,3]};
   String money(double n) => n.round().toString().replaceAllMapped(RegExp(r'(?<!^)(?=(\d{3})+$)'), (_) => ',');
@@ -24,7 +28,53 @@ class _ExpertCalculationsScreenState extends State<ExpertCalculationsScreen> {
   DropdownMenuItem<String> item(String value, String text) => DropdownMenuItem(value: value, child: Text(text, style: const TextStyle(fontFamily: 'Peyda', fontSize: 13)));
   Widget result(String title, String value) => ListTile(title: Text(title, style: const TextStyle(fontFamily: 'Peyda')), trailing: Text(value, style: const TextStyle(fontFamily: 'Peyda', fontWeight: FontWeight.w700, color: AppColors.primary)));
 
-  void calcEjrat() { final c=val(carValue), d=val(days); final r=ratePercent ?? 0; ejrat = c > 0 && d > 0 && r > 0 ? c * r * d : 0; }
+  Future<void> calcEjrat() async {
+    final vehicleValue = val(carValue).round();
+    final stoppedDays = val(days).round();
+    final selectedRate = ratePercent;
+    if (vehicleValue <= 0 || stoppedDays <= 0 || rate == null || selectedRate == null) {
+      setState(() {
+        ejratError = 'ارزش خودرو، تعداد روز توقف، نوع خودرو و نرخ روزانه را کامل انتخاب کنید.';
+        ejrat = 0;
+      });
+      return;
+    }
+
+    setState(() {
+      isEjratLoading = true;
+      ejratError = '';
+    });
+    try {
+      final response = await authService.authenticatedPostJson(
+        'https://esalatcar.ir/api.php?action=calculate_ejrat',
+        body: {
+          'vehicle_value': vehicleValue,
+          'vehicle_category': rate,
+          'stopped_days': stoppedDays,
+          'rate_percent': selectedRate * 100,
+        },
+      );
+      final dynamic decoded = jsonDecode(response.body);
+      if (response.statusCode != 200 || decoded is! Map || decoded['success'] != true) {
+        final message = decoded is Map ? (decoded['message'] ?? 'محاسبه از سمت سرور انجام نشد') : 'پاسخ سرور نامعتبر است';
+        throw Exception(message);
+      }
+      final amount = num.tryParse(decoded['total_amount'].toString());
+      if (amount == null) throw Exception('مبلغ محاسبه‌شده از سرور معتبر نیست');
+      if (!mounted) return;
+      setState(() {
+        ejrat = amount.toDouble();
+        ejratError = '';
+      });
+    } catch (e) {
+      if (!mounted) return;
+      setState(() {
+        ejratError = e.toString().replaceFirst('Exception: ', '');
+      });
+    } finally {
+      if (mounted) setState(() => isEjratLoading = false);
+    }
+  }
   void calcDep() { final c=val(price), f=double.tryParse(age ?? '') ?? 0, s=int.tryParse(severity ?? '') ?? -1, p=factors[part]; if(c>0 && f>0 && s>=0 && p!=null) depreciation=math.min(c*p[s]*f/400,c*.2).toDouble(); else depreciation=0; }
   void calcSpeed() { final mu=double.tryParse(surface ?? '') ?? 0, d=val(skid), sl=val(slope), t=val(reaction), tf=double.tryParse(tire ?? '') ?? 0, ab=abs=='1'?1.1:1.0; if(mu==0 || d<0 || tire==null || abs==null || slopeType==null){speed=0; speedError=''; return;} final percent=slopeType=='flat'?0:(slopeType=='downhill'?-sl.abs():sl.abs()), theta=math.atan(percent/100), effective=9.81*(mu*tf*ab*math.cos(theta)-math.sin(theta)); if(effective<=0){speed=0; speedError='با این شرایط جاده و شیب، خودرو قادر به توقف کامل نیست (اصطکاک کافی نیست).'; return;} speed=math.sqrt(2*effective*d); speedError=''; }
   void calcFee() { const upper=[50000000.0,100000000.0,500000000.0,3000000000.0,15000000000.0,50000000000.0,100000000000.0,200000000000.0,400000000000.0,double.infinity], rates=[0.0,.0045,.004,.002,.0012,.0009,.00031,.00023,.000185,.00015]; final b=val(baseValue); baseFee=0; var rem=b, prev=0.0; for(var i=0;i<upper.length&&rem>0;i++){if(i==0){baseFee=2000000; rem=math.max(0,b-upper[0]).toDouble();}else{final part=math.min(rem,upper[i]-prev);baseFee+=part*rates[i];rem-=part;}prev=upper[i];} baseFee=math.min(baseFee.roundToDouble(),135000000).toDouble(); final count=[originality,accident,tonnage].where((x)=>x).length; vehicleFee=count==3?3000000:(count>0?2000000:0); var total=math.min(baseFee+vehicleFee,138000000).toDouble(); discount=panel&&total>0?(total*.3).roundToDouble():0; if(panel){total=total-discount;discount=baseFee+vehicleFee-total;} finalFee=total; feeStatus=count==3?'سقف ترکیبی (۳ میلیون تومان)':total>0?'عادی':'—'; }
@@ -108,11 +158,12 @@ class _ExpertCalculationsScreenState extends State<ExpertCalculationsScreen> {
         )),
         const SizedBox(height: 10),
         SizedBox(height:50,child:ElevatedButton.icon(
-          onPressed:()=>setState(calcEjrat),
+          onPressed: isEjratLoading ? null : calcEjrat,
           icon:const Icon(Icons.calculate_outlined),
-          label:const Text('محاسبه اجرت‌المثل',style:TextStyle(fontFamily:'Peyda',fontWeight:FontWeight.w700)),
+          label: Text(isEjratLoading ? 'در حال محاسبه...' : 'محاسبه اجرت‌المثل',style:const TextStyle(fontFamily:'Peyda',fontWeight:FontWeight.w700)),
           style:ElevatedButton.styleFrom(backgroundColor:const Color(0xFF6D28D9),foregroundColor:Colors.white,shape:RoundedRectangleBorder(borderRadius:BorderRadius.circular(13))),
         )),
+        if (ejratError.isNotEmpty) Padding(padding: const EdgeInsets.only(top: 8), child: Text(ejratError, style: const TextStyle(fontFamily: 'Peyda', color: Colors.red, fontSize: 12))),
         const SizedBox(height: 14),
         Container(padding:const EdgeInsets.all(16),decoration:BoxDecoration(color:const Color(0xFF6D28D9).withOpacity(.08),borderRadius:BorderRadius.circular(14)),child:Column(children:[
           const Text('مبلغ برآوردی اجرت‌المثل',style:TextStyle(fontFamily:'Peyda',fontSize:13)),
