@@ -3015,7 +3015,6 @@ if ($action === 'getUnverifiedCars') {
     $stmt = $db->prepare("
         SELECT * FROM unverified_cars
         WHERE created_by = :user_id
-           OR (is_verified = 1 AND is_public = 1)
         ORDER BY is_verified ASC, id DESC
     ");
     $stmt->execute([':user_id' => $userId]);
@@ -3056,72 +3055,10 @@ if ($action === 'deleteUnverifiedCar') {
 // ✅ تایید خودروی تایید نشده (فقط ادمین)
 // ============================================================
 if ($action === 'verifyUnverifiedCar') {
-    if (!$isAdmin) {
-        echo json_encode(['success' => false, 'message' => 'دسترسی غیرمجاز']);
-        exit;
-    }
-    
-    $id = isset($_POST['id']) ? intval($_POST['id']) : 0;
-    if ($id <= 0) {
-        echo json_encode(['success' => false, 'message' => 'شناسه خودرو نامعتبر است']);
-        exit;
-    }
-    
-    try {
-        // دریافت اطلاعات خودرو
-        $stmt = $db->prepare("SELECT * FROM unverified_cars WHERE id = :id");
-        $stmt->execute([':id' => $id]);
-        $car = $stmt->fetch(PDO::FETCH_ASSOC);
-        
-        if (!$car) {
-            echo json_encode(['success' => false, 'message' => 'خودرو یافت نشد']);
-            exit;
-        }
-        
-        // انتقال به جدول vehicles
-        $now = date('Y-m-d H:i:s');
-        $stmt = $db->prepare("INSERT INTO vehicles (
-            manufacturer_group, original_manufacturer_group, car_name, car_model,
-            other_notes, source_timestamp, source_user_id, source_user_phone,
-            source_id, created_by, created_by_username, is_seed, created_at, updated_at
-        ) VALUES (
-            :manufacturer_group, :original_manufacturer_group, :car_name, :car_model,
-            :other_notes, :source_timestamp, :source_user_id, :source_user_phone,
-            :source_id, :created_by, :created_by_username, :is_seed, :created_at, :updated_at
-        )");
-        
-        $stmt->execute([
-            ':manufacturer_group' => 'سایر گروه ها',
-            ':original_manufacturer_group' => 'سایر گروه ها',
-            ':car_name' => $car['car_name'],
-            ':car_model' => $car['car_model'] ?? '',
-            ':other_notes' => $car['description'] ?? '',
-            ':source_timestamp' => date('c'),
-            ':source_user_id' => '',
-            ':source_user_phone' => '',
-            ':source_id' => 0,
-            ':created_by' => $userId,
-            ':created_by_username' => $currentUser,
-            ':is_seed' => 1,
-            ':created_at' => $now,
-            ':updated_at' => $now
-        ]);
-        
-        $newVehicleId = (int)$db->lastInsertId();
-        
-        // علامت‌گذاری به عنوان تایید شده
-        $stmt = $db->prepare("UPDATE unverified_cars SET is_verified = 1, is_public = 1, updated_at = :updated_at WHERE id = :id AND is_verified = 0");
-        $stmt->execute([':updated_at' => $now, ':id' => $id]);
-        
-        echo json_encode([
-            'success' => true,
-            'message' => '✅ خودرو با موفقیت تایید و به لیست اضافه شد',
-            'vehicle_id' => $newVehicleId
-        ]);
-    } catch (PDOException $e) {
-        error_log('verifyUnverifiedCar failed: ' . $e->getMessage());
-        echo json_encode(['success' => false, 'message' => 'خطا در تایید خودرو: ' . $e->getMessage()]);
-    }
+    echo json_encode([
+        'success' => false,
+        'message' => 'این اطلاعات شخصی است و نیازی به تأیید ادمین ندارد.'
+    ]);
     exit;
 }
 // ============================================================
@@ -3528,35 +3465,10 @@ if ($action === 'delete_administrative_letter') {
 }
 
 if ($action === 'updateCarVisibility') {
-    if (!$isAdmin) {
-        echo json_encode(['success' => false, 'message' => 'دسترسی غیرمجاز']);
-        exit;
-    }
-    
-    $id = isset($_POST['id']) ? intval($_POST['id']) : 0;
-    $isPublic = isset($_POST['is_public']) ? intval($_POST['is_public']) : 1;
-    
-    if ($id <= 0) {
-        echo json_encode(['success' => false, 'message' => 'شناسه خودرو نامعتبر است']);
-        exit;
-    }
-    
-    try {
-        $stmt = $db->prepare("UPDATE unverified_cars SET is_public = :is_public, updated_at = :updated_at WHERE id = :id AND is_verified = 1");
-        $stmt->execute([
-            ':is_public' => $isPublic,
-            ':updated_at' => date('Y-m-d H:i:s'),
-            ':id' => $id
-        ]);
-        
-        if ($stmt->rowCount() > 0) {
-            echo json_encode(['success' => true, 'message' => 'وضعیت نمایش با موفقیت تغییر کرد']);
-        } else {
-            echo json_encode(['success' => false, 'message' => 'خودرو یافت نشد']);
-        }
-    } catch (PDOException $e) {
-        echo json_encode(['success' => false, 'message' => 'خطا در تغییر وضعیت: ' . $e->getMessage()]);
-    }
+    echo json_encode([
+        'success' => false,
+        'message' => 'امکان عمومی‌کردن اطلاعات شخصی وجود ندارد.'
+    ]);
     exit;
 }
 
