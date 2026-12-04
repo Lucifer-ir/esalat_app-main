@@ -138,6 +138,7 @@ class ExpertLetterheadPreferences {
     required pw.Font textFont,
     required pw.Font titleFont,
     String? typedSignature,
+    String? electronicSignature,
     bool showElectronicSignature = false,
   }) async {
     final settings = await load();
@@ -163,7 +164,8 @@ class ExpertLetterheadPreferences {
                 : settings['name']!,
             style: pw.TextStyle(font: textFont, fontSize: 9),
           ),
-          if (showElectronicSignature) ...[
+          if (showElectronicSignature ||
+              (electronicSignature != null && electronicSignature.trim().isNotEmpty)) ...[
             pw.SizedBox(height: 8),
             pw.Text(
               'امضای الکترونیکی کارشناس (اختیاری)',
