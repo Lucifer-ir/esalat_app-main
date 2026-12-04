@@ -152,7 +152,7 @@ class _ExpertiseFormScreenState extends State<ExpertiseFormScreen> {
     pdf.addPage(
       pw.MultiPage(
         pageFormat: PdfPageFormat.a4,
-        margin: const pw.EdgeInsets.all(50),
+        margin: const pw.EdgeInsets.all(64),
         textDirection: pw.TextDirection.rtl,
         crossAxisAlignment: pw.CrossAxisAlignment.stretch,
         pageTheme: pw.PageTheme(
@@ -171,6 +171,8 @@ class _ExpertiseFormScreenState extends State<ExpertiseFormScreen> {
                   
                   pw.Text(
                     'سلام علیکم:',
+                    textDirection: pw.TextDirection.rtl,
+                    textAlign: pw.TextAlign.right,
                     style: pw.TextStyle(
                       font: titrFont,
                       fontSize: 12,
@@ -189,6 +191,8 @@ class _ExpertiseFormScreenState extends State<ExpertiseFormScreen> {
                     ),
                     child: pw.Text(
                       _reportText.text.isEmpty ? '--------------------' : _reportText.text,
+                      textDirection: pw.TextDirection.rtl,
+                      textAlign: pw.TextAlign.right,
                       style: pw.TextStyle(
                         font: peydaFont,
                         fontSize: 10,
@@ -401,11 +405,27 @@ class _ExpertiseFormScreenState extends State<ExpertiseFormScreen> {
       children: [
         pw.Padding(
           padding: const pw.EdgeInsets.all(6),
-          child: pw.Text(value.isEmpty ? '---' : value, textDirection: pw.TextDirection.rtl, style: pw.TextStyle(font: font, fontSize: 9)),
+          child: pw.Align(
+            alignment: pw.Alignment.centerRight,
+            child: pw.Text(
+              value.isEmpty ? '---' : value,
+              textDirection: pw.TextDirection.rtl,
+              textAlign: pw.TextAlign.right,
+              style: pw.TextStyle(font: font, fontSize: 9),
+            ),
+          ),
         ),
         pw.Padding(
           padding: const pw.EdgeInsets.all(6),
-          child: pw.Text(label, textDirection: pw.TextDirection.rtl, style: pw.TextStyle(font: font, fontSize: 9, fontWeight: pw.FontWeight.bold)),
+          child: pw.Align(
+            alignment: pw.Alignment.centerRight,
+            child: pw.Text(
+              label,
+              textDirection: pw.TextDirection.rtl,
+              textAlign: pw.TextAlign.right,
+              style: pw.TextStyle(font: font, fontSize: 9, fontWeight: pw.FontWeight.bold),
+            ),
+          ),
         ),
       ],
     );
