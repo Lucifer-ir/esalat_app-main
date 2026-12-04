@@ -2002,9 +2002,27 @@ class _HomeScreenState extends State<HomeScreen> {
               Container(width: 42, height: 42, decoration: BoxDecoration(color: surface, borderRadius: BorderRadius.circular(18)), child: Icon(Icons.assignment, color: isDark ? Colors.white : const Color(0xFF334155), size: 28)),
               const SizedBox(width: 14),
               Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.end, children: [
-                Text('فرم‌های آماده کارشناسی', style: TextStyle(fontFamily: 'Peyda', fontWeight: FontWeight.w800, fontSize: 15, color: foreground)),
-                const SizedBox(height: 4),
-                Text('برای مشاهده و انتخاب فرم مورد نظر لمس کنید', style: TextStyle(fontFamily: 'Peyda', fontSize: 11, color: muted)),
+                Directionality(
+                  textDirection: TextDirection.rtl,
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      Text(
+                        'فرم‌های آماده کارشناسی',
+                        textAlign: TextAlign.right,
+                        textDirection: TextDirection.rtl,
+                        style: TextStyle(fontFamily: 'Peyda', fontWeight: FontWeight.w800, fontSize: 15, color: foreground),
+                      ),
+                      const SizedBox(height: 4),
+                      Text(
+                        'برای مشاهده و انتخاب فرم مورد نظر لمس کنید',
+                        textAlign: TextAlign.right,
+                        textDirection: TextDirection.rtl,
+                        style: TextStyle(fontFamily: 'Peyda', fontSize: 11, color: muted),
+                      ),
+                    ],
+                  ),
+                ),
               ])),
               AnimatedRotation(
                 turns: _showReadyForms ? .25 : 0,
