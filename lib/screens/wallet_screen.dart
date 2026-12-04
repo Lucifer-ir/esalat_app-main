@@ -611,7 +611,7 @@ class _WalletScreenState extends State<WalletScreen> {
             runSpacing: 8,
             children: [50000, 100000, 250000, 500000, 1000000].map((amount) =>
               ActionChip(
-                label: Text('${_formatAmount(amount)} تومان', style: TextStyle(fontFamily: 'Peyda', fontSize: 10, color: theme.textTheme.bodyMedium?.color)),
+                label: Text('${_formatAmount(amount)} تومان', style: TextStyle(fontFamily: 'Peyda', fontSize: 10, color: isDark ? Colors.white : const Color(0xFF1E293B))),
                 onPressed: _isLoading ? null : () => _setQuickAmount(amount),
                 backgroundColor: AppColors.primary.withOpacity(isDark ? .2 : .08),
                 side: BorderSide(color: AppColors.primary.withOpacity(.25)),
