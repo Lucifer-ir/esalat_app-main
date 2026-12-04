@@ -123,10 +123,7 @@ class ExpertLetterheadPreferences {
       pw.SizedBox(height: 8),
       pw.Center(child: pw.Text('بسمه تعالی',
           style: pw.TextStyle(font: titleFont, fontSize: 15))),
-      pw.SizedBox(height: 12),
-      pw.Center(child: pw.Text('سلام علیکم',
-          style: pw.TextStyle(font: titleFont, fontSize: 13))),
-      pw.SizedBox(height: 10),
+      pw.SizedBox(height: 8),
       pw.Align(
         alignment: pw.Alignment.centerRight,
         child: pw.Text(reportTitle,
