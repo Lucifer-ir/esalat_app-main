@@ -2637,6 +2637,18 @@ if ($action === 'get_all_user_reports') {
         $finalData[] = $a;
     }
 
+    // Paid/free official inquiry history
+    try {
+        $stmt = $db->prepare('SELECT id, service_title, amount, status, created_at, input_data, result_data FROM inquiry_archive WHERE user_id = :user_id ORDER BY id DESC');
+        $stmt->execute([':user_id' => $userId]);
+        foreach ($stmt->fetchAll(PDO::FETCH_ASSOC) as $inquiry) {
+            $inquiry['type'] = 'استعلام رسمی';
+            $inquiry['report_title'] = $inquiry['service_title'];
+            $inquiry['attachment'] = $inquiry['status'];
+            $finalData[] = $inquiry;
+        }
+    } catch (Throwable $e) { error_log('Inquiry archive merge: '.$e->getMessage()); }
+
     $stmt = $db->prepare("SELECT * FROM administrative_letters WHERE user_id = :user_id ORDER BY created_at DESC");
     $stmt->execute([':user_id' => $userId]);
     foreach ($stmt->fetchAll(PDO::FETCH_ASSOC) as $letter) {
