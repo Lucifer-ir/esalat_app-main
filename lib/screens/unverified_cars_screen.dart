@@ -292,7 +292,7 @@ class _UnverifiedCarsScreenState extends State<UnverifiedCarsScreen> {
         backgroundColor: isDark ? const Color(0xFF1E1E1E) : Colors.white,
         elevation: 0,
         title: const Text(
-          'خودروهای تایید نشده',
+          'خودروهای شخصی',
           style: TextStyle(
             fontFamily: 'Peyda',
             fontWeight: FontWeight.w700,
@@ -368,7 +368,7 @@ class _UnverifiedCarsScreenState extends State<UnverifiedCarsScreen> {
         controller: _searchController,
         textDirection: TextDirection.rtl,
         decoration: InputDecoration(
-          hintText: 'جستجو در خودروهای تایید نشده...',
+          hintText: 'جستجو در خودروهای من...',
           hintStyle: TextStyle(
             fontFamily: 'Peyda',
             fontSize: 13,
@@ -406,7 +406,7 @@ class _UnverifiedCarsScreenState extends State<UnverifiedCarsScreen> {
   Widget _buildEmptyState(bool isDark) {
     bool hasSearch = _searchController.text.trim().isNotEmpty;
     
-    String message = 'هنوز خودروی شخصی ثبت نکرده‌اید';
+    String message = 'هنوز خودرویی ثبت نکرده‌اید';
     if (hasSearch) {
       message = 'نتیجه‌ای برای جستجوی شما یافت نشد';
     }
