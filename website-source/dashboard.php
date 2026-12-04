@@ -926,29 +926,7 @@ function renderGroups(groups) {
     const $grid = $('#groupsGrid');
     $grid.empty();
     
-    // ============================================================
-    // اضافه کردن کارت خودروهای تایید نشده (فقط برای ادمین)
-    // ============================================================
-    if (isAdmin) {
-        const unverifiedCard = $('<div>').addClass('group-card card-car rounded-xl p-3 shadow-sm border cursor-pointer card-hover text-center')
-            .css({ 
-                backgroundColor: '<?php echo $cardBgColor; ?>', 
-                borderColor: '#ef4444', 
-                color: '<?php echo $cardTextColor; ?>', 
-                minHeight: '100px', 
-                display: 'flex', 
-                flexDirection: 'column', 
-                alignItems: 'center', 
-                justifyContent: 'center', 
-                position: 'relative',
-                borderWidth: '2px'
-            })
-            .html(`<i class="fas fa-clock text-2xl mb-2" style="color: #ef4444;"></i>
-                   <span class="text-sm font-semibold">خودروهای تایید نشده</span>
-                   <span class="group-badge" style="background-color: #ef4444;">جدید</span>`);
-        unverifiedCard.click(() => { loadUnverifiedCars(); openModal('unverifiedCarsModal'); });
-        $grid.append(unverifiedCard);
-    }
+    // خودروهای تاییدنشده در داشبورد ادمین نمایش داده نمی‌شوند.
     
     // ادامه کد قبلی برای نمایش گروه‌ها
     groups.forEach(g => {
