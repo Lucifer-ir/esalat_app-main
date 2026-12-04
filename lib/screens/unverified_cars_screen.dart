@@ -64,7 +64,7 @@ class _UnverifiedCarsScreenState extends State<UnverifiedCarsScreen> {
 
   Future<void> _getCurrentUserId() async {
     SharedPreferences prefs = await SharedPreferences.getInstance();
-    _currentUserId = prefs.getString('userId');
+    _currentUserId = prefs.getString('userId') ?? widget.userId;
     _fetchUnverifiedCars();
   }
 
