@@ -1,5 +1,6 @@
 import 'dart:convert';
 import 'package:flutter/material.dart';
+import 'package:shamsi_date/shamsi_date.dart';
 import 'package:url_launcher/url_launcher.dart';
 import '../services/auth_service.dart';
 
@@ -341,5 +342,204 @@ class _InquiriesScreenState extends State<InquiriesScreen>{
   );
  }
 
- void showArchive(){showModalBottomSheet(context:context,isScrollControlled:true,backgroundColor:Colors.transparent,builder:(ctx)=>DraggableScrollableSheet(initialChildSize:.75,builder:(ctx,sc)=>Container(decoration:const BoxDecoration(color:Colors.white,borderRadius:BorderRadius.vertical(top:Radius.circular(22))),child:Column(children:[const Padding(padding:EdgeInsets.all(18),child:Text('بایگانی استعلام‌ها',style:TextStyle(fontFamily:'Peyda',fontWeight:FontWeight.w900,fontSize:17))),Expanded(child:ListView.builder(controller:sc,itemCount:archive.length,itemBuilder:(c,i){final a=archive[i];final ok=a['status']=='success'||a['status']=='empty';return ListTile(leading:Icon(ok?Icons.check_circle:Icons.error_outline,color:ok?Colors.green:Colors.red),title:Text(a['service_title']??'',style:const TextStyle(fontFamily:'Peyda',fontWeight:FontWeight.w700)),subtitle:Text('${a['created_at']??''} • ${a['status']??''}',style:const TextStyle(fontFamily:'Peyda',fontSize:11)),trailing:Text('${money(int.tryParse('${a['amount']}')??0)} تومان',style:const TextStyle(fontFamily:'Peyda',fontSize:10)));}))]))));}
+ String _jalaliDate(dynamic raw) {
+  if (raw == null || raw.toString().trim().isEmpty) return 'تاریخ نامشخص';
+  try {
+    final value = raw.toString().trim().replaceFirst(' ', 'T');
+    final date = DateTime.parse(value);
+    return Jalali.fromDateTime(date).format(pattern: 'yyyy/MM/dd  HH:mm');
+  } catch (_) {
+    return raw.toString();
+  }
+ }
+
+ String _archiveStatus(dynamic raw) {
+  switch ((raw ?? '').toString().toLowerCase()) {
+    case 'success': return 'موفق';
+    case 'empty': return 'بدون نتیجه';
+    case 'processing': return 'در حال پردازش';
+    case 'failed': return 'ناموفق';
+    case 'refunded': return 'مبلغ بازگشت داده شد';
+    default: return (raw ?? 'نامشخص').toString();
+  }
+ }
+
+ Future<void> _openArchiveDetails(Map<String, dynamic> item) async {
+  final id = item['id'];
+  if (id == null) return;
+  showDialog(
+    context: context,
+    barrierDismissible: false,
+    builder: (_) => const Center(child: CircularProgressIndicator(color: teal)),
+  );
+  try {
+    final response = await authService.authenticatedGet('$api?action=get_inquiry_details&id=$id');
+    if (mounted) Navigator.of(context, rootNavigator: true).pop();
+    final decoded = jsonDecode(response.body);
+    if (decoded['success'] != true || decoded['data'] is! Map) {
+      toast(decoded['message'] ?? 'جزئیات این استعلام دریافت نشد');
+      return;
+    }
+    final data = Map<String, dynamic>.from(decoded['data']);
+    final input = data['input_data'] is Map
+        ? Map<String, dynamic>.from(data['input_data'])
+        : <String, dynamic>{};
+    final resultData = data['result_data'] is Map
+        ? Map<String, dynamic>.from(data['result_data'])
+        : <String, dynamic>{};
+    if (!mounted) return;
+    showModalBottomSheet(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: Colors.transparent,
+      builder: (sheetContext) => DraggableScrollableSheet(
+        initialChildSize: .78,
+        maxChildSize: .94,
+        minChildSize: .55,
+        builder: (ctx, scrollController) => Container(
+          decoration: const BoxDecoration(
+            color: Colors.white,
+            borderRadius: BorderRadius.vertical(top: Radius.circular(25)),
+          ),
+          child: ListView(
+            controller: scrollController,
+            padding: const EdgeInsets.fromLTRB(18, 12, 18, 30),
+            children: [
+              Center(child: Container(width: 42, height: 4, decoration: BoxDecoration(color: Colors.black12, borderRadius: BorderRadius.circular(8)))),
+              const SizedBox(height: 18),
+              Row(children: [
+                const Icon(Icons.receipt_long_rounded, color: teal, size: 25),
+                const SizedBox(width: 9),
+                Expanded(child: Text(data['service_title'] ?? item['service_title'] ?? 'جزئیات استعلام',
+                  style: const TextStyle(fontFamily: 'Peyda', fontSize: 16, fontWeight: FontWeight.w900))),
+              ]),
+              const SizedBox(height: 10),
+              _archiveInfoRow('تاریخ ثبت', _jalaliDate(data['created_at'])),
+              _archiveInfoRow('وضعیت', _archiveStatus(data['status'])),
+              _archiveInfoRow('هزینه', '${money(int.tryParse('${data['amount']}') ?? 0)} تومان'),
+              if ((data['provider_reference'] ?? '').toString().isNotEmpty)
+                _archiveInfoRow('شناسه پیگیری', data['provider_reference'].toString()),
+              if (input.isNotEmpty) ...[
+                const SizedBox(height: 18),
+                const Text('اطلاعات ثبت‌شده', style: TextStyle(fontFamily: 'Peyda', fontWeight: FontWeight.w900, fontSize: 13)),
+                const SizedBox(height: 8),
+                ...input.entries.map((e) => _archiveInfoRow(labels[e.key] ?? e.key, e.value.toString())),
+              ],
+              const SizedBox(height: 18),
+              const Text('پاسخ سرویس', style: TextStyle(fontFamily: 'Peyda', fontWeight: FontWeight.w900, fontSize: 13)),
+              const SizedBox(height: 8),
+              if (resultData.isEmpty)
+                const Text('پاسخی برای این درخواست ذخیره نشده است.', style: TextStyle(fontFamily: 'Peyda', color: Colors.black54, fontSize: 12))
+              else
+                ...resultData.entries.map((e) => _archiveInfoRow(e.key, e.value is Map || e.value is List ? jsonEncode(e.value) : e.value.toString())),
+            ],
+          ),
+        ),
+      ),
+    );
+  } catch (_) {
+    if (mounted) {
+      Navigator.of(context, rootNavigator: true).maybePop();
+      toast('خطا در دریافت جزئیات استعلام');
+    }
+  }
+ }
+
+ Widget _archiveInfoRow(String title, String value) {
+  return Container(
+    margin: const EdgeInsets.only(bottom: 7),
+    padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+    decoration: BoxDecoration(color: const Color(0xFFF4F7FA), borderRadius: BorderRadius.circular(11)),
+    child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+      Expanded(child: Text(title, textAlign: TextAlign.right, style: const TextStyle(fontFamily: 'Peyda', fontSize: 11, color: Color(0xFF68778A)))),
+      const SizedBox(width: 12),
+      Flexible(child: Text(value, textAlign: TextAlign.left, textDirection: TextDirection.ltr,
+        style: const TextStyle(fontFamily: 'Peyda', fontSize: 11, fontWeight: FontWeight.w700, color: Color(0xFF17263C)))),
+    ]),
+  );
+ }
+
+ void showArchive() {
+  showModalBottomSheet(
+    context: context,
+    isScrollControlled: true,
+    backgroundColor: Colors.transparent,
+    builder: (ctx) => DraggableScrollableSheet(
+      initialChildSize: .78,
+      maxChildSize: .94,
+      minChildSize: .55,
+      builder: (ctx, sc) => Container(
+        decoration: BoxDecoration(
+          color: Theme.of(context).brightness == Brightness.dark ? const Color(0xFF17263A) : Colors.white,
+          borderRadius: const BorderRadius.vertical(top: Radius.circular(24)),
+        ),
+        child: Column(children: [
+          Padding(
+            padding: const EdgeInsets.fromLTRB(18, 15, 18, 10),
+            child: Row(children: [
+              const Icon(Icons.history_rounded, color: teal, size: 24),
+              const SizedBox(width: 9),
+              const Expanded(child: Text('بایگانی استعلام‌ها', style: TextStyle(fontFamily: 'Peyda', fontWeight: FontWeight.w900, fontSize: 16))),
+              Text('${archive.length} مورد', style: const TextStyle(fontFamily: 'Peyda', color: teal, fontSize: 11)),
+            ]),
+          ),
+          const Divider(height: 1),
+          Expanded(
+            child: archive.isEmpty
+              ? const Center(child: Column(mainAxisSize: MainAxisSize.min, children: [
+                  Icon(Icons.inventory_2_outlined, size: 44, color: Colors.black26),
+                  SizedBox(height: 10),
+                  Text('هنوز استعلامی در بایگانی ثبت نشده است', style: TextStyle(fontFamily: 'Peyda', color: Colors.black54, fontSize: 12)),
+                ]))
+              : ListView.separated(
+                  controller: sc,
+                  padding: const EdgeInsets.all(14),
+                  itemCount: archive.length,
+                  separatorBuilder: (_, __) => const SizedBox(height: 8),
+                  itemBuilder: (c, i) {
+                    final item = archive[i];
+                    final status = (item['status'] ?? '').toString();
+                    final ok = status == 'success' || status == 'empty';
+                    return Material(
+                      color: Theme.of(context).brightness == Brightness.dark ? const Color(0xFF22344B) : const Color(0xFFF6F8FB),
+                      borderRadius: BorderRadius.circular(15),
+                      child: InkWell(
+                        borderRadius: BorderRadius.circular(15),
+                        onTap: () => _openArchiveDetails(item),
+                        child: Padding(
+                          padding: const EdgeInsets.all(13),
+                          child: Row(children: [
+                            Container(width: 42, height: 42, decoration: BoxDecoration(
+                              color: (ok ? Colors.green : Colors.orange).withOpacity(.10),
+                              borderRadius: BorderRadius.circular(13)),
+                              child: Icon(ok ? Icons.check_circle_outline_rounded : Icons.info_outline_rounded,
+                                color: ok ? Colors.green : Colors.orange)),
+                            const SizedBox(width: 11),
+                            Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                              Text(item['service_title'] ?? 'استعلام', style: const TextStyle(fontFamily: 'Peyda', fontWeight: FontWeight.w800, fontSize: 12)),
+                              const SizedBox(height: 5),
+                              Text(_jalaliDate(item['created_at']), style: const TextStyle(fontFamily: 'Peyda', fontSize: 10, color: Colors.black54)),
+                              const SizedBox(height: 3),
+                              Text(_archiveStatus(status), style: TextStyle(fontFamily: 'Peyda', fontSize: 10, color: ok ? Colors.green : Colors.orange)),
+                            ])),
+                            const SizedBox(width: 8),
+                            Column(crossAxisAlignment: CrossAxisAlignment.end, children: [
+                              Text('${money(int.tryParse('${item['amount']}') ?? 0)}', style: const TextStyle(fontFamily: 'Peyda', fontWeight: FontWeight.w900, color: teal, fontSize: 12)),
+                              const Text('تومان', style: TextStyle(fontFamily: 'Peyda', fontSize: 9, color: Colors.black45)),
+                              const SizedBox(height: 5),
+                              const Icon(Icons.chevron_right_rounded, color: teal, size: 20),
+                            ]),
+                          ]),
+                        ),
+                      ),
+                    );
+                  },
+                ),
+          ),
+        ]),
+      ),
+    ),
+  );
+ }
+}
 }
