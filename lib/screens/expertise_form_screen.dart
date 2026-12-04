@@ -152,22 +152,19 @@ class _ExpertiseFormScreenState extends State<ExpertiseFormScreen> {
     pdf.addPage(
       pw.MultiPage(
         pageFormat: PdfPageFormat.a4,
-        margin: const pw.EdgeInsets.all(16),
-        build: (pw.Context context) => [
-          pw.Container(
+        margin: const pw.EdgeInsets.all(34),
+        textDirection: pw.TextDirection.rtl,
+        crossAxisAlignment: pw.CrossAxisAlignment.stretch,
+        pageTheme: pw.PageTheme(
+          buildBackground: (context) => pw.Container(
+            margin: const pw.EdgeInsets.all(16),
             decoration: pw.BoxDecoration(
-              border: pw.Border.all(
-                color: PdfColors.black,
-                width: 2.0,
-              ),
+              border: pw.Border.all(color: PdfColors.black, width: 2),
               borderRadius: pw.BorderRadius.circular(6),
             ),
-            padding: const pw.EdgeInsets.all(18),
-            child: pw.Directionality(
-              textDirection: pw.TextDirection.rtl,
-              child: pw.Column(
-                crossAxisAlignment: pw.CrossAxisAlignment.start,
-                children: [
+          ),
+        ),
+        build: (pw.Context context) => [
                   ...letterheadWidgets,
 
                   pw.SizedBox(height: 12),
@@ -306,10 +303,6 @@ class _ExpertiseFormScreenState extends State<ExpertiseFormScreen> {
                       ),
                     ]
                   ),
-                ],
-              ),
-            ),
-          ),
         ],
       ),
     );
