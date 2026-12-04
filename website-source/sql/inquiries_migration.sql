@@ -1,0 +1,25 @@
+-- Migration: inquiry services, wallet ledger reference, archive
+-- Run once on the same MySQL database used by website-source/api.php.
+CREATE TABLE IF NOT EXISTS inquiry_archive (
+  id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY,
+  user_id INT NOT NULL,
+  service_id VARCHAR(64) NOT NULL,
+  service_title VARCHAR(190) NOT NULL,
+  amount BIGINT NOT NULL DEFAULT 0,
+  status ENUM('processing','success','empty','failed') NOT NULL DEFAULT 'processing',
+  request_key VARCHAR(80) NOT NULL,
+  provider_reference VARCHAR(120) NULL,
+  input_data JSON NULL,
+  result_data JSON NULL,
+  wallet_transaction_id BIGINT NULL,
+  refunded TINYINT(1) NOT NULL DEFAULT 0,
+  created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  completed_at DATETIME NULL,
+  UNIQUE KEY uq_inquiry_user_request (user_id, request_key),
+  KEY idx_inquiry_user_created (user_id, created_at),
+  KEY idx_inquiry_status (status)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- Prices are stored in settings by the backend on first save.
+-- Initial prices are applied by the backend defaults in inquiries_api.php.
+-- Contract price is configurable with settings.sale_contract_price.
