@@ -2585,7 +2585,9 @@ if ($action === 'get_all_user_reports') {
             'contract_number' => $contract['contract_number'],
             'seller_name' => $contract['seller_name'], 'buyer_name' => $contract['buyer_name'],
             'vehicle_type' => $contract['car_type'], 'police_number' => $contract['car_plate'],
-            'report_date' => $payload['date'] ?? $contract['created_at'],
+            'total_price' => $payload['totalPriceNum'] ?? '',
+            'total_price_words' => $payload['totalPriceWord'] ?? '',
+            'report_date' => $payload['contractDate'] ?? $contract['created_at'],
             'created_at' => $contract['created_at'], 'contract_data' => $contract['contract_data'],
         ];
     }
