@@ -53,9 +53,8 @@ class ExpertLetterheadPreferences {
 
     return [
       pw.Row(
-        // چیدمان فیزیکی سربرگ مستقل از RTL بودن متن باشد:
+        // ترتیب فرزندان در Row فایل PDF از چپ به راست است:
         // اطلاعات پرونده در چپ، لوگو در مرکز و مشخصات کارشناس در راست.
-        textDirection: pw.TextDirection.ltr,
         crossAxisAlignment: pw.CrossAxisAlignment.center,
         children: [
           // اطلاعات پرونده در لبه چپ سربرگ
