@@ -5,6 +5,7 @@ import 'package:http/http.dart' as http;
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:image_picker/image_picker.dart';
 import '../core/app_theme.dart';
+import '../services/auth_service.dart';
 
 class SubscriptionScreen extends StatefulWidget {
   const SubscriptionScreen({Key? key}) : super(key: key);
@@ -45,7 +46,7 @@ class _SubscriptionScreenState extends State<SubscriptionScreen> {
   Future<void> _checkUserStatus() async {
     try {
       SharedPreferences prefs = await SharedPreferences.getInstance();
-      String? sessionId = prefs.getString('PHPSESSID');
+      String? sessionId = authService.sessionId ?? prefs.getString('PHPSESSID');
       String? phone = prefs.getString('userPhone');
 
       print('📱 Session ID: $sessionId');
@@ -57,12 +58,8 @@ class _SubscriptionScreenState extends State<SubscriptionScreen> {
         return;
       }
 
-      final response = await http.get(
-        Uri.parse('$_apiUrl?action=getUserInfo'),
-        headers: {
-          'Cookie': 'PHPSESSID=$sessionId',
-          'Content-Type': 'application/json',
-        },
+      final response = await authService.authenticatedGet(
+        '$_apiUrl?action=getUserInfo',
       );
 
       print('📱 getUserInfo Response: ${response.body}');
