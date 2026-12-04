@@ -830,11 +830,35 @@ class _ContractScreenState extends State<ContractScreen> {
             style: TextStyle(fontFamily: 'Peyda', fontWeight: FontWeight.w700)),
         ]);
       case 9:
-        return _section('هزینه ثبت مبایعه‌نامه', [
-          _paymentCard('پرداخت با استعلام قانونی', '۳۵۰٬۰۰۰ تومان', 'در حال حاضر غیرفعال', false),
-          _paymentCard('پرداخت بدون استعلام', '۲۰۰٬۰۰۰ تومان', 'پرداخت کیف پول پس از فعال‌سازی سرویس مالی', false),
-          const Text('تا زمان اتصال سرویس پرداخت، هیچ مبلغی از کیف پول کسر نمی‌شود.',
-            style: TextStyle(fontFamily: 'Peyda', fontSize: 12, height: 1.8)),
+        return _section('تسویه هزینه ثبت مبایعه‌نامه', [
+          Container(
+            width: double.infinity,
+            padding: const EdgeInsets.all(16),
+            decoration: BoxDecoration(
+              color: const Color(0xFF0E6B68).withOpacity(.08),
+              borderRadius: BorderRadius.circular(16),
+              border: Border.all(color: const Color(0xFF0E6B68).withOpacity(.22)),
+            ),
+            child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+              Row(children: const [
+                Icon(Icons.account_balance_wallet_outlined, color: Color(0xFF0E6B68), size: 25),
+                SizedBox(width: 9),
+                Expanded(child: Text('پرداخت از کیف پول', style: TextStyle(fontFamily:'Peyda',fontSize:15,fontWeight:FontWeight.w800))),
+              ]),
+              const SizedBox(height: 10),
+              const Text(
+                'هزینه ثبت قرارداد هنگام تأیید نهایی، به‌صورت خودکار از موجودی کیف پول شما کسر می‌شود. مبلغ قابل پرداخت از سرور دریافت می‌شود و در برنامه مبلغ ثابتی حدس زده نشده است.',
+                style: TextStyle(fontFamily:'Peyda',fontSize:12,height:1.9),
+              ),
+              const SizedBox(height: 12),
+              const _ContractPaymentStepHint(),
+            ]),
+          ),
+          const SizedBox(height: 12),
+          const Text(
+            'اگر موجودی کافی نباشد، برنامه مبلغ کسری را نمایش می‌دهد؛ می‌توانید وارد کیف پول شوید، آن را شارژ کنید و پرداخت قرارداد را دوباره انجام دهید. تا قبل از تأیید پرداخت، فایل نهایی قرارداد صادر نمی‌شود.',
+            style: TextStyle(fontFamily:'Peyda',fontSize:12,height:1.9),
+          ),
         ]);
       case 10:
         return _section('پیش‌نمایش اطلاعات قرارداد', [
@@ -1357,6 +1381,20 @@ class _ContractScreenState extends State<ContractScreen> {
   }
 }
 
+class _ContractPaymentStepHint extends StatelessWidget {
+  const _ContractPaymentStepHint();
+  @override
+  Widget build(BuildContext context) => Container(
+    padding: const EdgeInsets.symmetric(horizontal:12,vertical:10),
+    decoration: BoxDecoration(color:const Color(0xFF0E6B68).withOpacity(.10),borderRadius:BorderRadius.circular(12)),
+    child: const Row(children:[
+      Icon(Icons.verified_user_outlined,color:Color(0xFF0E6B68),size:18),
+      SizedBox(width:8),
+      Expanded(child:Text('پرداخت فقط پس از ثبت اطلاعات و تأیید نهایی انجام می‌شود.',style:TextStyle(fontFamily:'Peyda',fontSize:11,fontWeight:FontWeight.w700))),
+    ]),
+  );
+}
+
 // ═══════════════════════════════════════════════════════════════
 // کد ساخت PDF — مشابه خروجی چاپ HTML
 // ═══════════════════════════════════════════════════════════════
@@ -1486,7 +1524,7 @@ Future<Uint8List> _buildContractPdf(_PdfInput input) async {
       build: (_) => [
         pw.Container(
           decoration: pw.BoxDecoration(
-            border: pw.Border.all(color: PdfColors.red, width: 0.85),
+            border: pw.Border.all(color: PdfColors.teal, width: 0.85),
           ),
           padding: const pw.EdgeInsets.fromLTRB(7, 5, 7, 5),
           child: pw.Directionality(

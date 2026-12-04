@@ -1881,6 +1881,24 @@ class _HomeScreenState extends State<HomeScreen> {
               onTap: _showSearchCarDialog,
             ),
           ),
+          VerticalDivider(
+            width: 1,
+            thickness: 1,
+            color: isDark ? Colors.white24 : Colors.grey.shade300,
+            indent: 12,
+            endIndent: 12,
+          ),
+          Expanded(
+            child: _buildNavButton(
+              icon: Icons.inventory_2_outlined,
+              label: 'بایگانی',
+              isDark: isDark,
+              onTap: () => Navigator.push(
+                context,
+                MaterialPageRoute(builder: (_) => const ArchiveScreen()),
+              ),
+            ),
+          ),
         ],
       ),
     );

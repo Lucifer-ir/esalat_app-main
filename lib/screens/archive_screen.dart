@@ -2,8 +2,7 @@
 
 import 'dart:convert';
 import 'package:flutter/material.dart';
-import 'package:http/http.dart' as http;
-import 'package:shared_preferences/shared_preferences.dart';
+import '../services/auth_service.dart';
 import '../core/app_theme.dart';
 import 'damage_form_screen.dart';
 import 'expertise_form_screen.dart'; 
@@ -24,6 +23,21 @@ class _ArchiveScreenState extends State<ArchiveScreen> {
   
   List<Map<String, dynamic>> _allReports = [];
   bool _isLoading = true;
+  final TextEditingController _searchController = TextEditingController();
+  String _selectedType = 'همه';
+
+  List<Map<String, dynamic>> get _visibleReports {
+    final query = _searchController.text.trim().toLowerCase();
+    return _allReports.where((report) {
+      final type = (report['type'] ?? 'نامشخص').toString();
+      final matchesType = _selectedType == 'همه' || type == _selectedType;
+      final haystack = [report['type'], report['seller_name'], report['buyer_name'], report['vehicle_type'], report['attachment'], report['letter_id'], report['report_date'], report['created_at']].join(' ').toLowerCase();
+      return matchesType && (query.isEmpty || haystack.contains(query));
+    }).toList();
+  }
+
+  @override
+  void dispose() { _searchController.dispose(); super.dispose(); }
 
   @override
   void initState() {
@@ -35,16 +49,8 @@ class _ArchiveScreenState extends State<ArchiveScreen> {
     if (!mounted) return;
     setState(() => _isLoading = true);
     
-    SharedPreferences prefs = await SharedPreferences.getInstance();
-    String? sessionId = prefs.getString('PHPSESSID');
-
     try {
-      final response = await http.get(
-        Uri.parse('$_apiUrl?action=get_all_user_reports'),
-        headers: {
-          if (sessionId != null) 'Cookie': 'PHPSESSID=$sessionId'
-        },
-      );
+      final response = await authService.authenticatedGet('$_apiUrl?action=get_all_user_reports');
 
       if (response.statusCode == 200) {
         final res = jsonDecode(response.body);
@@ -76,9 +82,6 @@ class _ArchiveScreenState extends State<ArchiveScreen> {
   }
 
   Future<void> _deleteReport(String type, int id) async {
-    SharedPreferences prefs = await SharedPreferences.getInstance();
-    String? sessionId = prefs.getString('PHPSESSID');
-
     String action = '';
     if (type == 'خسارت') action = 'delete_damage';
     else if (type == 'افت قیمت') action = 'delete_price_drop';
@@ -89,14 +92,7 @@ class _ArchiveScreenState extends State<ArchiveScreen> {
     else if (type == 'مکاتبات اداری') action = 'delete_administrative_letter';
 
     try {
-      final response = await http.post(
-        Uri.parse('$_apiUrl?action=$action'),
-        headers: {
-          'Content-Type': 'application/json',
-          if (sessionId != null) 'Cookie': 'PHPSESSID=$sessionId'
-        },
-        body: jsonEncode({'id': id}),
-      );
+      final response = await authService.authenticatedPostJson('$_apiUrl?action=$action', body: {'id': id});
 
       final res = jsonDecode(response.body);
       if (res['success'] == true) {
@@ -133,18 +129,14 @@ class _ArchiveScreenState extends State<ArchiveScreen> {
         break;
       case 'مبایعه‌نامه':
         final id = report['id'];
-        final prefs = await SharedPreferences.getInstance();
-        final sessionId = prefs.getString('PHPSESSID');
-        final response = await http.get(Uri.parse('$_apiUrl?action=get_sale_contract_details&id=$id'), headers: {if (sessionId != null) 'Cookie': 'PHPSESSID=$sessionId'});
+        final response = await authService.authenticatedGet('$_apiUrl?action=get_sale_contract_details&id=$id');
         final resultData = jsonDecode(response.body);
         if (resultData['success'] != true) { _showError(resultData['message'] ?? 'خطا در دریافت قرارداد'); return; }
         targetScreen = ContractScreen(initialData: Map<String, dynamic>.from(resultData['contract']), serverId: int.tryParse(id.toString()), viewOnly: isViewOnly);
         break;
       case 'تشخیص رنگ':
         final id = report['id'];
-        final prefs = await SharedPreferences.getInstance();
-        final sessionId = prefs.getString('PHPSESSID');
-        final response = await http.get(Uri.parse('$_apiUrl?action=get_color_inspection_details&id=$id'), headers: {if (sessionId != null) 'Cookie': 'PHPSESSID=$sessionId'});
+        final response = await authService.authenticatedGet('$_apiUrl?action=get_color_inspection_details&id=$id');
         final resultData = jsonDecode(response.body);
         if (resultData['success'] != true) { _showError(resultData['message'] ?? 'خطا در دریافت گزارش'); return; }
         targetScreen = ColorInspectionScreen(initialData: Map<String, dynamic>.from(resultData['report']), serverId: int.tryParse(id.toString()), viewOnly: isViewOnly);
@@ -182,178 +174,150 @@ class _ArchiveScreenState extends State<ArchiveScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final isDark = Theme.of(context).brightness == Brightness.dark;
-
+    final theme = Theme.of(context);
+    final isDark = theme.brightness == Brightness.dark;
+    final visible = _visibleReports;
+    final types = ['همه', ..._allReports.map((e) => (e['type'] ?? 'نامشخص').toString()).toSet()];
     return Scaffold(
-      backgroundColor: isDark ? const Color(0xFF0F172A) : const Color(0xFFF5F7FA),
+      backgroundColor: isDark ? const Color(0xFF0B1220) : const Color(0xFFF4F7FB),
       appBar: AppBar(
-        title: const Text(
-          'بایگانی کارشناسی‌ها',
-          style: TextStyle(fontFamily: 'Peyda', fontWeight: FontWeight.w700),
-        ),
-        backgroundColor: isDark ? const Color(0xFF1E1E1E) : Colors.white,
-        elevation: 0,
-        centerTitle: true,
+        title: const Text('بایگانی گزارش‌ها', style: TextStyle(fontFamily:'Peyda',fontWeight:FontWeight.w800)),
+        centerTitle: true, elevation: 0,
+        backgroundColor: isDark ? const Color(0xFF111C2D) : Colors.white,
+        actions: [IconButton(tooltip:'بارگذاری مجدد',onPressed:_fetchAllReports,icon:const Icon(Icons.refresh_rounded))],
       ),
-      body: _isLoading
-          ? const Center(child: CircularProgressIndicator(color: AppColors.primary))
+      body: Column(children: [
+        Container(
+          width: double.infinity, padding: const EdgeInsets.fromLTRB(18,18,18,16),
+          decoration: BoxDecoration(
+            color: isDark ? const Color(0xFF111C2D) : Colors.white,
+            borderRadius: const BorderRadius.vertical(bottom: Radius.circular(24)),
+          ),
+          child: Column(crossAxisAlignment:CrossAxisAlignment.stretch,children:[
+            Row(children:[
+              Expanded(child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
+                Text('همه پرونده‌ها در یک نگاه',style:TextStyle(fontFamily:'Peyda',fontSize:17,fontWeight:FontWeight.w800,color:theme.colorScheme.onSurface)),
+                const SizedBox(height:4),
+                Text('${_allReports.length} گزارش ثبت‌شده',style:TextStyle(fontFamily:'Peyda',fontSize:12,color:theme.colorScheme.onSurfaceVariant)),
+              ])),
+              Container(width:48,height:48,decoration:BoxDecoration(color:AppColors.primary.withOpacity(.10),borderRadius:BorderRadius.circular(15)),child:const Icon(Icons.inventory_2_outlined,color:AppColors.primary,size:25)),
+            ]),
+            const SizedBox(height:14),
+            TextField(
+              controller:_searchController,
+              onChanged:(_)=>setState((){}),
+              style:const TextStyle(fontFamily:'Peyda',fontSize:13),
+              decoration:InputDecoration(
+                hintText:'جستجو در نوع گزارش، نام طرفین، خودرو...',
+                hintStyle:const TextStyle(fontFamily:'Peyda',fontSize:12),
+                prefixIcon:const Icon(Icons.search_rounded),
+                suffixIcon:_searchController.text.isEmpty?null:IconButton(icon:const Icon(Icons.close),onPressed:(){_searchController.clear();setState((){});}),
+                filled:true,fillColor:isDark?const Color(0xFF1D2A3D):const Color(0xFFF4F7FB),
+                border:OutlineInputBorder(borderRadius:BorderRadius.circular(14),borderSide:BorderSide.none),
+                contentPadding:const EdgeInsets.symmetric(vertical:13),
+              ),
+            ),
+            const SizedBox(height:12),
+            SizedBox(height:38,child:ListView.separated(
+              scrollDirection:Axis.horizontal,itemCount:types.length,
+              separatorBuilder:(_,__)=>const SizedBox(width:7),
+              itemBuilder:(context,index){
+                final type=types[index], selected=type==_selectedType;
+                return ChoiceChip(
+                  label:Text(type,style:const TextStyle(fontFamily:'Peyda',fontSize:11,fontWeight:FontWeight.w700)),
+                  selected:selected,onSelected:(_){setState(()=>_selectedType=type);},
+                  selectedColor:AppColors.primary.withOpacity(.16),
+                  backgroundColor:isDark?const Color(0xFF1D2A3D):const Color(0xFFF4F7FB),
+                  side:BorderSide(color:selected?AppColors.primary.withOpacity(.5):Colors.transparent),
+                  showCheckmark:false,
+                  labelStyle:TextStyle(color:selected?AppColors.primary:theme.colorScheme.onSurfaceVariant),
+                  padding:const EdgeInsets.symmetric(horizontal:8),
+                );
+              },
+            )),
+          ]),
+        ),
+        Expanded(child:_isLoading
+          ? const Center(child:CircularProgressIndicator(color:AppColors.primary))
           : _allReports.isEmpty
-              ? Center(
-                  child: Column(
-                    mainAxisAlignment: MainAxisAlignment.center,
-                    children: [
-                      Icon(Icons.folder_open, size: 80, color: isDark ? Colors.grey[700] : Colors.grey[300]),
-                      const SizedBox(height: 16),
-                      Text(
-                        'هیچ گزارشی ثبت نشده است',
-                        style: TextStyle(
-                          fontFamily: 'Peyda',
-                          fontSize: 16,
-                          color: isDark ? Colors.grey[400] : Colors.grey[600]
-                        ),
-                      ),
-                    ],
-                  ),
-                )
+            ? _emptyState(isDark,'هنوز گزارشی ثبت نشده','بعد از ثبت کارشناسی یا مبایعه‌نامه، پرونده‌ها اینجا نمایش داده می‌شوند',Icons.folder_open_rounded)
+            : visible.isEmpty
+              ? _emptyState(isDark,'نتیجه‌ای پیدا نشد','عبارت جستجو یا فیلتر نوع گزارش را تغییر بده',Icons.search_off_rounded)
               : RefreshIndicator(
-                  onRefresh: _fetchAllReports,
-                  color: AppColors.primary,
-                  child: ListView.builder(
-                    padding: const EdgeInsets.all(16),
-                    itemCount: _allReports.length,
-                    itemBuilder: (context, index) {
-                      final report = _allReports[index];
-                      final type = report['type'] ?? 'نامشخص';
-                      final attachment = report['attachment'] ?? report['letter_id'] ?? '---';
-                      final date = report['report_date'] ?? report['created_at'] ?? '---';
-                      final id = report['id'];
-                      final expert = report['expert_signature'] ?? '';
-
-                      return Card(
-                        color: isDark ? const Color(0xFF1E293B) : Colors.white,
-                        margin: const EdgeInsets.only(bottom: 12),
-                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-                        elevation: 2,
-                        child: ExpansionTile(
-                          leading: CircleAvatar(
-                            backgroundColor: _getTypeColor(type).withOpacity(0.1),
-                            child: Icon(_getTypeIcon(type), color: _getTypeColor(type), size: 22),
-                          ),
-                          title: Text(
-                            type,
-                            style: TextStyle(
-                              fontFamily: 'Peyda',
-                              fontWeight: FontWeight.bold,
-                              fontSize: 15,
-                              color: _getTypeColor(type)
-                            ),
-                          ),
-                          subtitle: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Text(
-                                'شماره پیوست: $attachment',
-                                style: TextStyle(
-                                  fontFamily: 'Peyda',
-                                  fontSize: 12,
-                                  color: isDark ? Colors.white60 : Colors.grey[600]
-                                ),
-                              ),
-                              Text(
-                                'تاریخ: $date',
-                                style: TextStyle(
-                                  fontFamily: 'Peyda',
-                                  fontSize: 12,
-                                  color: isDark ? Colors.white60 : Colors.grey[600]
-                                ),
-                              ),
+                  onRefresh:_fetchAllReports,color:AppColors.primary,
+                  child:ListView.builder(
+                    padding:const EdgeInsets.fromLTRB(16,16,16,28),
+                    itemCount:visible.length,
+                    itemBuilder:(context,index){
+                      final report=visible[index];
+                      final type=(report['type']??'نامشخص').toString();
+                      final attachment=report['attachment']??report['letter_id']??'---';
+                      final date=report['report_date']??report['created_at']??'---';
+                      final id=int.tryParse(report['id'].toString())??0;
+                      final expert=(report['expert_signature']??'').toString();
+                      final color=_getTypeColor(type);
+                      return Container(
+                        margin:const EdgeInsets.only(bottom:12),
+                        decoration:BoxDecoration(
+                          color:isDark?const Color(0xFF142033):Colors.white,
+                          borderRadius:BorderRadius.circular(18),
+                          border:Border.all(color:isDark?Colors.white10:const Color(0xFFE6ECF3)),
+                          boxShadow:[BoxShadow(color:Colors.black.withOpacity(isDark ? .12 : .035),blurRadius:14,offset:const Offset(0,5))],
+                        ),
+                        child:Theme(
+                          data:theme.copyWith(dividerColor:Colors.transparent),
+                          child:ExpansionTile(
+                            tilePadding:const EdgeInsets.symmetric(horizontal:14,vertical:7),
+                            childrenPadding:const EdgeInsets.fromLTRB(14,0,14,14),
+                            leading:Container(width:44,height:44,decoration:BoxDecoration(color:color.withOpacity(.11),borderRadius:BorderRadius.circular(13)),child:Icon(_getTypeIcon(type),color:color,size:22)),
+                            title:Text(type,style:TextStyle(fontFamily:'Peyda',fontWeight:FontWeight.w800,fontSize:14,color:theme.colorScheme.onSurface)),
+                            subtitle:Padding(padding:const EdgeInsets.only(top:5),child:Wrap(spacing:12,runSpacing:4,children:[
+                              _meta(Icons.numbers_rounded,'$attachment',theme),
+                              _meta(Icons.calendar_today_outlined,'$date',theme),
+                            ])),
+                            children:[
+                              if(expert.isNotEmpty)_buildInfoRow('کارشناس:',expert,isDark),
+                              if(type=='مبایعه‌نامه')...[
+                                if((report['seller_name']??'').toString().isNotEmpty)_buildInfoRow('فروشنده:',report['seller_name'].toString(),isDark),
+                                if((report['buyer_name']??'').toString().isNotEmpty)_buildInfoRow('خریدار:',report['buyer_name'].toString(),isDark),
+                                if((report['vehicle_type']??'').toString().isNotEmpty)_buildInfoRow('خودرو:',report['vehicle_type'].toString(),isDark),
+                                if((report['police_number']??'').toString().isNotEmpty)_buildInfoRow('پلاک:',report['police_number'].toString(),isDark),
+                                _buildInfoRow('وضعیت پرداخت:',report['payment_status']=='paid'?'پرداخت‌شده':'در انتظار پرداخت',isDark),
+                                if(report['payment_amount']!=null)_buildInfoRow('مبلغ پرداخت:','${report['payment_amount']} تومان',isDark),
+                              ],
+                              if(type=='تشخیص رنگ')...[
+                                if((report['customer_name']??'').toString().isNotEmpty)_buildInfoRow('مراجعه‌کننده:',report['customer_name'].toString(),isDark),
+                                if((report['vehicle_type']??'').toString().isNotEmpty)_buildInfoRow('نوع خودرو:',report['vehicle_type'].toString(),isDark),
+                              ],
+                              if(type=='خسارت'&&report['vehicle_type']!=null)_buildInfoRow('نوع خودرو:',report['vehicle_type'].toString(),isDark),
+                              if(type=='اصالت'&&report['report_title']!=null)_buildInfoRow('عنوان:',report['report_title'].toString(),isDark),
+                              if(type=='تصادفات'&&report['address']!=null)_buildInfoRow('آدرس حادثه:',report['address'].toString(),isDark),
+                              if(type=='مکاتبات اداری')...[_buildInfoRow('عنوان:',report['title']??'---',isDark),_buildInfoRow('موضوع:',report['subject']??'---',isDark)],
+                              const SizedBox(height:10),
+                              Wrap(spacing:8,runSpacing:8,children:[
+                                _buildActionButton(label:'مشاهده / چاپ',icon:Icons.picture_as_pdf_rounded,color:AppColors.primary,onPressed:()=>_openReportForm(report,true)),
+                                _buildActionButton(label:'ویرایش',icon:Icons.edit_rounded,color:Colors.orange,onPressed:()=>_openReportForm(report,false)),
+                                _buildActionButton(label:'حذف',icon:Icons.delete_outline_rounded,color:Colors.red,onPressed:()=>_showDeleteDialog(type,id)),
+                              ]),
                             ],
                           ),
-                          children: [
-                            Padding(
-                              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-                              child: Column(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                children: [
-                                  if (expert.isNotEmpty) _buildInfoRow('کارشناس:', expert, isDark),
-                                  if (type == 'مبایعه‌نامه') ...[
-                                    if ((report['seller_name'] ?? '').toString().isNotEmpty) _buildInfoRow('فروشنده:', report['seller_name'].toString(), isDark),
-                                    if ((report['buyer_name'] ?? '').toString().isNotEmpty) _buildInfoRow('خریدار:', report['buyer_name'].toString(), isDark),
-                                    if ((report['vehicle_type'] ?? '').toString().isNotEmpty) _buildInfoRow('خودرو:', report['vehicle_type'].toString(), isDark),
-                                    if ((report['police_number'] ?? '').toString().isNotEmpty) _buildInfoRow('پلاک:', report['police_number'].toString(), isDark),
-                                    _buildInfoRow(
-                                      'وضعیت پرداخت:',
-                                      report['payment_status'] == 'paid' ? 'پرداخت‌شده' : 'در انتظار پرداخت',
-                                      isDark,
-                                    ),
-                                    if (report['payment_amount'] != null)
-                                      _buildInfoRow('مبلغ پرداخت:', '${report['payment_amount']} تومان', isDark),
-                                  ],
-                                  if (type == 'تشخیص رنگ') ...[
-                                    if ((report['customer_name'] ?? '').toString().isNotEmpty) _buildInfoRow('مراجعه‌کننده:', report['customer_name'].toString(), isDark),
-                                    if ((report['vehicle_type'] ?? '').toString().isNotEmpty) _buildInfoRow('نوع خودرو:', report['vehicle_type'].toString(), isDark),
-                                    if ((report['attachment'] ?? '').toString().isNotEmpty) _buildInfoRow('پلاک:', report['attachment'].toString(), isDark),
-                                  ],
-                                  
-                                  if (type == 'خسارت') ...[
-                                    if (report['vehicle_type'] != null && report['vehicle_type'].toString().isNotEmpty) 
-                                      _buildInfoRow('نوع خودرو:', report['vehicle_type'], isDark),
-                                    if (report['damage_parts'] != null && report['damage_parts'].toString().isNotEmpty) 
-                                      _buildInfoRow('قطعات آسیب‌دیده:', report['damage_parts'], isDark),
-                                  ],
-                                  
-                                  if (type == 'اصالت' && report['report_title'] != null) 
-                                    _buildInfoRow('عنوان:', report['report_title'], isDark),
-                                  if (type == 'تصادفات' && report['address'] != null && report['address'].toString().isNotEmpty) 
-                                    _buildInfoRow('آدرس حادثه:', report['address'], isDark),
-                                  if (type == 'مکاتبات اداری') ...[
-                                    _buildInfoRow('عنوان:', report['title'] ?? '---', isDark),
-                                    _buildInfoRow('موضوع:', report['subject'] ?? '---', isDark),
-                                  ],
-
-                                  const Divider(height: 24),
-                                  
-                                  Row(
-                                    children: [
-                                      Expanded(
-                                        child: _buildActionButton(
-                                          label: 'چاپ',
-                                          icon: Icons.picture_as_pdf,
-                                          color: Colors.red,
-                                          onPressed: () => _openReportForm(report, true),
-                                        ),
-                                      ),
-                                      const SizedBox(width: 8),
-                                      Expanded(
-                                        child: _buildActionButton(
-                                          label: 'ویرایش',
-                                          icon: Icons.edit_outlined,
-                                          color: Colors.blue,
-                                          onPressed: () => _openReportForm(report, false),
-                                        ),
-                                      ),
-                                      const SizedBox(width: 8),
-                                      Expanded(
-                                        child: _buildActionButton(
-                                          label: 'حذف',
-                                          icon: Icons.delete_outline,
-                                          color: Colors.grey,
-                                          onPressed: () => _showDeleteDialog(type, id),
-                                        ),
-                                      ),
-                                    ],
-                                  ),
-                                ],
-                              ),
-                            ),
-                          ],
                         ),
                       );
                     },
                   ),
-                ),
+                )),
+      ]),
     );
   }
+
+  Widget _meta(IconData icon,String value,ThemeData theme)=>Row(mainAxisSize:MainAxisSize.min,children:[Icon(icon,size:12,color:theme.colorScheme.onSurfaceVariant),const SizedBox(width:4),Text(value,style:TextStyle(fontFamily:'Peyda',fontSize:10,color:theme.colorScheme.onSurfaceVariant),maxLines:1,overflow:TextOverflow.ellipsis)]);
+
+  Widget _emptyState(bool isDark,String title,String subtitle,IconData icon)=>Center(child:Padding(padding:const EdgeInsets.all(28),child:Column(mainAxisSize:MainAxisSize.min,children:[
+    Container(width:76,height:76,decoration:BoxDecoration(color:AppColors.primary.withOpacity(.10),borderRadius:BorderRadius.circular(24)),child:Icon(icon,color:AppColors.primary,size:36)),
+    const SizedBox(height:16),Text(title,style:TextStyle(fontFamily:'Peyda',fontSize:16,fontWeight:FontWeight.w800,color:isDark?Colors.white:const Color(0xFF243247))),
+    const SizedBox(height:7),Text(subtitle,textAlign:TextAlign.center,style:TextStyle(fontFamily:'Peyda',fontSize:12,height:1.7,color:isDark?Colors.white60:Colors.blueGrey)),
+  ])));
+
 
   Widget _buildInfoRow(String label, String value, bool isDark) {
     return Padding(
