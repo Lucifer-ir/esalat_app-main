@@ -448,7 +448,7 @@ class _UnverifiedCarsScreenState extends State<UnverifiedCarsScreen> {
               ),
               textAlign: TextAlign.center,
             ),
-            if (hasSearch || hasFilter)
+            if (hasSearch)
               TextButton(
                 onPressed: () {
                   setState(() {
@@ -682,7 +682,7 @@ class _UnverifiedCarsScreenState extends State<UnverifiedCarsScreen> {
                         spacing: 8,
                         runSpacing: 8,
                         children: [
-                          if (isOwner)
+                          if (canDelete)
                             _buildActionChip(
                               label: 'ویرایش',
                               icon: Icons.edit_outlined,
