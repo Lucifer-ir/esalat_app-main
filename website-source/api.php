@@ -3014,7 +3014,7 @@ if ($action === 'getUnverifiedCars') {
     // خودروهای تاییدشده‌ی عمومی برای همه قابل مشاهده‌اند.
     $stmt = $db->prepare("
         SELECT * FROM unverified_cars
-        WHERE (created_by = :user_id AND is_verified = 0)
+        WHERE created_by = :user_id
            OR (is_verified = 1 AND is_public = 1)
         ORDER BY is_verified ASC, id DESC
     ");
@@ -3038,7 +3038,7 @@ if ($action === 'deleteUnverifiedCar') {
     
     try {
         // حذف خودروهای تاییدنشده فقط توسط مالک همان خودرو مجاز است.
-        $sql = "DELETE FROM unverified_cars WHERE id = :id AND created_by = :user_id AND is_verified = 0";
+        $sql = "DELETE FROM unverified_cars WHERE id = :id AND created_by = :user_id";
         $stmt = $db->prepare($sql);
         $stmt->execute([':id' => $id, ':user_id' => $userId]);
         
