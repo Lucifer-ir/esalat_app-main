@@ -255,7 +255,7 @@ class _AccidentFormScreenState extends State<AccidentFormScreen> {
     pdf.addPage(
       pw.MultiPage(
         pageFormat: PdfPageFormat.a4,
-        margin: const pw.EdgeInsets.all(64),
+        margin: const pw.EdgeInsets.all(84),
         textDirection: pw.TextDirection.rtl,
         crossAxisAlignment: pw.CrossAxisAlignment.stretch,
         pageTheme: pw.PageTheme(
