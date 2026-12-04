@@ -13,6 +13,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:shamsi_date/shamsi_date.dart';
 import 'package:signature/signature.dart';
 import 'archive_screen.dart';
+import 'wallet_screen.dart';
 
 /// Native sale contract form with server storage and electronic signatures.
 class ContractScreen extends StatefulWidget {
@@ -421,7 +422,11 @@ class _ContractScreenState extends State<ContractScreen> {
       }
       _serverId = int.tryParse(result['contract_id'].toString());
       _editingId = _serverId?.toString() ?? id;
-      if (mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('مبایعه‌نامه در سرور ذخیره شد.')));
+      if (_serverId == null) throw Exception('شناسه قرارداد از سرور دریافت نشد');
+
+      final paid = await _settleContractPayment();
+      if (!paid) return false;
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('مبایعه‌نامه ثبت و هزینه آن از کیف پول پرداخت شد.')));
       return true;
     } catch (e, st) {
       _logError('_save failed', e, st);
@@ -429,6 +434,100 @@ class _ContractScreenState extends State<ContractScreen> {
       return false;
     } finally { if (mounted) setState(() => _saving = false); }
   }
+
+
+  Future<bool> _settleContractPayment() async {
+    final prefs = await SharedPreferences.getInstance();
+    final sessionId = prefs.getString('PHPSESSID');
+
+    Future<Map<String, dynamic>> pay() async {
+      final response = await http.post(
+        Uri.parse('$_apiUrl?action=pay_sale_contract'),
+        headers: {
+          'Content-Type': 'application/json',
+          if (sessionId != null) 'Cookie': 'PHPSESSID=$sessionId',
+        },
+        body: jsonEncode({'id': _serverId}),
+      ).timeout(const Duration(seconds: 30));
+      final decoded = jsonDecode(response.body);
+      if (decoded is! Map<String, dynamic>) throw Exception('پاسخ نامعتبر از سرور دریافت شد');
+      return decoded;
+    }
+
+    try {
+      var result = await pay();
+      if (result['success'] == true) return true;
+      if (result['code'] == 'PRICE_NOT_CONFIGURED') {
+        if (mounted) ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text(result['message']?.toString() ?? 'هزینه قرارداد در تنظیمات تعیین نشده است')),
+        );
+        return false;
+      }
+      if (result['code'] != 'INSUFFICIENT_BALANCE') {
+        throw Exception(result['message'] ?? 'پرداخت قرارداد انجام نشد');
+      }
+
+      final requiredAmount = int.tryParse('${result['required'] ?? 0}') ?? 0;
+      final balance = int.tryParse('${result['balance'] ?? 0}') ?? 0;
+      final shortage = int.tryParse('${result['shortage'] ?? (requiredAmount - balance)}') ?? 0;
+      if (!mounted) return false;
+
+      final openWallet = await showModalBottomSheet<bool>(
+        context: context,
+        isScrollControlled: true,
+        backgroundColor: Colors.transparent,
+        builder: (sheetContext) => SafeArea(
+          child: Container(
+            padding: const EdgeInsets.fromLTRB(20, 20, 20, 24),
+            decoration: BoxDecoration(
+              color: Theme.of(sheetContext).colorScheme.surface,
+              borderRadius: const BorderRadius.vertical(top: Radius.circular(22)),
+            ),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Center(child: Container(width: 38, height: 4, decoration: BoxDecoration(color: Colors.grey.shade400, borderRadius: BorderRadius.circular(8)))),
+                const SizedBox(height: 18),
+                const Text('موجودی کیف پول کافی نیست', textAlign: TextAlign.center, style: TextStyle(fontFamily: 'Peyda', fontSize: 17, fontWeight: FontWeight.bold)),
+                const SizedBox(height: 12),
+                Text('موجودی فعلی: ${_formatContractAmount(balance)} تومان', textAlign: TextAlign.center, style: const TextStyle(fontFamily: 'Peyda')),
+                Text('هزینه قرارداد: ${_formatContractAmount(requiredAmount)} تومان', textAlign: TextAlign.center, style: const TextStyle(fontFamily: 'Peyda')),
+                const SizedBox(height: 6),
+                Text('مبلغ موردنیاز برای شارژ: ${_formatContractAmount(shortage)} تومان', textAlign: TextAlign.center, style: const TextStyle(fontFamily: 'Peyda', fontWeight: FontWeight.bold)),
+                const SizedBox(height: 18),
+                FilledButton.icon(
+                  onPressed: () => Navigator.pop(sheetContext, true),
+                  icon: const Icon(Icons.account_balance_wallet_outlined),
+                  label: const Text('رفتن به کیف پول و شارژ'),
+                ),
+                TextButton(onPressed: () => Navigator.pop(sheetContext, false), child: const Text('فعلاً نه')),
+              ],
+            ),
+          ),
+        ),
+      );
+
+      if (openWallet != true || !mounted) return false;
+      await Navigator.push(context, MaterialPageRoute(builder: (_) => const WalletScreen()));
+      if (!mounted) return false;
+      result = await pay();
+      if (result['success'] == true) return true;
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(result['message']?.toString() ?? 'پس از شارژ، پرداخت قرارداد انجام نشد')),
+      );
+      return false;
+    } catch (e, st) {
+      _logError('_settleContractPayment failed', e, st);
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('پرداخت قرارداد انجام نشد: $e')));
+      return false;
+    }
+  }
+
+  String _formatContractAmount(int amount) => amount.toString().replaceAllMapped(
+    RegExp(r'\B(?=(\d{3})+(?!\d))'),
+    (match) => ',',
+  );
 
   Future<Uint8List?> _signaturePng(SignatureController controller) async {
     if (controller.isEmpty) return null;
