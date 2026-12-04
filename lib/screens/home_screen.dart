@@ -2017,10 +2017,10 @@ class _HomeScreenState extends State<HomeScreen> {
         sectionTitle('محاسبات و فرمول‌های کارشناسی'),
         Padding(padding: const EdgeInsets.symmetric(horizontal:4), child: GridView.count(shrinkWrap:true,physics:const NeverScrollableScrollPhysics(),crossAxisCount:3,crossAxisSpacing:12,mainAxisSpacing:12,childAspectRatio:.92,children:[
           tile('محاسبه اجرت المثل',Icons.layers,const Color(0xFF9B51E0),()=>_navigateToExpertCalculations(section: 'ejrat')),
-          tile('محاسبه افت قیمت',Icons.show_chart,const Color(0xFF22C55E),()=>_checkAccessAndNavigate('محاسبه افت قیمت','price_drop')),
-          tile('محاسبه سرعت خودرو',Icons.speed,const Color(0xFF3B82F6),_navigateToExpertCalculations),
+          tile('محاسبه افت قیمت',Icons.show_chart,const Color(0xFF22C55E),()=>_navigateToExpertCalculations(section: 'dep')),
+          tile('محاسبه سرعت خودرو',Icons.speed,const Color(0xFF3B82F6),()=>_navigateToExpertCalculations(section: 'speed')),
           tile('مکاتبات اداری',Icons.mail_outline,const Color(0xFF14B8A6),()=>_checkAccessAndNavigate('مکاتبات اداری','administrative_letters')),
-          tile('محاسبه دستمزد کارشناسی',Icons.volunteer_activism,const Color(0xFFF97316),_navigateToExpertCalculations),
+          tile('محاسبه دستمزد کارشناسی',Icons.volunteer_activism,const Color(0xFFF97316),()=>_navigateToExpertCalculations(section: 'fee')),
           tile('مبایعه‌نامه الکترونیکی',Icons.edit_note,const Color(0xFFEC4899),()=>_checkAccessAndNavigate('مبایعه‌نامه','contract')),
         ])),
         sectionTitle('قوانین، دستورالعمل و دانستنی‌ها'),
