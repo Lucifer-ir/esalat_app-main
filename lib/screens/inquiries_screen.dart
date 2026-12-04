@@ -15,6 +15,54 @@ class _InquiriesScreenState extends State<InquiriesScreen>{
  List<Map<String,dynamic>> services=[],archive=[]; String category='خودرویی'; int balance=0; bool loading=true,busy=false,providerMock=true; String plateLetter='الف'; Map<String,dynamic>? selected,result; String? error;
  @override void initState(){super.initState();load();}
  @override void dispose(){for(final c in fields.values){c.dispose();}super.dispose();}
+ static const Map<String, String> bankBins = {
+  "207177": "توسعه صادرات",
+  "502229": "پاسارگاد",
+  "502806": "شهر",
+  "502908": "توسعه تعاون",
+  "502910": "کارآفرین",
+  "502938": "دی",
+  "504172": "رسالت",
+  "505416": "گردشگری",
+  "505785": "ایران زمین",
+  "505801": "مؤسسه اعتباری کوثر",
+  "589210": "سپه",
+  "589463": "رفاه کارگران",
+  "603769": "صادرات",
+  "603770": "کشاورزی",
+  "603799": "ملی",
+  "606373": "مهر",
+  "610433": "ملت",
+  "621986": "سامان",
+  "622106": "پارسیان",
+  "627353": "تجارت",
+  "627381": "انصار",
+  "627412": "اقتصاد نوین",
+  "627488": "کارآفرین",
+  "627648": "توسعه صادرات",
+  "627760": "پست بانک",
+  "627884": "پارسیان",
+  "627961": "صنعت و معدن",
+  "628023": "مسکن",
+  "636214": "تات",
+  "639194": "پارسیان",
+  "639217": "کشاورزی",
+  "639346": "سینا",
+  "639347": "پاسارگاد",
+  "639370": "مهر اقتصاد",
+  "639607": "سرمایه",
+  "991975": "ملت"
+};
+ String _englishDigits(String value) {
+  const fa='۰۱۲۳۴۵۶۷۸۹', ar='٠١٢٣٤٥٦٧٨٩';
+  for(var n=0;n<10;n++){value=value.replaceAll(fa[n], '$n').replaceAll(ar[n], '$n');}
+  return value;
+ }
+ String? _bankName(String raw) {
+  final digits=_englishDigits(raw).replaceAll(RegExp(r'\\D'), '');
+  if(digits.length < 6) return null;
+  return bankBins[digits.substring(0,6)];
+ }
  String money(int n)=>n.toString().replaceAllMapped(RegExp(r'\B(?=(\d{3})+(?!\d))'),(m)=>',');
  Future<void> load()async{setState(()=>loading=true);try{final r=await Future.wait([authService.authenticatedGet('$api?action=get_inquiry_catalog'),authService.authenticatedGet('$api?action=get_wallet'),authService.authenticatedGet('$api?action=get_inquiry_archive')]);final a=jsonDecode(r[0].body),w=jsonDecode(r[1].body),h=jsonDecode(r[2].body);if(a['success']==true){services=List<Map<String,dynamic>>.from(a['services']);providerMock=a['provider_mode']=='mock';}if(w['success']==true)balance=int.tryParse('${w['balance']}')??0;if(h['success']==true)archive=List<Map<String,dynamic>>.from(h['data']);error=null;}catch(_){error='دریافت اطلاعات از سرور انجام نشد.';}if(mounted)setState(()=>loading=false);}
  List<Map<String,dynamic>> get visible=>services.where((e)=>e['category']==category).toList();
@@ -253,17 +301,38 @@ class _InquiriesScreenState extends State<InquiriesScreen>{
   for (final f in otherFields) {
     formFields.add(Padding(
       padding: const EdgeInsets.only(bottom: 13),
-      child: TextField(
-        controller: fields.putIfAbsent(f, () => TextEditingController()),
-        keyboardType: ['national_code','mobile','card_number','iban','sayad_id','license_number','current_km','birth_date'].contains(f) ? TextInputType.number : TextInputType.text,
-        textDirection: TextDirection.ltr,
-        decoration: InputDecoration(
-          labelText: labels[f] ?? f,
-          labelStyle: const TextStyle(fontFamily: 'Peyda', fontSize: 12),
-          prefixIcon: Icon(f == 'national_code' ? Icons.badge_outlined : f == 'mobile' ? Icons.phone_iphone_rounded : Icons.edit_note_rounded, color: teal),
-          filled: true, fillColor: dark ? const Color(0xFF0F1D2D) : const Color(0xFFF6F8FB),
-          border: OutlineInputBorder(borderRadius: BorderRadius.circular(14), borderSide: BorderSide.none),
-        ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          TextField(
+            controller: fields.putIfAbsent(f, () => TextEditingController()),
+            keyboardType: ['national_code','mobile','card_number','iban','sayad_id','license_number','current_km','birth_date'].contains(f) ? TextInputType.number : TextInputType.text,
+            textDirection: TextDirection.ltr,
+            onChanged: f == 'card_number' ? (_) => setState(() {}) : null,
+            decoration: InputDecoration(
+              labelText: labels[f] ?? f,
+              labelStyle: const TextStyle(fontFamily: 'Peyda', fontSize: 12),
+              prefixIcon: Icon(f == 'national_code' ? Icons.badge_outlined : f == 'mobile' ? Icons.phone_iphone_rounded : Icons.edit_note_rounded, color: teal),
+              filled: true, fillColor: dark ? const Color(0xFF0F1D2D) : const Color(0xFFF6F8FB),
+              border: OutlineInputBorder(borderRadius: BorderRadius.circular(14), borderSide: BorderSide.none),
+            ),
+          ),
+          if (f == 'card_number' && (fields[f]?.text ?? '').isNotEmpty) ...[
+            const SizedBox(height: 6),
+            Row(children: [
+              const Icon(Icons.account_balance_rounded, size: 16, color: teal),
+              const SizedBox(width: 6),
+              Text(
+                _bankName(fields[f]!.text) == null
+                  ? (_englishDigits(fields[f]!.text).replaceAll(RegExp(r'\\D'), '').length >= 6 ? 'بانک شناسایی نشد' : 'برای تشخیص بانک، ۶ رقم اول کارت را وارد کنید')
+                  : 'بانک ${_bankName(fields[f]!.text)}',
+                style: TextStyle(fontFamily: 'Peyda', fontSize: 10,
+                  color: _bankName(fields[f]!.text) == null ? Colors.orange.shade700 : teal,
+                  fontWeight: FontWeight.w700),
+              ),
+            ]),
+          ],
+        ],
       ),
     ));
   }
