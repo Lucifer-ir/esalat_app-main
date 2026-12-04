@@ -51,6 +51,8 @@ class _DamageFormScreenState extends State<DamageFormScreen> {
 
   final TextEditingController _damageParts = TextEditingController();
   final TextEditingController _priceDrop = TextEditingController();
+  final TextEditingController _marketValue = TextEditingController();
+  final TextEditingController _electronicSignature = TextEditingController();
   final TextEditingController _expertSignature = TextEditingController();
 
   int? _year, _month, _day;
@@ -94,6 +96,8 @@ class _DamageFormScreenState extends State<DamageFormScreen> {
         
         _damageParts.text = widget.editData!['damage_parts'] ?? '';
         _priceDrop.text = widget.editData!['price_drop'] ?? '';
+        _marketValue.text = widget.editData!['market_value'] ?? '';
+        _electronicSignature.text = widget.editData!['expert_electronic_signature'] ?? '';
         _expertSignature.text = widget.editData!['expert_signature'] ?? '';
         _expertTitle = widget.editData!['expert_title'] == 'کارشناس عالی تصادفات و امور فنی' ? 'کارشناس رسمی قوه قضائیه' : (widget.editData!['expert_title'] ?? 'کارشناس رسمی دادگستری');
 
@@ -147,6 +151,7 @@ class _DamageFormScreenState extends State<DamageFormScreen> {
       textFont: peydaFont,
       titleFont: titrFont,
       typedSignature: _expertSignature.text,
+      electronicSignature: _electronicSignature.text,
     );
 
     final pdf = pw.Document(theme: pw.ThemeData.withFont(base: pw.Font.helvetica()));
@@ -420,6 +425,8 @@ class _DamageFormScreenState extends State<DamageFormScreen> {
       'model': _model.text,
       'damage_parts': _damageParts.text,
       'price_drop': _priceDrop.text,
+      'market_value': _marketValue.text,
+      'expert_electronic_signature': _electronicSignature.text,
       'pdf_base64': pdfBase64,
       'report_type': widget.isPriceDrop ? 'price_drop' : 'damage',
     };
@@ -683,7 +690,14 @@ class _DamageFormScreenState extends State<DamageFormScreen> {
                   _buildCard('اطلاعات خسارت', [
                     _buildFormField(controller: _damageParts, label: 'قسمت‌های آسیب دیده وسیله نقلیه', maxLines: 3),
                     const SizedBox(height: 10),
-                    _buildFormField(controller: _priceDrop, label: 'افت قیمت خودرو (تومان)', keyboardType: TextInputType.number),
+                    if (widget.isPriceDrop)
+                      Row(children: [
+                        Expanded(child: _buildFormField(controller: _marketValue, label: 'ارزش روز خودرو (تومان)', keyboardType: TextInputType.number)),
+                        const SizedBox(width: 10),
+                        Expanded(child: _buildFormField(controller: _priceDrop, label: 'افت قیمت خودرو (تومان)', keyboardType: TextInputType.number)),
+                      ])
+                    else
+                      _buildFormField(controller: _priceDrop, label: 'مبلغ خسارت خودرو (تومان)', keyboardType: TextInputType.number),
                     const SizedBox(height: 10),
                     _buildFormField(controller: _opinion, label: 'نظریه کارشناسی', maxLines: 3),
                   ]),
@@ -731,6 +745,8 @@ class _DamageFormScreenState extends State<DamageFormScreen> {
                     ),
                     const SizedBox(height: 10),
                     _buildFormField(controller: _expertSignature, label: 'نام کارشناس'),
+                    const SizedBox(height: 10),
+                    _buildFormField(controller: _electronicSignature, label: 'امضای الکترونیکی کارشناس (اختیاری)', maxLines: 2),
                   ]),
                   const SizedBox(height: 80),
                 ],
