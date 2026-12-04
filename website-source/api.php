@@ -88,7 +88,7 @@ $mobilePassThroughActions = [
     'extendSubscription',
     'get_wallet',
     'submit_wallet_charge',
-    'get_inquiry_catalog', 'run_inquiry', 'get_inquiry_archive', 'get_inquiry_details', 'delete_inquiry_archive', 'get_inquiry_prices', 'save_inquiry_prices'
+    'pay_sale_contract', 'get_inquiry_catalog', 'run_inquiry', 'get_inquiry_archive', 'get_inquiry_details', 'delete_inquiry_archive', 'get_inquiry_prices', 'save_inquiry_prices'
     , 'save_administrative_letter', 'update_administrative_letter', 'get_administrative_letters', 'delete_administrative_letter'
 ];
 
