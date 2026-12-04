@@ -85,7 +85,7 @@ class ExpertLetterheadPreferences {
                 mainAxisSize: pw.MainAxisSize.min,
                 children: [
                   pw.Text(
-                    'نام کارشناس: ' + (settings['name']!.trim().isEmpty ? '................' : settings['name']!.trim()),
+                    (settings['name']!.trim().isEmpty ? '................' : settings['name']!.trim()),
                     style: pw.TextStyle(font: textFont, fontSize: 10),
                     textAlign: pw.TextAlign.right,
                     maxLines: 2,
