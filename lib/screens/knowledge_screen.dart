@@ -6,6 +6,13 @@ import 'package:http/http.dart' as http;
 import 'package:shared_preferences/shared_preferences.dart';
 import '../core/app_theme.dart';
 
+String _normalizeKnowledgeContent(String value) {
+  return value
+      .replaceAll(r'\\n', '\n')
+      .replaceAll('/n', '\n')
+      .replaceAll(RegExp(r'<br\\s*/?>', caseSensitive: false), '\n');
+}
+
 class KnowledgeScreen extends StatefulWidget {
   final String? initialFilter;
 
@@ -957,7 +964,7 @@ class _KnowledgeScreenState extends State<KnowledgeScreen> {
               const SizedBox(height: 6),
               
               Text(
-                item['content'] ?? '',
+                _normalizeKnowledgeContent(item['content']?.toString() ?? ''),
                 style: TextStyle(
                   fontFamily: 'Peyda',
                   fontSize: 13,
@@ -1842,7 +1849,7 @@ class _KnowledgeDetailPageState extends State<_KnowledgeDetailPage> {
                 borderRadius: BorderRadius.circular(12),
               ),
               child: Text(
-                knowledge['content'] ?? '',
+                _normalizeKnowledgeContent(knowledge['content']?.toString() ?? ''),
                 style: TextStyle(
                   fontFamily: 'Peyda',
                   fontSize: 15,
