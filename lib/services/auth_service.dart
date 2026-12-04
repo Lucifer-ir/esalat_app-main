@@ -79,6 +79,20 @@ class AuthService {
   // پاک کردن اطلاعات (خروج)
   Future<void> clearSession() async {
     try {
+      if ((_authToken ?? '').isNotEmpty) {
+        try {
+          await http.post(
+            Uri.parse(_otpUrl),
+            headers: {
+              'Content-Type': 'application/json',
+              'Authorization': 'Bearer $_authToken',
+            },
+            body: jsonEncode({'action': 'logout'}),
+          ).timeout(const Duration(seconds: 5));
+        } catch (_) {
+          // Local logout must still complete if the network is unavailable.
+        }
+      }
       SharedPreferences prefs = await SharedPreferences.getInstance();
       for (final key in ['PHPSESSID','userPhone','userPassword','userId','authToken']) { await _secure.delete(key: key); }
       await prefs.remove('PHPSESSID'); // پاک کردن سشن
