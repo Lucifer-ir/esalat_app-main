@@ -88,6 +88,7 @@ $mobilePassThroughActions = [
     'extendSubscription',
     'get_wallet',
     'submit_wallet_charge',
+    'delete_wallet_transaction',
     'pay_sale_contract', 'get_inquiry_catalog', 'run_inquiry', 'get_inquiry_archive', 'get_inquiry_details', 'delete_inquiry_archive', 'get_inquiry_prices', 'save_inquiry_prices'
     , 'save_administrative_letter', 'update_administrative_letter', 'get_administrative_letters', 'delete_administrative_letter'
 ];
@@ -566,7 +567,14 @@ if ($action === 'get_wallet') {
     $stmt = $db->prepare("SELECT balance FROM wallets WHERE user_id = :user_id");
     $stmt->execute([':user_id' => $userId]);
     $balance = intval($stmt->fetchColumn());
-    $stmt = $db->prepare("SELECT amount, type, status, created_at FROM wallet_transactions WHERE user_id = :user_id ORDER BY id DESC LIMIT 100");
+    // افزودن ستون‌های سازگار با نسخه‌های قبلی
+    $columns = ['mobile' => "ALTER TABLE wallet_transactions ADD COLUMN mobile VARCHAR(20) NULL",
+                'tracking_code' => "ALTER TABLE wallet_transactions ADD COLUMN tracking_code CHAR(6) NULL"];
+    foreach ($columns as $column => $sql) {
+        $check = $db->query("SHOW COLUMNS FROM wallet_transactions LIKE " . $db->quote($column));
+        if ($check->rowCount() === 0) $db->exec($sql);
+    }
+    $stmt = $db->prepare("SELECT id, amount, type, status, created_at, mobile, tracking_code FROM wallet_transactions WHERE user_id = :user_id ORDER BY id DESC LIMIT 100");
     $stmt->execute([':user_id' => $userId]);
     echo json_encode(['success' => true, 'balance' => $balance, 'transactions' => $stmt->fetchAll(PDO::FETCH_ASSOC)]);
     exit;
@@ -576,12 +584,31 @@ if ($action === 'submit_wallet_charge') {
     $db->exec("CREATE TABLE IF NOT EXISTS wallets (user_id INT PRIMARY KEY, balance BIGINT NOT NULL DEFAULT 0, last_monthly_charge DATETIME NULL, updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP)");
     $db->exec("CREATE TABLE IF NOT EXISTS wallet_transactions (id INT AUTO_INCREMENT PRIMARY KEY, user_id INT NOT NULL, amount BIGINT NOT NULL, type VARCHAR(24) NOT NULL, status VARCHAR(24) NOT NULL DEFAULT 'pending', receipt MEDIUMTEXT NULL, created_at DATETIME NOT NULL, processed_at DATETIME NULL, INDEX(user_id), INDEX(status))");
     $amount = intval($_POST['amount'] ?? 0);
-    if ($amount < 150000) { echo json_encode(['success' => false, 'message' => 'حداقل مبلغ شارژ کیف پول ۱۵۰٬۰۰۰ تومان است']); exit; }
+    $mobile = preg_replace('/[^0-9]/', '', (string)($_POST['mobile'] ?? ''));
+    if ($amount < 50000) { echo json_encode(['success' => false, 'message' => 'حداقل مبلغ شارژ کیف پول ۵۰٬۰۰۰ تومان است']); exit; }
+    if ($amount > 1000000) { echo json_encode(['success' => false, 'message' => 'حداکثر مبلغ شارژ کیف پول ۱٬۰۰۰٬۰۰۰ تومان است']); exit; }
+    if (!preg_match('/^09[0-9]{9}$/', $mobile)) { echo json_encode(['success' => false, 'message' => 'شماره موبایل معتبر و الزامی است']); exit; }
+    $columns = ['mobile' => "ALTER TABLE wallet_transactions ADD COLUMN mobile VARCHAR(20) NULL",
+                'tracking_code' => "ALTER TABLE wallet_transactions ADD COLUMN tracking_code CHAR(6) NULL"];
+    foreach ($columns as $column => $sql) {
+        $check = $db->query("SHOW COLUMNS FROM wallet_transactions LIKE " . $db->quote($column));
+        if ($check->rowCount() === 0) $db->exec($sql);
+    }
+    $trackingCode = (string)random_int(100000, 999999);
     if (!isset($_FILES['receipt']) || $_FILES['receipt']['error'] !== UPLOAD_ERR_OK) { echo json_encode(['success' => false, 'message' => 'تصویر رسید را بارگذاری کنید']); exit; }
     $receipt = 'data:' . ($_FILES['receipt']['type'] ?? 'image/jpeg') . ';base64,' . base64_encode(file_get_contents($_FILES['receipt']['tmp_name']));
-    $stmt = $db->prepare("INSERT INTO wallet_transactions (user_id, amount, type, status, receipt, created_at) VALUES (:user_id, :amount, 'topup', 'pending', :receipt, NOW())");
-    $stmt->execute([':user_id' => $userId, ':amount' => $amount, ':receipt' => $receipt]);
-    echo json_encode(['success' => true, 'message' => 'درخواست شارژ پس از بررسی ادمین به کیف پول اضافه می‌شود']);
+    $stmt = $db->prepare("INSERT INTO wallet_transactions (user_id, amount, type, status, receipt, mobile, tracking_code, created_at) VALUES (:user_id, :amount, 'topup', 'pending', :receipt, :mobile, :tracking_code, NOW())");
+    $stmt->execute([':user_id' => $userId, ':amount' => $amount, ':receipt' => $receipt, ':mobile' => $mobile, ':tracking_code' => $trackingCode]);
+    echo json_encode(['success' => true, 'message' => 'درخواست شارژ ثبت شد. کد پیگیری: ' . $trackingCode, 'tracking_code' => $trackingCode]);
+    exit;
+}
+
+if ($action === 'delete_wallet_transaction') {
+    $id = intval($_POST['id'] ?? 0);
+    if ($id <= 0) { echo json_encode(['success' => false, 'message' => 'شناسه تراکنش نامعتبر است']); exit; }
+    $stmt = $db->prepare("DELETE FROM wallet_transactions WHERE id = :id AND user_id = :user_id");
+    $stmt->execute([':id' => $id, ':user_id' => $userId]);
+    echo json_encode(['success' => $stmt->rowCount() > 0, 'message' => $stmt->rowCount() > 0 ? 'سابقه تراکنش حذف شد' : 'تراکنش یافت نشد']);
     exit;
 }
 
