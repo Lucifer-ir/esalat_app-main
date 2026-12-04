@@ -78,9 +78,9 @@ if (!$isAdmin) {
         }
         
         * { margin: 0; padding: 0; box-sizing: border-box; user-select: none; -webkit-user-select: none; }
-        body { font-family: 'VazirCustom', 'Inter', system-ui, sans-serif; transition: all 0.2s ease; background-color: #8f8f8f; font-size: <?php echo $fontSizeBase; ?>px; }
+        body { font-family: 'VazirCustom', 'Inter', system-ui, sans-serif; transition: background-color 0.2s ease; background-color: <?php echo $bodyBgColor; ?>; font-size: <?php echo $fontSizeBase; ?>px; color: #1f2937; }
         #cart-home-all{background-color: <?php echo $bodyBgColor; ?>;border-radius: 15px;}
-        @media(max-width:750px)#cart-home-all{border-radius: 90px;padding-top: 50px;padding-bottom: 50px;} 
+        @media(max-width:750px){#cart-home-all{border-radius:15px;padding:12px;margin:0 10px;}} 
         input, textarea { user-select: text; -webkit-user-select: text; }
         
         ::-webkit-scrollbar { width: 6px; height: 6px; }
