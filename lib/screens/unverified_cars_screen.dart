@@ -593,9 +593,7 @@ class _UnverifiedCarsScreenState extends State<UnverifiedCarsScreen> {
                                               fontFamily: 'Peyda',
                                               fontSize: 9,
                                               fontWeight: FontWeight.w600,
-                                              color: car['is_verified'] == 1 || car['is_verified'] == true || car['is_verified'] == '1'
-                                                  ? Colors.green
-                                                  : (isPublic ? Colors.orange : Colors.red),
+                                              color: Colors.red,
                                             ),
                                           ),
                                         ),
