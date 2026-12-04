@@ -47,6 +47,28 @@ function handle_inquiries_api(PDO $db, string $action, int $userId, bool $isAdmi
  if (!in_array($action,['get_inquiry_catalog','run_inquiry','get_inquiry_archive','get_inquiry_details','delete_inquiry_archive','save_inquiry_prices','get_inquiry_prices'],true)) return;
  if ($userId<1) inquiry_json(['success'=>false,'message'=>'ابتدا وارد حساب شوید'],401);
  $services=inquiry_services();
+ if($action==='pay_sale_contract'){
+  $data=json_decode(file_get_contents('php://input'),true)?:[];$contractId=(int)($data['id']??$_POST['id']??0);
+  if($contractId<1)inquiry_json(['success'=>false,'message'=>'شناسه قرارداد نامعتبر است'],422);
+  $price=(int)getSetting('sale_contract_price','0');
+  if($price<=0)inquiry_json(['success'=>false,'code'=>'PRICE_NOT_CONFIGURED','message'=>'هزینه مبایعه‌نامه هنوز در پنل مدیریت تنظیم نشده است'],422);
+  try{
+   $db->exec("ALTER TABLE sale_contracts ADD COLUMN IF NOT EXISTS payment_status VARCHAR(20) NOT NULL DEFAULT 'pending', ADD COLUMN IF NOT EXISTS payment_amount BIGINT NULL, ADD COLUMN IF NOT EXISTS paid_at DATETIME NULL, ADD COLUMN IF NOT EXISTS wallet_transaction_id BIGINT NULL");
+   $db->beginTransaction();
+   $c=$db->prepare('SELECT id,payment_status FROM sale_contracts WHERE id=? AND user_id=? FOR UPDATE');$c->execute([$contractId,$userId]);$contract=$c->fetch(PDO::FETCH_ASSOC);
+   if(!$contract)throw new RuntimeException('قرارداد پیدا نشد');
+   if(($contract['payment_status']??'')==='paid'){$db->commit();inquiry_json(['success'=>true,'message'=>'این قرارداد قبلاً پرداخت شده است']);}
+   $db->exec("CREATE TABLE IF NOT EXISTS wallets (user_id INT PRIMARY KEY,balance BIGINT NOT NULL DEFAULT 0,updated_at DATETIME DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP)");
+   $db->prepare('INSERT IGNORE INTO wallets(user_id,balance) VALUES(?,0)')->execute([$userId]);
+   $w=$db->prepare('SELECT balance FROM wallets WHERE user_id=? FOR UPDATE');$w->execute([$userId]);$balance=(int)$w->fetchColumn();
+   if($balance<$price){$db->rollBack();inquiry_json(['success'=>false,'code'=>'INSUFFICIENT_BALANCE','required'=>$price,'balance'=>$balance,'shortage'=>$price-$balance,'message'=>'موجودی کیف پول کافی نیست'],402);}
+   $db->prepare('UPDATE wallets SET balance=balance-? WHERE user_id=?')->execute([$price,$userId]);
+   $db->prepare("INSERT INTO wallet_transactions(user_id,amount,type,status,description,created_at,processed_at) VALUES(?,?,'contract','approved','هزینه ثبت مبایعه‌نامه',NOW(),NOW())")->execute([$userId,-$price]);
+   $tx=(int)$db->lastInsertId();
+   $db->prepare("UPDATE sale_contracts SET payment_status='paid',payment_amount=?,paid_at=NOW(),wallet_transaction_id=? WHERE id=? AND user_id=?")->execute([$price,$tx,$contractId,$userId]);
+   $db->commit();inquiry_json(['success'=>true,'message'=>'هزینه مبایعه‌نامه از کیف پول پرداخت شد','charged_amount'=>$price,'balance'=>$balance-$price]);
+  }catch(Throwable $e){if($db->inTransaction())$db->rollBack();error_log('pay_sale_contract: '.$e->getMessage());inquiry_json(['success'=>false,'message'=>'پرداخت مبایعه‌نامه انجام نشد'],500);}
+ }
  if($action==='get_inquiry_catalog'){
   $out=[]; foreach($services as $s){$s['price']=inquiry_price($db,$s);$out[]=$s;}
   inquiry_json(['success'=>true,'provider_mode'=>'mock','warning'=>'پاسخ‌ها ساختگی و صرفاً برای تست هستند.','services'=>$out]);
