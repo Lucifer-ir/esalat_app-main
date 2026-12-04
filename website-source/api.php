@@ -2938,7 +2938,8 @@ if ($action === 'save_unverified_car') {
                 expert_name = :expert_name,
                 expert_phone = :expert_phone,
                 description = :description,
-                is_public = :is_public,
+                is_verified = 0,
+                is_public = 0,
                 updated_at = :updated_at
                 WHERE id = :id AND created_by = :user_id";
             
@@ -2955,7 +2956,6 @@ if ($action === 'save_unverified_car') {
                 ':expert_name' => $expertName,
                 ':expert_phone' => $expertPhone,
                 ':description' => $description,
-                ':is_public' => $isPublic,
                 ':updated_at' => $now,
                 ':id' => $id,
                 ':user_id' => $userId
