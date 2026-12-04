@@ -48,6 +48,7 @@ class _ExpertiseFormScreenState extends State<ExpertiseFormScreen> {
   final TextEditingController _axles = TextEditingController();
   final TextEditingController _model = TextEditingController();
   final TextEditingController _expertSignature = TextEditingController();
+  final TextEditingController _electronicSignature = TextEditingController();
 
   String _expertTitle = 'کارشناس رسمی دادگستری';
   final List<String> _expertTitles = [
@@ -75,6 +76,7 @@ class _ExpertiseFormScreenState extends State<ExpertiseFormScreen> {
         _reportText.text = widget.editData!['report_text'] ?? _reportText.text;
         _opinion.text = widget.editData!['opinion_text'] ?? _opinion.text;
         _expertSignature.text = widget.editData!['expert_signature'] ?? '';
+        _electronicSignature.text = widget.editData!['expert_electronic_signature'] ?? '';
         
         _expertTitle = widget.editData!['expert_title'] == 'کارشناس عالی تصادفات و امور فنی' ? 'کارشناس رسمی قوه قضائیه' : (widget.editData!['expert_title'] ?? 'کارشناس رسمی دادگستری');
         
@@ -138,6 +140,7 @@ class _ExpertiseFormScreenState extends State<ExpertiseFormScreen> {
       textFont: peydaFont,
       titleFont: titrFont,
       typedSignature: _expertSignature.text,
+      electronicSignature: _electronicSignature.text,
     );
 
     final pdf = pw.Document(theme: pw.ThemeData.withFont(base: pw.Font.helvetica()));
@@ -341,6 +344,7 @@ class _ExpertiseFormScreenState extends State<ExpertiseFormScreen> {
       'report_text': _reportText.text,
       'opinion_text': _opinion.text,
       'expert_signature': _expertSignature.text,
+      'expert_electronic_signature': _electronicSignature.text,
       'expert_title': _expertTitle,
       'vehicle_type': _vehicleType.text,
       'vehicle_system': _system.text,
@@ -632,6 +636,8 @@ class _ExpertiseFormScreenState extends State<ExpertiseFormScreen> {
                     ),
                     const SizedBox(height: 10),
                     _buildFormField(controller: _expertSignature, label: 'نام کارشناس'),
+                    const SizedBox(height: 10),
+                    _buildFormField(controller: _electronicSignature, label: 'امضای الکترونیکی کارشناس (اختیاری)', maxLines: 2),
                   ]),
                   _buildToggleCard('مشخصات وسیله نقلیه', _showVehicleFields, (val) => setState(() => _showVehicleFields = val), [
                     Row(children: [
