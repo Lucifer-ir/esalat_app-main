@@ -2,7 +2,7 @@ name: esalat_car
 description: "اپلیکیشن اصالت خودرو"
 publish_to: 'none' 
 
-version: 2.0.3
+version: 2.0.4
 
 environment:
   sdk: ">=3.4.0 <4.0.0"
