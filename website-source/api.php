@@ -1949,8 +1949,7 @@ if ($action === 'save_damage') {
                 police_number = :police_number, engine_no = :engine_no, chassis_no = :chassis_no,
                 color = :color, axles = :axles, model = :model,
                 damage_parts = :damage_parts, price_drop = :price_drop,
-                market_value = :market_value, expert_electronic_signature = :expert_electronic_signature,
-                pdf_base64 = :pdf_base64
+                market_value = :market_value, pdf_base64 = :pdf_base64
                 WHERE id = :id AND user_id = :user_id");
                 
             $stmt->execute([
@@ -1965,7 +1964,6 @@ if ($action === 'save_damage') {
                 ':color' => $data['color'], ':axles' => $data['axles'], ':model' => $data['model'],
                 ':damage_parts' => $data['damage_parts'], ':price_drop' => $data['price_drop'],
                 ':market_value' => $data['market_value'] ?? '',
-                ':expert_electronic_signature' => $data['expert_electronic_signature'] ?? '0',
                 ':pdf_base64' => $data['pdf_base64'], 
                 ':id' => $reportId, ':user_id' => $userId
             ]);
@@ -1974,11 +1972,11 @@ if ($action === 'save_damage') {
             $stmt = $db->prepare("INSERT INTO {$reportTable} (
                 user_id, case_number, report_date, attachment, report_text, opinion_text,
                 expert_signature, expert_electronic_signature, expert_title, vehicle_type, vehicle_system, vehicle_tip, police_number,
-                engine_no, chassis_no, color, axles, model, damage_parts, price_drop, market_value, expert_electronic_signature, pdf_base64
+                engine_no, chassis_no, color, axles, model, damage_parts, price_drop, market_value, pdf_base64
             ) VALUES (
                 :user_id, :case_number, :report_date, :attachment, :report_text, :opinion_text,
                 :expert_signature, :expert_electronic_signature, :expert_title, :vehicle_type, :vehicle_system, :vehicle_tip, :police_number,
-                :engine_no, :chassis_no, :color, :axles, :model, :damage_parts, :price_drop, :market_value, :expert_electronic_signature, :pdf_base64
+                :engine_no, :chassis_no, :color, :axles, :model, :damage_parts, :price_drop, :market_value, :pdf_base64
             )");
             
             $stmt->execute([
