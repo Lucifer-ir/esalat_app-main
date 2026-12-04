@@ -808,24 +808,7 @@ if (!$isAdmin) {
 <!-- ============================================================ -->
 
 <!-- ============================================================ -->
-<!-- مودال خودروهای تایید نشده (فقط برای ادمین) -->
-<!-- ============================================================ -->
-<div id="unverifiedCarsModal" class="fixed inset-0 z-[1000] flex items-center justify-center hidden">
-    <div class="rounded-2xl p-6 w-full max-w-4xl max-h-[85vh] overflow-y-auto bg-white border">
-        <div class="flex justify-between items-center mb-4">
-            <h3 class="text-xl font-bold">خودروهای تایید نشده</h3>
-            <button class="close-modal-btn w-8 h-8 rounded-full bg-gray-100"><i class="fas fa-times"></i></button>
-        </div>
-        <div class="flex justify-between items-center mb-3 flex-wrap gap-2">
-            <span class="px-3 py-1 text-sm bg-gray-100 rounded-full" id="unverifiedCount">0 مورد</span>
-            <div class="relative">
-                <i class="fas fa-search absolute right-3 top-1/2 transform -translate-y-1/2 text-gray-400 text-sm"></i>
-                <input type="text" id="unverifiedSearchInput" class="w-48 pr-9 pl-3 py-1.5 rounded-lg bg-gray-100 border text-sm" placeholder="جستجو...">
-            </div>
-        </div>
-        <div id="unverifiedCarsList" class="space-y-3 max-h-[55vh] overflow-y-auto"></div>
-    </div>
-</div>
+<!-- فهرست خودروهای تاییدنشده در پنل مدیریت نمایش داده نمی‌شود. -->
 <!-- ============================================================ -->
 
 <!-- مودال مدیریت ادمین‌ها -->
@@ -937,98 +920,6 @@ function renderGroups(groups) {
         else if (g.name === 'مستندات تصویری') card.click(() => { loadGallery(); openModal('galleryModal'); });
         else card.click(() => { currentGroup = g.name; loadGroupCars(); openModal('groupCarsModal'); });
         $grid.append(card);
-    });
-}
-
-// ============================================================
-// دریافت لیست خودروهای تایید نشده
-// ============================================================
-function loadUnverifiedCars() {
-    if (!isAdmin) return;
-    $.get('api.php', { action: 'getUnverifiedCars' }, function(res) {
-        if (res.success) {
-            renderUnverifiedCars(res.data);
-            $('#unverifiedCount').text(res.data.length + ' مورد');
-        } else {
-            showToast(res.message || 'خطا در دریافت اطلاعات', true);
-        }
-    }, 'json');
-}
-
-// ============================================================
-// رندر لیست خودروهای تایید نشده
-// ============================================================
-function renderUnverifiedCars(cars) {
-    const $container = $('#unverifiedCarsList');
-    if (!cars.length) {
-        $container.html('<div class="text-center py-6 text-gray-400">هیچ خودروی تایید نشده‌ای وجود ندارد</div>');
-        return;
-    }
-    
-    let html = '';
-    cars.forEach(car => {
-        const jalaliDate = convertToJalali(car.created_at);
-        html += `<div class="rounded-lg p-4 bg-gray-800 border border-red-500/30" data-car-id="${car.id}">
-            <div class="flex justify-between items-start flex-wrap gap-2">
-                <div class="flex-1">
-                    <div class="flex items-center gap-2 flex-wrap">
-                        <span class="px-2 py-0.5 text-xs rounded-full bg-red-500/20 text-red-400">تایید نشده · جدید</span>
-                        <span class="text-xs text-gray-400">${jalaliDate}</span>
-                    </div>
-                    <h4 class="font-semibold text-white text-lg mt-1">${escapeHtml(car.car_name)}</h4>
-                    ${car.car_model ? `<p class="text-gray-300 text-sm">مدل: ${escapeHtml(car.car_model)}</p>` : ''}
-                    ${car.location ? `<p class="text-gray-300 text-sm">📍 ${escapeHtml(car.location)}</p>` : ''}
-                    ${car.expert_name ? `<p class="text-gray-300 text-sm">👤 کارشناس: ${escapeHtml(car.expert_name)}</p>` : ''}
-                    ${car.description ? `<p class="text-gray-400 text-sm mt-1 line-clamp-2">${escapeHtml(car.description)}</p>` : ''}
-                </div>
-                <div class="flex gap-2">
-                    <button class="delete-unverified-btn text-white px-3 py-1 rounded text-xs" data-id="${car.id}" data-name="${escapeHtml(car.car_name)}" style="background:#ef4444;">
-                        <i class="fas fa-trash"></i> حذف
-                    </button>
-                </div>
-            </div>
-            <div class="mt-2 grid grid-cols-2 md:grid-cols-3 gap-2 text-xs text-gray-400">
-                ${car.car_color ? `<span>🎨 رنگ: ${escapeHtml(car.car_color)}</span>` : ''}
-                ${car.police_number ? `<span>🚔 انتظامی: ${escapeHtml(car.police_number)}</span>` : ''}
-                ${car.engine_number ? `<span>🔧 موتور: ${escapeHtml(car.engine_number)}</span>` : ''}
-                ${car.chassis_number ? `<span>🔩 شاسی: ${escapeHtml(car.chassis_number)}</span>` : ''}
-            </div>
-        </div>`;
-    });
-    $container.html(html);
-    
-    // ============================================================
-    // حذف خودروی تایید نشده توسط ادمین
-    // ============================================================
-    $('.delete-unverified-btn').off('click').on('click', function() {
-        const id = $(this).data('id');
-        const name = $(this).data('name');
-        if (confirm(`آیا از حذف خودروی "${name}" اطمینان دارید؟`)) {
-            $.post('api.php', { 
-                action: 'deleteUnverifiedCar', 
-                id: id 
-            }, function(res) {
-                if (res.success) {
-                    showToast('✅ خودرو با موفقیت حذف شد');
-                    loadUnverifiedCars();
-                } else {
-                    showToast(res.message || 'خطا در حذف', true);
-                }
-            }, 'json').fail(function() {
-                showToast('خطا در ارتباط با سرور', true);
-            });
-        }
-    });
-}
-
-// ============================================================
-// فیلتر خودروهای تایید نشده
-// ============================================================
-function filterUnverifiedCars() {
-    const searchTerm = $('#unverifiedSearchInput').val().toLowerCase();
-    const $items = $('#unverifiedCarsList .rounded-lg');
-    $items.each(function() {
-        $(this).toggle($(this).text().toLowerCase().includes(searchTerm));
     });
 }
 
@@ -2106,11 +1997,6 @@ $(document).ready(function() {
     // جستجو و فیلتر دانستنی‌ها
     $('#knowledgeSearchInput').on('input', filterKnowledge);
     $('#knowledgeFilterCategory').on('change', filterKnowledge);
-    
-    // ============================================================
-    // جستجوی خودروهای تایید نشده
-    // ============================================================
-    $('#unverifiedSearchInput').on('input', filterUnverifiedCars);
     
     $('#restoreFile').change(function(e) {
         if (e.target.files && e.target.files[0] && confirm('آیا از بازیابی اطلاعات اطمینان دارید؟')) restoreFromFile(e.target.files[0]);
