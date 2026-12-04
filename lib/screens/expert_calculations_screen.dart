@@ -107,7 +107,7 @@ class _ExpertCalculationsScreenState extends State<ExpertCalculationsScreen> {
         Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
           Text(data[0] as String, style: const TextStyle(fontFamily: 'Peyda', color: Colors.white, fontSize: 16, fontWeight: FontWeight.w800)),
           const SizedBox(height: 6),
-          Text(data[1] as String, style: const TextStyle(fontFamily: 'Peyda', color: Colors.white.withOpacity(.9), fontSize: 11, height: 1.7)),
+          Text(data[1] as String, style: TextStyle(fontFamily: 'Peyda', color: Colors.white.withOpacity(.9), fontSize: 11, height: 1.7)),
         ])),
       ]),
     );
