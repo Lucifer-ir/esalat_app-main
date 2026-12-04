@@ -255,7 +255,7 @@ class _AccidentFormScreenState extends State<AccidentFormScreen> {
     pdf.addPage(
       pw.MultiPage(
         pageFormat: PdfPageFormat.a4,
-        margin: const pw.EdgeInsets.all(34),
+        margin: const pw.EdgeInsets.all(50),
         textDirection: pw.TextDirection.rtl,
         crossAxisAlignment: pw.CrossAxisAlignment.stretch,
         pageTheme: pw.PageTheme(
@@ -620,7 +620,10 @@ class _AccidentFormScreenState extends State<AccidentFormScreen> {
                       ),
                     ]
                   ),
-        ],
+        ].map((widget) => pw.Directionality(
+          textDirection: pw.TextDirection.rtl,
+          child: widget,
+        )).toList(),
       ),
     );
 
