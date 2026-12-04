@@ -33,3 +33,10 @@ SET @ddl := IF(@has_description = 0,
  'ALTER TABLE wallet_transactions ADD COLUMN description VARCHAR(255) NULL AFTER receipt',
  'SELECT 1');
 PREPARE stmt FROM @ddl; EXECUTE stmt; DEALLOCATE PREPARE stmt;
+
+-- Payment metadata for sale-contract wallet settlement.
+ALTER TABLE sale_contracts
+  ADD COLUMN IF NOT EXISTS payment_status VARCHAR(20) NOT NULL DEFAULT 'pending',
+  ADD COLUMN IF NOT EXISTS payment_amount BIGINT NULL,
+  ADD COLUMN IF NOT EXISTS paid_at DATETIME NULL,
+  ADD COLUMN IF NOT EXISTS wallet_transaction_id BIGINT NULL;
