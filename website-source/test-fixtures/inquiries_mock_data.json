@@ -1,0 +1,433 @@
+{
+  "schema_version": "1.0.0",
+  "environment": "mock_only",
+  "warning": "تمام داده‌ها و پاسخ‌ها ساختگی و صرفاً برای تست رابط کاربری و جریان برنامه هستند؛ برای تصمیم یا استعلام واقعی استفاده نشوند.",
+  "currency": "IRT",
+  "services": [
+    {
+      "id": "vehicle_fines",
+      "category": "خودرویی",
+      "title": "استعلام خلافی خودرو",
+      "price": 32000,
+      "free": false,
+      "fields": [
+        "national_code",
+        "mobile",
+        "plate_number"
+      ],
+      "sample_input": {
+        "national_code": "0012345678",
+        "mobile": "09120000000",
+        "plate_number": "ایران ۱۱ - ۱۲۳ الف ۴۵"
+      },
+      "success": {
+        "success": true,
+        "reference_id": "MOCK-VIOL-1001",
+        "total_amount": 2450000,
+        "items": [
+          {
+            "title": "توقف در محل ممنوع",
+            "amount": 630000,
+            "city": "تهران",
+            "date": "1405/08/12"
+          },
+          {
+            "title": "سرعت غیرمجاز",
+            "amount": 1820000,
+            "city": "کرج",
+            "date": "1405/08/18"
+          }
+        ]
+      }
+    },
+    {
+      "id": "active_plate",
+      "category": "خودرویی",
+      "title": "استعلام پلاک فعال",
+      "price": 32000,
+      "free": false,
+      "fields": [
+        "national_code"
+      ],
+      "sample_input": {
+        "national_code": "0012345678"
+      },
+      "success": {
+        "success": true,
+        "reference_id": "MOCK-PLATE-1002",
+        "active_plates": [
+          {
+            "plate": "ایران ۱۱ - ۱۲۳ الف ۴۵",
+            "vehicle": "پژو ۲۰۷",
+            "status": "فعال",
+            "issue_date": "1402/04/15"
+          },
+          {
+            "plate": "ایران ۲۲ - ۴۵۶ ب ۷۸",
+            "vehicle": "دنا پلاس",
+            "status": "فعال",
+            "issue_date": "1403/02/09"
+          }
+        ]
+      }
+    },
+    {
+      "id": "comprehensive_vehicle",
+      "category": "خودرویی",
+      "title": "استعلام جامع وضعیت خودرو",
+      "price": 85000,
+      "free": false,
+      "fields": [
+        "national_code",
+        "plate_number",
+        "vin"
+      ],
+      "sample_input": {
+        "national_code": "0012345678",
+        "plate_number": "ایران ۱۱ - ۱۲۳ الف ۴۵",
+        "vin": "IR mock VIN 000001"
+      },
+      "success": {
+        "success": true,
+        "reference_id": "MOCK-CAR-1003",
+        "vehicle": {
+          "brand": "ایران خودرو",
+          "model": "پژو ۲۰۷",
+          "year": 1402,
+          "color": "سفید",
+          "status": "فعال",
+          "ownership": "تطبیق‌شده",
+          "insurance_valid": true,
+          "technical_inspection_valid": true
+        }
+      }
+    },
+    {
+      "id": "license_negative_score",
+      "category": "خودرویی",
+      "title": "استعلام نمره منفی گواهینامه",
+      "price": 32000,
+      "free": false,
+      "fields": [
+        "national_code",
+        "license_number"
+      ],
+      "sample_input": {
+        "national_code": "0012345678",
+        "license_number": "1234567890"
+      },
+      "success": {
+        "success": true,
+        "reference_id": "MOCK-LIC-1004",
+        "negative_score": 5,
+        "license_status": "معتبر",
+        "description": "این مقدار صرفاً نمونه آزمایشی است."
+      }
+    },
+    {
+      "id": "third_party_history",
+      "category": "خودرویی",
+      "title": "استعلام سوابق بیمه شخص ثالث",
+      "price": 15000,
+      "free": false,
+      "fields": [
+        "national_code",
+        "plate_number"
+      ],
+      "sample_input": {
+        "national_code": "0012345678",
+        "plate_number": "ایران ۱۱ - ۱۲۳ الف ۴۵"
+      },
+      "success": {
+        "success": true,
+        "reference_id": "MOCK-INS-1005",
+        "insurance": {
+          "company": "بیمه نمونه",
+          "policy_status": "فعال",
+          "start_date": "1405/01/01",
+          "end_date": "1406/01/01",
+          "claims_count": 1
+        }
+      }
+    },
+    {
+      "id": "periodic_service",
+      "category": "رایگان",
+      "title": "سرویس دوره‌ای خودرو",
+      "price": 0,
+      "free": true,
+      "fields": [
+        "vehicle",
+        "model_year",
+        "current_km"
+      ],
+      "sample_input": {
+        "vehicle": "پژو ۲۰۷",
+        "model_year": 1402,
+        "current_km": 45000
+      },
+      "success": {
+        "success": true,
+        "items": [
+          {
+            "title": "تعویض روغن موتور",
+            "interval_km": 10000,
+            "last_km": 40000,
+            "due_km": 50000,
+            "status": "نزدیک به موعد"
+          },
+          {
+            "title": "فیلتر هوا",
+            "interval_km": 10000,
+            "last_km": 40000,
+            "due_km": 50000,
+            "status": "نزدیک به موعد"
+          },
+          {
+            "title": "بازدید لنت ترمز",
+            "interval_km": 20000,
+            "last_km": 40000,
+            "due_km": 60000,
+            "status": "در موعد بعدی"
+          }
+        ]
+      }
+    },
+    {
+      "id": "plate_appointment",
+      "category": "رایگان",
+      "title": "نوبت‌دهی تعویض پلاک",
+      "price": 0,
+      "free": true,
+      "external_url": "https://nobatdehi.epolice.ir/",
+      "fields": [],
+      "success": {
+        "success": true,
+        "external": true
+      }
+    },
+    {
+      "id": "daily_car_price",
+      "category": "رایگان",
+      "title": "قیمت روز خودرو",
+      "price": 0,
+      "free": true,
+      "external_url": "https://asbe-bokhar.com/",
+      "fields": [],
+      "success": {
+        "success": true,
+        "external": true
+      }
+    },
+    {
+      "id": "bank_card",
+      "category": "بانکی",
+      "title": "استعلام کارت بانکی",
+      "price": 5000,
+      "free": false,
+      "fields": [
+        "card_number"
+      ],
+      "sample_input": {
+        "card_number": "6037991234567890"
+      },
+      "success": {
+        "success": true,
+        "reference_id": "MOCK-BANK-2001",
+        "bank_name": "بانک نمونه",
+        "card_status": "معتبر",
+        "masked_card": "6037-99**-****-7890"
+      }
+    },
+    {
+      "id": "iban",
+      "category": "بانکی",
+      "title": "استعلام شماره شبا",
+      "price": 5000,
+      "free": false,
+      "fields": [
+        "iban"
+      ],
+      "sample_input": {
+        "iban": "IR120170000000123456789012"
+      },
+      "success": {
+        "success": true,
+        "reference_id": "MOCK-IBAN-2002",
+        "iban": "IR120170000000123456789012",
+        "bank_name": "بانک نمونه",
+        "account_status": "فعال"
+      }
+    },
+    {
+      "id": "sayad_check",
+      "category": "بانکی",
+      "title": "استعلام چک صیادی",
+      "price": 10000,
+      "free": false,
+      "fields": [
+        "sayad_id"
+      ],
+      "sample_input": {
+        "sayad_id": "1234567890123456"
+      },
+      "success": {
+        "success": true,
+        "reference_id": "MOCK-SAYAD-2003",
+        "check_status": "ثبت‌شده",
+        "owner_match": true,
+        "transfer_status": "بدون انتقال ثبت‌شده"
+      }
+    },
+    {
+      "id": "returned_check",
+      "category": "بانکی",
+      "title": "استعلام چک برگشتی",
+      "price": 15000,
+      "free": false,
+      "fields": [
+        "national_code"
+      ],
+      "sample_input": {
+        "national_code": "0012345678"
+      },
+      "success": {
+        "success": true,
+        "reference_id": "MOCK-RETURN-2004",
+        "returned_check_count": 0,
+        "case_status": "موردی در داده آزمایشی یافت نشد"
+      }
+    },
+    {
+      "id": "card_to_iban",
+      "category": "بانکی",
+      "title": "تبدیل کارت بانکی به شبا",
+      "price": 5000,
+      "free": false,
+      "fields": [
+        "card_number"
+      ],
+      "sample_input": {
+        "card_number": "6037991234567890"
+      },
+      "success": {
+        "success": true,
+        "reference_id": "MOCK-C2I-2005",
+        "card_number": "6037-99**-****-7890",
+        "iban": "IR120170000000123456789012",
+        "bank_name": "بانک نمونه"
+      }
+    },
+    {
+      "id": "card_to_account",
+      "category": "بانکی",
+      "title": "تبدیل کارت بانکی به حساب",
+      "price": 5000,
+      "free": false,
+      "fields": [
+        "card_number"
+      ],
+      "sample_input": {
+        "card_number": "6037991234567890"
+      },
+      "success": {
+        "success": true,
+        "reference_id": "MOCK-C2A-2006",
+        "card_number": "6037-99**-****-7890",
+        "account_number": "012345678901",
+        "bank_name": "بانک نمونه"
+      }
+    },
+    {
+      "id": "civil_identity_v2",
+      "category": "هویتی",
+      "title": "استعلام هویت ثبت احوال نسخه ۲",
+      "price": 20000,
+      "free": false,
+      "fields": [
+        "national_code",
+        "birth_date"
+      ],
+      "sample_input": {
+        "national_code": "0012345678",
+        "birth_date": "1378/05/20"
+      },
+      "success": {
+        "success": true,
+        "reference_id": "MOCK-ID-3001",
+        "identity": {
+          "first_name": "کاربر",
+          "last_name": "آزمایشی",
+          "national_code": "0012345678",
+          "status": "تطبیق آزمایشی موفق"
+        }
+      }
+    },
+    {
+      "id": "mobile_national_code",
+      "category": "هویتی",
+      "title": "استعلام شماره موبایل با کد ملی",
+      "price": 8000,
+      "free": false,
+      "fields": [
+        "national_code",
+        "mobile"
+      ],
+      "sample_input": {
+        "national_code": "0012345678",
+        "mobile": "09120000000"
+      },
+      "success": {
+        "success": true,
+        "reference_id": "MOCK-MOBILE-3002",
+        "mobile": "0912****000",
+        "ownership_match": true,
+        "description": "تطبیق ساختگی برای تست"
+      }
+    }
+  ],
+  "scenarios": [
+    {
+      "id": "success",
+      "title": "پاسخ موفق",
+      "description": "نمایش نتیجه و ثبت در بایگانی پس از موفقیت استعلام."
+    },
+    {
+      "id": "provider_empty",
+      "title": "پاسخ بدون نتیجه",
+      "description": "سرویس پاسخ معتبر می‌دهد اما داده‌ای برای نمایش ندارد؛ باید وضعیت مناسب نشان داده شود."
+    },
+    {
+      "id": "provider_error",
+      "title": "خطای سرویس‌دهنده",
+      "description": "سرویس بیرونی خطا می‌دهد؛ مبلغ باید به کیف پول برگردد و نتیجه ناموفق در لاگ ثبت شود."
+    },
+    {
+      "id": "timeout",
+      "title": "پایان مهلت پاسخ",
+      "description": "پاسخ در مهلت مقرر نمی‌رسد؛ تراکنش نباید دوبار کسر شود و وضعیت باید قابل پیگیری باشد."
+    },
+    {
+      "id": "invalid_input",
+      "title": "ورودی نامعتبر",
+      "description": "اعتبارسنجی پیش از کسر وجه انجام شود."
+    },
+    {
+      "id": "insufficient_wallet",
+      "title": "موجودی ناکافی",
+      "description": "درخواست به سرویس‌دهنده ارسال نشود و موجودی تغییر نکند."
+    },
+    {
+      "id": "duplicate_request",
+      "title": "درخواست تکراری",
+      "description": "با شناسه یکتای درخواست از کسر دوباره وجه و ثبت تکراری جلوگیری شود."
+    }
+  ],
+  "contract": {
+    "id": "sale_contract",
+    "title": "مبایعه‌نامه خودرو",
+    "price_setting_key": "sale_contract_price",
+    "price_initial": 0,
+    "scenario": "قیمت از تنظیمات پنل خوانده شود؛ پرداخت موفق باید در سوابق قرارداد و تراکنش کیف پول ثبت شود."
+  }
+}
