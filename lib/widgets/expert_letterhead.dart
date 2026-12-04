@@ -39,6 +39,7 @@ class ExpertLetterheadPreferences {
     required String documentNumber,
     required String attachment,
     required String reportTitle,
+    String expertTitle = 'کارشناس رسمی قوه قضائیه',
     required pw.Font textFont,
     required pw.Font titleFont,
   }) async {
@@ -91,7 +92,7 @@ class ExpertLetterheadPreferences {
                     maxLines: 2,
                   ),
                   pw.SizedBox(height: 3),
-                  pw.Text('کارشناس رسمی قوه قضائیه',
+                  pw.Text(expertTitle,
                       style: pw.TextStyle(font: textFont, fontSize: 9)),
                   pw.Text('رشته: وسائط نقلیه موتوری زمینی',
                       style: pw.TextStyle(font: textFont, fontSize: 9)),
