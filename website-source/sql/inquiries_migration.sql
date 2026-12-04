@@ -71,12 +71,22 @@ SET @ddl := IF(@has_description = 0,
  'SELECT 1');
 PREPARE stmt FROM @ddl; EXECUTE stmt; DEALLOCATE PREPARE stmt;
 
--- Payment metadata for sale-contract wallet settlement.
-ALTER TABLE sale_contracts
-  ADD COLUMN IF NOT EXISTS payment_status VARCHAR(20) NOT NULL DEFAULT 'pending',
-  ADD COLUMN IF NOT EXISTS payment_amount BIGINT NULL,
-  ADD COLUMN IF NOT EXISTS paid_at DATETIME NULL,
-  ADD COLUMN IF NOT EXISTS wallet_transaction_id BIGINT NULL;
+-- Payment metadata for sale-contract wallet settlement (MySQL/MariaDB compatible).
+SET @has_payment_status := (SELECT COUNT(*) FROM INFORMATION_SCHEMA.COLUMNS WHERE TABLE_SCHEMA=DATABASE() AND TABLE_NAME='sale_contracts' AND COLUMN_NAME='payment_status');
+SET @ddl_contract_status := IF(@has_payment_status=0,'ALTER TABLE sale_contracts ADD COLUMN payment_status VARCHAR(20) NOT NULL DEFAULT ''pending''','SELECT 1');
+PREPARE stmt_contract_status FROM @ddl_contract_status; EXECUTE stmt_contract_status; DEALLOCATE PREPARE stmt_contract_status;
+
+SET @has_payment_amount := (SELECT COUNT(*) FROM INFORMATION_SCHEMA.COLUMNS WHERE TABLE_SCHEMA=DATABASE() AND TABLE_NAME='sale_contracts' AND COLUMN_NAME='payment_amount');
+SET @ddl_contract_amount := IF(@has_payment_amount=0,'ALTER TABLE sale_contracts ADD COLUMN payment_amount BIGINT NULL','SELECT 1');
+PREPARE stmt_contract_amount FROM @ddl_contract_amount; EXECUTE stmt_contract_amount; DEALLOCATE PREPARE stmt_contract_amount;
+
+SET @has_paid_at := (SELECT COUNT(*) FROM INFORMATION_SCHEMA.COLUMNS WHERE TABLE_SCHEMA=DATABASE() AND TABLE_NAME='sale_contracts' AND COLUMN_NAME='paid_at');
+SET @ddl_contract_paid_at := IF(@has_paid_at=0,'ALTER TABLE sale_contracts ADD COLUMN paid_at DATETIME NULL','SELECT 1');
+PREPARE stmt_contract_paid_at FROM @ddl_contract_paid_at; EXECUTE stmt_contract_paid_at; DEALLOCATE PREPARE stmt_contract_paid_at;
+
+SET @has_wallet_tx := (SELECT COUNT(*) FROM INFORMATION_SCHEMA.COLUMNS WHERE TABLE_SCHEMA=DATABASE() AND TABLE_NAME='sale_contracts' AND COLUMN_NAME='wallet_transaction_id');
+SET @ddl_contract_wallet_tx := IF(@has_wallet_tx=0,'ALTER TABLE sale_contracts ADD COLUMN wallet_transaction_id BIGINT NULL','SELECT 1');
+PREPARE stmt_contract_wallet_tx FROM @ddl_contract_wallet_tx; EXECUTE stmt_contract_wallet_tx; DEALLOCATE PREPARE stmt_contract_wallet_tx;
 
 -- Add processed_by for legacy wallet tables if missing.
 SET @has_processed_by := (
