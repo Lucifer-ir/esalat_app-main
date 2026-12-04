@@ -95,7 +95,7 @@ class _DamageFormScreenState extends State<DamageFormScreen> {
         _damageParts.text = widget.editData!['damage_parts'] ?? '';
         _priceDrop.text = widget.editData!['price_drop'] ?? '';
         _expertSignature.text = widget.editData!['expert_signature'] ?? '';
-        _expertTitle = widget.editData!['expert_title'] ?? 'کارشناس رسمی دادگستری';
+        _expertTitle = widget.editData!['expert_title'] == 'کارشناس عالی تصادفات و امور فنی' ? 'کارشناس رسمی قوه قضائیه' : (widget.editData!['expert_title'] ?? 'کارشناس رسمی دادگستری');
 
         if (widget.editData!['report_date'] != null) {
           List<String> dateParts = widget.editData!['report_date'].toString().split('/');
