@@ -255,7 +255,7 @@ class _AccidentFormScreenState extends State<AccidentFormScreen> {
     pdf.addPage(
       pw.MultiPage(
         pageFormat: PdfPageFormat.a4,
-        margin: const pw.EdgeInsets.all(50),
+        margin: const pw.EdgeInsets.all(64),
         textDirection: pw.TextDirection.rtl,
         crossAxisAlignment: pw.CrossAxisAlignment.stretch,
         pageTheme: pw.PageTheme(
@@ -275,6 +275,8 @@ class _AccidentFormScreenState extends State<AccidentFormScreen> {
                   pw.Center(
                     child: pw.Text(
                       'کارشناسی تصادفات',
+                      textDirection: pw.TextDirection.rtl,
+                      textAlign: pw.TextAlign.right,
                       style: pw.TextStyle(
                         font: titrFont,
                         fontSize: 14,
@@ -287,6 +289,8 @@ class _AccidentFormScreenState extends State<AccidentFormScreen> {
                   
                   pw.Text(
                     'سلام علیکم:',
+                    textDirection: pw.TextDirection.rtl,
+                    textAlign: pw.TextAlign.right,
                     style: pw.TextStyle(
                       font: titrFont,
                       fontSize: 12,
@@ -305,6 +309,8 @@ class _AccidentFormScreenState extends State<AccidentFormScreen> {
                     ),
                     child: pw.Text(
                       _reportText.text.isEmpty ? '--------------------' : _reportText.text,
+                      textDirection: pw.TextDirection.rtl,
+                      textAlign: pw.TextAlign.right,
                       style: pw.TextStyle(
                         font: peydaFont,
                         fontSize: 10,
