@@ -64,12 +64,12 @@ class ExpertLetterheadPreferences {
             child: pw.Align(
               alignment: pw.Alignment.centerLeft,
               child: pw.Column(
-                crossAxisAlignment: pw.CrossAxisAlignment.start,
+                crossAxisAlignment: pw.CrossAxisAlignment.end,
                 mainAxisSize: pw.MainAxisSize.min,
                 children: [
                   pw.Text('شماره: ' + documentNumber,
                       textDirection: pw.TextDirection.rtl,
-                      textAlign: pw.TextAlign.left,
+                      textAlign: pw.TextAlign.right,
                       style: pw.TextStyle(font: textFont, fontSize: 9)),
                   pw.SizedBox(height: 3),
                   pw.Text('تاریخ: ' + j.year.toString() + '/' + j.month.toString() + '/' + j.day.toString(),
@@ -140,6 +140,8 @@ class ExpertLetterheadPreferences {
       pw.Align(
         alignment: pw.Alignment.centerRight,
         child: pw.Text(reportTitle,
+            textDirection: pw.TextDirection.rtl,
+            textAlign: pw.TextAlign.right,
             style: pw.TextStyle(font: titleFont, fontSize: 12)),
       ),
       pw.SizedBox(height: 8),
