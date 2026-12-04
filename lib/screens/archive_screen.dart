@@ -282,8 +282,10 @@ class _ArchiveScreenState extends State<ArchiveScreen> {
                                 if((report['buyer_name']??'').toString().isNotEmpty)_buildInfoRow('خریدار:',report['buyer_name'].toString(),isDark),
                                 if((report['vehicle_type']??'').toString().isNotEmpty)_buildInfoRow('خودرو:',report['vehicle_type'].toString(),isDark),
                                 if((report['police_number']??'').toString().isNotEmpty)_buildInfoRow('پلاک:',report['police_number'].toString(),isDark),
-                                _buildInfoRow('وضعیت پرداخت:',report['payment_status']=='paid'?'پرداخت‌شده':'در انتظار پرداخت',isDark),
-                                if(report['payment_amount']!=null)_buildInfoRow('مبلغ پرداخت:','${report['payment_amount']} تومان',isDark),
+                                if ((report['total_price'] ?? report['totalPriceNum'] ?? '').toString().trim().isNotEmpty)
+                                  _buildInfoRow('مبلغ کل معامله:', '${report['total_price'] ?? report['totalPriceNum']} تومان', isDark),
+                                if ((report['payment_amount'] ?? '').toString().trim().isNotEmpty)
+                                  _buildInfoRow('مبلغ پرداخت:', '${report['payment_amount']} تومان', isDark),
                               ],
                               if(type=='تشخیص رنگ')...[
                                 if((report['customer_name']??'').toString().isNotEmpty)_buildInfoRow('مراجعه‌کننده:',report['customer_name'].toString(),isDark),
@@ -296,7 +298,8 @@ class _ArchiveScreenState extends State<ArchiveScreen> {
                               const SizedBox(height:10),
                               Wrap(spacing:8,runSpacing:8,children:[
                                 _buildActionButton(label:'مشاهده / چاپ',icon:Icons.picture_as_pdf_rounded,color:AppColors.primary,onPressed:()=>_openReportForm(report,true)),
-                                _buildActionButton(label:'ویرایش',icon:Icons.edit_rounded,color:Colors.orange,onPressed:()=>_openReportForm(report,false)),
+                                if (type != 'مبایعه‌نامه')
+                                  _buildActionButton(label:'ویرایش',icon:Icons.edit_rounded,color:Colors.orange,onPressed:()=>_openReportForm(report,false)),
                                 _buildActionButton(label:'حذف',icon:Icons.delete_outline_rounded,color:Colors.red,onPressed:()=>_showDeleteDialog(type,id)),
                               ]),
                             ],
