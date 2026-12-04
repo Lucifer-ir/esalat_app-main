@@ -1,5 +1,5 @@
 Application: Esalat Car
 Version: 2.0.4
-Build: 292
-Commit: 085240c085d9aae0c118c44973217956c7fbb035
-Workflow run: https://github.com/Lucifer-ir/esalat_app-main/actions/runs/47398352863
+Build: 293
+Commit: 3a4b385813b9ea97d007a0bf232cbcce3187bb74
+Workflow run: https://github.com/Lucifer-ir/esalat_app-main/actions/runs/47401352712
