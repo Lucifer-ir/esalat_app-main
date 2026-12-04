@@ -1990,7 +1990,6 @@ if ($action === 'save_damage') {
                 ':color' => $data['color'], ':axles' => $data['axles'], ':model' => $data['model'],
                 ':damage_parts' => $data['damage_parts'], ':price_drop' => $data['price_drop'],
                 ':market_value' => $data['market_value'] ?? '',
-                ':expert_electronic_signature' => $data['expert_electronic_signature'] ?? '0',
                 ':pdf_base64' => $data['pdf_base64']
             ]);
             $reportId = $db->lastInsertId();
