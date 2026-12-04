@@ -327,6 +327,7 @@ if (!$isAdmin) {
                         <?php endif; ?>
                         <?php if ($isAdmin): ?>
                         <button class="sidebar-item w-full text-right px-3 py-2.5 transition flex items-center gap-3 text-sm" data-action="manageUsers"><i class="fas fa-users w-5"></i><span>مدیریت کاربران</span></button>
+                        <a href="inquiries-pricing.php" class="sidebar-item w-full text-right px-3 py-2.5 transition flex items-center gap-3 text-sm" style="text-decoration:none;color:inherit"><i class="fas fa-file-invoice-dollar w-5"></i><span>قیمت استعلام‌ها و مبایعه‌نامه</span></a>
                         <button class="sidebar-item w-full text-right px-3 py-2.5 transition flex items-center gap-3 text-sm" data-action="editSubs"><i class="fas fa-edit w-5"></i><span>تغییر قیمت‌ها</span></button>
                         <button class="sidebar-item w-full text-right px-3 py-2.5 transition flex items-center gap-3 text-sm" data-action="receipts"><i class="fas fa-receipt w-5"></i><span>رسیدهای کاربران</span><span id="receiptsBadge" class="badge-alert hidden">جدید</span></button>
                         <button class="sidebar-item w-full text-right px-3 py-2.5 transition flex items-center gap-3 text-sm" data-action="walletCharges"><i class="fas fa-wallet w-5"></i><span>شارژ کیف پول</span><span id="walletChargesBadge" class="badge-alert hidden">جدید</span></button>
