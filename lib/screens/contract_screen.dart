@@ -389,7 +389,10 @@ class _ContractScreenState extends State<ContractScreen> {
 
   Future<bool> _save() async {
     if (widget.viewOnly) return false;
-    if (!_formKey.currentState!.validate()) return false;
+    if (_formKey.currentState?.validate() != true) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('لطفاً فیلدهای الزامی و اطلاعات واردشده را بررسی کنید.')));
+      return false;
+    }
     if (_signatures['seller']!.isEmpty || _signatures['buyer']!.isEmpty) {
       ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('امضای فروشنده و خریدار الزامی است.')));
       return false;
@@ -671,30 +674,52 @@ class _ContractScreenState extends State<ContractScreen> {
     if (mounted) setState(() {});
   }
 
-  Widget _section(String title, List<Widget> children) => Card(
-    color: Theme.of(context).brightness == Brightness.dark ? const Color(0xFF1E293B) : Colors.white,
-    margin: const EdgeInsets.only(bottom: 12),
-    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-    child: Padding(
-      padding: const EdgeInsets.all(12),
+  Widget _section(String title, List<Widget> children) {
+    final theme = Theme.of(context);
+    final dark = theme.brightness == Brightness.dark;
+    return Container(
+      margin: const EdgeInsets.only(bottom: 14),
+      padding: const EdgeInsets.fromLTRB(14, 15, 14, 13),
+      decoration: BoxDecoration(
+        color: theme.colorScheme.surface,
+        borderRadius: BorderRadius.circular(18),
+        border: Border.all(color: theme.colorScheme.outlineVariant.withOpacity(.55)),
+        boxShadow: [
+          BoxShadow(
+            color: Colors.black.withOpacity(dark ? .12 : .035),
+            blurRadius: 18,
+            offset: const Offset(0, 5),
+          ),
+        ],
+      ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Text(
-            title,
-            style: TextStyle(
-              fontFamily: 'Peyda',
-              fontSize: 16,
-              fontWeight: FontWeight.bold,
-              color: Theme.of(context).colorScheme.primary,
-            ),
+          Row(
+            children: [
+              Container(
+                width: 4, height: 23,
+                decoration: BoxDecoration(
+                  color: const Color(0xFF0E6B68),
+                  borderRadius: BorderRadius.circular(8),
+                ),
+              ),
+              const SizedBox(width: 9),
+              Expanded(
+                child: Text(title, style: TextStyle(
+                  fontFamily: 'Peyda', fontSize: 15,
+                  fontWeight: FontWeight.w900,
+                  color: theme.colorScheme.onSurface,
+                )),
+              ),
+            ],
           ),
-          const SizedBox(height: 10),
+          const SizedBox(height: 14),
           ...children,
         ],
       ),
-    ),
-  );
+    );
+  }
 
 
   int _currentStep = 0;
@@ -736,7 +761,17 @@ class _ContractScreenState extends State<ContractScreen> {
                   keyboardType: _isNumeric(id) ? TextInputType.number : TextInputType.text,
                   maxLines: _isLong(id) ? 4 : 1,
                   style: const TextStyle(fontFamily: 'Peyda'),
-                  decoration: InputDecoration(labelText: required ? '$label *' : label),
+                  decoration: InputDecoration(
+                    labelText: required ? '$label *' : label,
+                    filled: true,
+                    fillColor: Theme.of(context).brightness == Brightness.dark
+                        ? const Color(0xFF111C2B)
+                        : const Color(0xFFF6F8FA),
+                    contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 14),
+                    border: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: BorderSide.none),
+                    enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: BorderSide(color: Theme.of(context).colorScheme.outlineVariant.withOpacity(.45))),
+                    focusedBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: const BorderSide(color: Color(0xFF0E6B68), width: 1.6)),
+                  ),
                   validator: (v) => _validate(id, v, required),
                 ),
         ),
@@ -1239,7 +1274,7 @@ class _ContractScreenState extends State<ContractScreen> {
           ),
         ],
       ),
-      body: Column(children: [
+      body: Form(key: _formKey, child: Column(children: [
         Container(
           margin: const EdgeInsets.fromLTRB(16, 10, 16, 12),
           padding: const EdgeInsets.all(16),
@@ -1348,7 +1383,7 @@ class _ContractScreenState extends State<ContractScreen> {
           padding: EdgeInsets.only(bottom: 6),
           child: LinearProgressIndicator(minHeight: 3),
         ),
-      ]),
+      ])),
     );
   }
 
@@ -1359,7 +1394,10 @@ class _ContractScreenState extends State<ContractScreen> {
       }
       return;
     }
-    if (!_formKey.currentState!.validate()) return;
+    if (_formKey.currentState?.validate() != true) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('اطلاعات قرارداد ناقص است؛ فیلدهای مشخص‌شده را تکمیل کنید.')));
+      return;
+    }
     final saved = await _save();
     if (!saved) return;
     if (!mounted) return;
