@@ -264,7 +264,7 @@ class _ArchiveScreenState extends State<ArchiveScreen> {
                           color:isDark?const Color(0xFF142033):Colors.white,
                           borderRadius:BorderRadius.circular(18),
                           border:Border.all(color:isDark?Colors.white10:const Color(0xFFE6ECF3)),
-                          boxShadow:[BoxShadow(color:Colors.black.withOpacity(isDark?.12:.035),blurRadius:14,offset:const Offset(0,5))],
+                          boxShadow:[BoxShadow(color:Colors.black.withOpacity(isDark ? .12 : .035),blurRadius:14,offset:const Offset(0,5))],
                         ),
                         child:Theme(
                           data:theme.copyWith(dividerColor:Colors.transparent),
