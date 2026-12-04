@@ -57,7 +57,7 @@ class _AdministrativeLettersScreenState extends State<AdministrativeLettersScree
               pw.SizedBox(height: 24),
               pw.Container(padding: const pw.EdgeInsets.symmetric(vertical: 12), decoration: pw.BoxDecoration(border: pw.Border.all(color: PdfColors.grey400), borderRadius: pw.BorderRadius.circular(5)), child: pw.Padding(padding: const pw.EdgeInsets.all(10), child: pw.Text(l['body'] ?? '', style: pw.TextStyle(font: f, fontSize: 12, lineSpacing: 1.7)))),
               pw.SizedBox(height: 24),
-              pw.Text(l['closing'] ?? '', style: pw.TextStyle(font: f)),
+              pw.Align(alignment: pw.Alignment.centerLeft, child: pw.Text(l['closing'] ?? '', textAlign: pw.TextAlign.left, style: pw.TextStyle(font: f))),
             ],
           ),
         ),
