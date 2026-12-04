@@ -24,9 +24,9 @@ class _ExpertCalculationsScreenState extends State<ExpertCalculationsScreen> {
   String money(double n) => n.round().toString().replaceAllMapped(RegExp(r'(?<!^)(?=(\d{3})+$)'), (_) => ',');
   double val(TextEditingController c) => double.tryParse(c.text.replaceAll(',', '').replaceAll('٬', '')) ?? 0;
   Widget input(String label, TextEditingController c, {String hint = '', bool number = true}) => Padding(padding: const EdgeInsets.only(bottom: 14), child: TextField(controller: c, keyboardType: number ? const TextInputType.numberWithOptions(decimal: true) : TextInputType.text, onChanged: (_) { if ([carValue, price, baseValue].contains(c)) { final raw = c.text.replaceAll(',', '').replaceAll('٬', ''); final formatted = int.tryParse(raw)?.toString().replaceAllMapped(RegExp(r'(?<!^)(?=(\d{3})+$)'), (_) => ','); if (formatted != null && formatted != c.text) { c.value = TextEditingValue(text: formatted, selection: TextSelection.collapsed(offset: formatted.length)); } } setState(() {}); }, decoration: InputDecoration(labelText: label, hintText: hint, border: const OutlineInputBorder(), labelStyle: const TextStyle(fontFamily: 'Peyda'), hintStyle: const TextStyle(fontFamily: 'Peyda', fontSize: 12))));
-  Widget select(String label, String? value, List<DropdownMenuItem<String>> items, ValueChanged<String?> change) => Padding(padding: const EdgeInsets.only(bottom: 10), child: DropdownButtonFormField<String>(value: value, isExpanded: true, decoration: InputDecoration(labelText: label, border: const OutlineInputBorder(), labelStyle: const TextStyle(fontFamily: 'Peyda')), items: items, onChanged: (v) { change(v); setState(() {}); }));
+  Widget select(String label, String? value, List<DropdownMenuItem<String>> items, ValueChanged<String?> change) => Padding(padding: const EdgeInsets.only(bottom: 12), child: DropdownButtonFormField<String>(value: value, isExpanded: true, decoration: InputDecoration(labelText: label, filled: true, fillColor: Theme.of(context).brightness == Brightness.dark ? const Color(0xFF172235) : const Color(0xFFF5F7FB), contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8), border: OutlineInputBorder(borderRadius: BorderRadius.circular(14), borderSide: BorderSide(color: Theme.of(context).dividerColor.withOpacity(.25))), enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(14), borderSide: BorderSide(color: Theme.of(context).dividerColor.withOpacity(.25))), focusedBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(14), borderSide: const BorderSide(color: AppColors.primary, width: 1.6)), labelStyle: const TextStyle(fontFamily: 'Peyda')), items: items, onChanged: (v) { change(v); setState(() {}); }));
   DropdownMenuItem<String> item(String value, String text) => DropdownMenuItem(value: value, child: Text(text, style: const TextStyle(fontFamily: 'Peyda', fontSize: 13)));
-  Widget result(String title, String value) => ListTile(title: Text(title, style: const TextStyle(fontFamily: 'Peyda')), trailing: Text(value, style: const TextStyle(fontFamily: 'Peyda', fontWeight: FontWeight.w700, color: AppColors.primary)));
+  Widget result(String title, String value) => Container(margin: const EdgeInsets.only(top: 7), padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12), decoration: BoxDecoration(color: AppColors.primary.withOpacity(.07), borderRadius: BorderRadius.circular(13), border: Border.all(color: AppColors.primary.withOpacity(.12))), child: Row(children: [Expanded(child: Text(title, style: const TextStyle(fontFamily: 'Peyda', fontSize: 12, fontWeight: FontWeight.w600))), const SizedBox(width: 8), Flexible(child: Text(value, textAlign: TextAlign.left, style: const TextStyle(fontFamily: 'Peyda', fontSize: 13, fontWeight: FontWeight.w800, color: AppColors.primary))) ]));
 
   Future<void> calcEjrat() async {
     final vehicleValue = val(carValue).round();
@@ -85,7 +85,34 @@ class _ExpertCalculationsScreenState extends State<ExpertCalculationsScreen> {
     }
     return Scaffold(appBar: AppBar(title: const Text('اصول و فرمول‌های محاسبات کارشناسی', style: TextStyle(fontFamily:'Peyda')), centerTitle:true, backgroundColor:AppColors.primary, foregroundColor:Colors.white), body: ListView(padding: const EdgeInsets.fromLTRB(18, 22, 18, 32), children: [_header(), _menuCard('ejrat','محاسبه اجرت‌المثل خودرو','محاسبه بر اساس ارزش خودرو، نوع خودرو و مدت توقف',Icons.account_balance_outlined,const Color(0xFF6D28D9)), _menuCard('dep','محاسبه افت قیمت وسیله نقلیه','محاسبه افت قیمت بر اساس قطعه، شدت خسارت و سن خودرو',Icons.trending_down, const Color(0xFF0F766E)), _menuCard('speed','محاسبه سرعت در کارشناسی تصادفات','خط ترمز، شیب جاده، ترمز، لاستیک و پرتاب شیشه',Icons.speed, const Color(0xFF23468C)), _menuCard('fee','محاسبه دستمزد کارشناسی','تعرفه ارزش موضوع، موضوعات تخصصی و تخفیف هیات',Icons.payments_outlined, const Color(0xFFB45309)), _menuCard('guides','دستورالعمل‌های کارشناسی','دستورالعمل‌ها، مواد ۳۱ و ۳۲ و راهنمای بیمه',Icons.menu_book_outlined, const Color(0xFF7C3AED))]));
   }
-  String _title(String s) => {'ejrat':'محاسبه اجرت‌المثل خودرو','dep':'محاسبه افت قیمت خودرو','speed':'محاسبه سرعت خودرو','fee':'محاسبه دستمزد کارشناسی','guides':'دستورالعمل‌های کارشناسی'}[s] ?? 'محاسبات کارشناسی';
+  Widget _calculatorHero(String section) {
+    final data = <String, dynamic>{
+      'ejrat': ['محاسبه اجرت‌المثل خودرو', 'برآورد اجرت‌المثل بر اساس ارزش روز و مدت توقف خودرو', Icons.account_balance_wallet_outlined, const Color(0xFF7C3AED)],
+      'dep': ['محاسبه افت قیمت وسیله نقلیه', 'ارزیابی افت قیمت با توجه به قطعه آسیب‌دیده، شدت خسارت و سن خودرو', Icons.trending_down_rounded, const Color(0xFF0F766E)],
+      'speed': ['محاسبه سرعت در کارشناسی تصادفات', 'تحلیل سرعت خودرو بر پایه آثار ترمز، وضعیت مسیر و شرایط فنی', Icons.speed_rounded, const Color(0xFF2563EB)],
+      'fee': ['محاسبه دستمزد کارشناسی', 'محاسبه تعرفه کارشناسی و هزینه موضوعات تخصصی خودرو', Icons.receipt_long_rounded, const Color(0xFFB45309)],
+    }[section] ?? ['محاسبات کارشناسی', 'ابزار تخصصی محاسبات خودرو', Icons.calculate_outlined, AppColors.primary];
+    final color = data[3] as Color;
+    return Container(
+      margin: const EdgeInsets.only(bottom: 16),
+      padding: const EdgeInsets.all(19),
+      decoration: BoxDecoration(
+        gradient: LinearGradient(begin: Alignment.topRight, end: Alignment.bottomLeft, colors: [color, color.withOpacity(.78)]),
+        borderRadius: BorderRadius.circular(22),
+        boxShadow: [BoxShadow(color: color.withOpacity(.20), blurRadius: 18, offset: const Offset(0, 8))],
+      ),
+      child: Row(children: [
+        Container(width: 54, height: 54, decoration: BoxDecoration(color: Colors.white.withOpacity(.16), borderRadius: BorderRadius.circular(17)), child: Icon(data[2] as IconData, color: Colors.white, size: 29)),
+        const SizedBox(width: 14),
+        Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Text(data[0] as String, style: const TextStyle(fontFamily: 'Peyda', color: Colors.white, fontSize: 16, fontWeight: FontWeight.w800)),
+          const SizedBox(height: 6),
+          Text(data[1] as String, style: const TextStyle(fontFamily: 'Peyda', color: Colors.white.withOpacity(.9), fontSize: 11, height: 1.7)),
+        ])),
+      ]),
+    );
+  }
+  String _title(String s) => {'ejrat':'محاسبه اجرت‌المثل خودرو','dep':'محاسبه افت قیمت وسیله نقلیه','speed':'محاسبه سرعت خودرو','fee':'محاسبه دستمزد کارشناسی','guides':'دستورالعمل‌های کارشناسی'}[s] ?? 'محاسبات کارشناسی';
   Widget _sectionBody(String s) { switch(s){case 'ejrat': return _ejrat(); case 'dep': return _dep(); case 'speed': return _speed(); case 'fee': return _fee(); default: return _guidesCompact();} }
   Widget _guidesCompact()=>Column(crossAxisAlignment:CrossAxisAlignment.stretch,children:[_guideCardCompact('کلیه دستورالعمل‌های کارشناسی (PDF)','مرجع کامل دستورالعمل‌های کارشناسی خودرو',_openPdf),const SizedBox(height:12),_guideCardCompact('دستورالعمل حوزه وسایل نقلیه (مواد ۳۱ و ۳۲)','تعرفه و موضوعات تخصصی خودرو',_openArticles),const SizedBox(height:12),_guideCardCompact('دستورالعمل بیمه در حوزه محاسبه افت قیمت','راهنمای بیمه و محاسبه افت قیمت',_openInsurance)]);
   Widget _guideCardCompact(String title,String subtitle,VoidCallback onTap)=>Material(color:Theme.of(context).cardColor,borderRadius:BorderRadius.circular(16),child:InkWell(onTap:onTap,borderRadius:BorderRadius.circular(16),child:Padding(padding:const EdgeInsets.all(18),child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[Text(title,style:const TextStyle(fontFamily:'Peyda',fontSize:15,fontWeight:FontWeight.w700)),const SizedBox(height:7),Text(subtitle,style:TextStyle(fontFamily:'Peyda',fontSize:12,color:Theme.of(context).textTheme.bodySmall?.color)),const SizedBox(height:8),const Text('برای مشاهده کلیک کنید',style:TextStyle(fontFamily:'Peyda',fontSize:11,color:AppColors.primary))]))));
