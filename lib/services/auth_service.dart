@@ -1,5 +1,6 @@
 import 'dart:convert';
 import 'package:http/http.dart' as http;
+import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 class AuthService {
@@ -11,6 +12,9 @@ class AuthService {
   String? _userPhone;
   String? _userPassword;
   String? _userId;
+  String? _authToken;
+  static const _secure = FlutterSecureStorage(aOptions: AndroidOptions(encryptedSharedPreferences: true));
+  static const _otpUrl = 'https://esalatcar.ir/app_otp_melipayamak.php';
   bool _isLoggedIn = false;
 
   // Getter ها
@@ -23,11 +27,17 @@ class AuthService {
   Future<void> loadCredentials() async {
     try {
       SharedPreferences prefs = await SharedPreferences.getInstance();
-      _sessionId = prefs.getString('PHPSESSID'); // خوندن سشن
-      _userPhone = prefs.getString('userPhone');
-      _userPassword = prefs.getString('userPassword') ?? '';
-      _userId = prefs.getString('userId');
-      _isLoggedIn = (_userPhone != null && _userPhone!.isNotEmpty && _sessionId != null && _sessionId!.isNotEmpty);
+      _sessionId = await _secure.read(key: 'PHPSESSID') ?? prefs.getString('PHPSESSID');
+      _userPhone = await _secure.read(key: 'userPhone') ?? prefs.getString('userPhone');
+      _userPassword = await _secure.read(key: 'userPassword') ?? prefs.getString('userPassword') ?? '';
+      _userId = await _secure.read(key: 'userId') ?? prefs.getString('userId');
+      _authToken = await _secure.read(key: 'authToken');
+      if ((_sessionId ?? '').isNotEmpty) await _secure.write(key: 'PHPSESSID', value: _sessionId);
+      if ((_userPhone ?? '').isNotEmpty) await _secure.write(key: 'userPhone', value: _userPhone);
+      if ((_userPassword ?? '').isNotEmpty) await _secure.write(key: 'userPassword', value: _userPassword);
+      if ((_userId ?? '').isNotEmpty) await _secure.write(key: 'userId', value: _userId);
+      _isLoggedIn = (_userPhone ?? '').isNotEmpty &&
+          ((_authToken ?? '').isNotEmpty || (_sessionId ?? '').isNotEmpty || (_userPassword ?? '').isNotEmpty);
     } catch (e) {
       print('Error loading credentials: $e');
       _isLoggedIn = false;
@@ -40,6 +50,7 @@ class AuthService {
     required String userPhone,
     required String userId,
     String userPassword = '',
+    String? authToken,
   }) async {
     try {
       SharedPreferences prefs = await SharedPreferences.getInstance();
@@ -47,11 +58,16 @@ class AuthService {
       _userPhone = userPhone;
       _userPassword = userPassword;
       _userId = userId;
+      if (userPassword.isNotEmpty) _userPassword = userPassword;
+      if ((authToken ?? '').isNotEmpty) _authToken = authToken;
       _isLoggedIn = true;
       
-      await prefs.setString('PHPSESSID', sessionId); // ذخیره سشن
+      await _secure.write(key: 'PHPSESSID', value: sessionId);
+      await _secure.write(key: 'userPhone', value: userPhone);
+      await _secure.write(key: 'userId', value: userId);
+      if ((_userPassword ?? '').isNotEmpty) await _secure.write(key: 'userPassword', value: _userPassword);
+      if ((_authToken ?? '').isNotEmpty) await _secure.write(key: 'authToken', value: _authToken);
       await prefs.setString('userPhone', userPhone);
-      await prefs.setString('userPassword', userPassword);
       await prefs.setString('userId', userId);
       await prefs.setBool('isLoggedIn', true);
       await prefs.setInt('authSessionSavedAt', DateTime.now().millisecondsSinceEpoch);
@@ -64,6 +80,7 @@ class AuthService {
   Future<void> clearSession() async {
     try {
       SharedPreferences prefs = await SharedPreferences.getInstance();
+      for (final key in ['PHPSESSID','userPhone','userPassword','userId','authToken']) { await _secure.delete(key: key); }
       await prefs.remove('PHPSESSID'); // پاک کردن سشن
       await prefs.remove('authSessionSavedAt');
       await prefs.remove('userPhone');
@@ -79,6 +96,7 @@ class AuthService {
       _userPhone = null;
       _userPassword = null;
       _userId = null;
+      _authToken = null;
       _isLoggedIn = false;
     } catch (e) {
       print('Error clearing session: $e');
@@ -88,60 +106,55 @@ class AuthService {
   // متد اصلی: هر بار با رمز عبور لاگین می‌کند و سشن تازه می‌گیرد و ذخیره می‌کند
   // Session OTP ذخیره‌شده را برای ورود خودکار استفاده می‌کند.
   Future<bool> loginWithPassword() async {
-    if (_sessionId == null ||
-        _sessionId!.isEmpty ||
-        _userPhone == null ||
-        _userPhone!.isEmpty) {
-      return false;
-    }
-
+    if ((_userPhone ?? '').isEmpty) return false;
     try {
-      final response = await http.get(
-        Uri.parse('https://esalatcar.ir/api.php?action=getUserInfo'),
+      final response = await http.post(
+        Uri.parse(_otpUrl),
         headers: {
           'Content-Type': 'application/json',
-          'Cookie': 'PHPSESSID=$_sessionId',
+          if ((_authToken ?? '').isNotEmpty) 'Authorization': 'Bearer $_authToken',
         },
-      ).timeout(const Duration(seconds: 12));
-
-      final clean = _cleanResponse(response);
-      if (clean.statusCode == 200 && clean.body != '{}') {
-        final decoded = jsonDecode(clean.body);
-        if (decoded is Map &&
-            decoded['success'] == true &&
-            decoded['data'] != null) {
-          _isLoggedIn = true;
-          return true;
-        }
+        body: jsonEncode({'action': (_authToken ?? '').isNotEmpty ? 'restore_session' : 'login_password',
+          'phone': _userPhone, 'password': _userPassword}),
+      ).timeout(const Duration(seconds: 15));
+      final raw = response.body.trimLeft();
+      final dynamic decoded = raw.startsWith('<') ? <String, dynamic>{} : jsonDecode(response.body);
+      if (response.statusCode == 200 && decoded is Map && decoded['ok'] == true) {
+        final data = decoded as Map<String, dynamic>;
+        await saveSession(
+          sessionId: (data['session_id'] ?? _sessionId ?? '').toString(),
+          userPhone: _userPhone!,
+          userId: ((data['user'] is Map ? data['user']['id'] : null) ?? _userId ?? _userPhone).toString(),
+          authToken: data['auth_token']?.toString(),
+        );
+        _isLoggedIn = true;
+        return true;
       }
-
       if (response.statusCode == 401 || response.statusCode == 403) {
         await clearSession();
         return false;
       }
-
-      // A reachable API that explicitly reports an unauthenticated user
-      // means the PHP session expired on the server.
-      if (clean.statusCode == 200 && clean.body != '{}') {
-        final decoded = jsonDecode(clean.body);
-        if (decoded is Map &&
-            decoded['success'] == false &&
-            (decoded['message']?.toString().contains('وارد') == true ||
-             decoded['message']?.toString().contains('احراز') == true)) {
-          await clearSession();
-          return false;
-        }
-      }
+      throw Exception('پاسخ نامعتبر از سرور احراز هویت');
     } catch (error) {
-      // A temporary network error must not erase the locally saved OTP session.
-      print('Session validation skipped: $error');
+      // خطای شبکه نباید اطلاعات ورود ذخیره‌شده را پاک کند.
       _isLoggedIn = true;
+      rethrow;
+    }
+  }
+
+  Future<bool> setPassword(String password) async {
+    final response = await http.post(
+      Uri.parse(_otpUrl),
+      headers: {'Content-Type': 'application/json', if ((_authToken ?? '').isNotEmpty) 'Authorization': 'Bearer $_authToken'},
+      body: jsonEncode({'action': 'set_password', 'password': password}),
+    ).timeout(const Duration(seconds: 15));
+    final data = jsonDecode(response.body);
+    if (response.statusCode == 200 && data is Map && data['ok'] == true) {
+      _userPassword = password;
+      await _secure.write(key: 'userPassword', value: password);
       return true;
     }
-
-    // Keep local credentials for other non-authentication API responses.
-    _isLoggedIn = true;
-    return true;
+    throw Exception(data is Map ? (data['message'] ?? 'ذخیره رمز انجام نشد') : 'ذخیره رمز انجام نشد');
   }
 
   // ==========================================
@@ -165,6 +178,7 @@ class AuthService {
         'Content-Type': 'application/json',
         if (_sessionId != null && _sessionId!.isNotEmpty) 
           'Cookie': 'PHPSESSID=$_sessionId',
+        if (_authToken != null && _authToken!.isNotEmpty) 'Authorization': 'Bearer $_authToken',
       },
     );
     return _cleanResponse(response);
