@@ -59,7 +59,7 @@ class _InquiriesScreenState extends State<InquiriesScreen>{
   return value;
  }
  String? _bankName(String raw) {
-  final digits=_englishDigits(raw).replaceAll(RegExp(r'\\D'), '');
+  final digits=_englishDigits(raw).replaceAll(RegExp(r'\D'), '');
   if(digits.length < 6) return null;
   return bankBins[digits.substring(0,6)];
  }
