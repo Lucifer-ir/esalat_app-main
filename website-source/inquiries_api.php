@@ -53,7 +53,6 @@ function handle_inquiries_api(PDO $db, string $action, int $userId, bool $isAdmi
   $price=(int)getSetting('sale_contract_price','0');
   if($price<=0)inquiry_json(['success'=>false,'code'=>'PRICE_NOT_CONFIGURED','message'=>'هزینه مبایعه‌نامه هنوز در پنل مدیریت تنظیم نشده است'],422);
   try{
-   $db->exec("ALTER TABLE sale_contracts ADD COLUMN IF NOT EXISTS payment_status VARCHAR(20) NOT NULL DEFAULT 'pending', ADD COLUMN IF NOT EXISTS payment_amount BIGINT NULL, ADD COLUMN IF NOT EXISTS paid_at DATETIME NULL, ADD COLUMN IF NOT EXISTS wallet_transaction_id BIGINT NULL");
    $db->beginTransaction();
    $c=$db->prepare('SELECT id,payment_status FROM sale_contracts WHERE id=? AND user_id=? FOR UPDATE');$c->execute([$contractId,$userId]);$contract=$c->fetch(PDO::FETCH_ASSOC);
    if(!$contract)throw new RuntimeException('قرارداد پیدا نشد');
