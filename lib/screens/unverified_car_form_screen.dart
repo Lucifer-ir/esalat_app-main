@@ -37,7 +37,6 @@ class _UnverifiedCarFormScreenState extends State<UnverifiedCarFormScreen> {
   String _expertName = '';
   String _description = '';
   
-  bool _isPublic = false;
 
   final TextEditingController _locationController = TextEditingController();
   final TextEditingController _carNameController = TextEditingController();
@@ -88,7 +87,6 @@ class _UnverifiedCarFormScreenState extends State<UnverifiedCarFormScreen> {
     _chassisNumber = data['chassis_number'] ?? '';
     _expertName = data['expert_name'] ?? '';
     _description = data['description'] ?? '';
-    _isPublic = false; // خودروهای تاییدنشده همیشه خصوصی هستند
 
     _locationController.text = _location;
     _carNameController.text = _carName;
@@ -391,14 +389,14 @@ class _UnverifiedCarFormScreenState extends State<UnverifiedCarFormScreen> {
         'expert_name': _expertNameController.text.trim(),
         'expert_phone': '',
         'description': _descriptionController.text.trim(),
-        'is_public': '0', // وضعیت خصوصی توسط بک‌اند نیز اجباری می‌شود
+        'is_public': '0', // اطلاعات این بخش همیشه شخصی است
       };
 
       if (_isEditing && widget.carData != null) {
         bodyParams['id'] = widget.carData!['id'].toString();
       }
 
-      // خودروهای تاییدنشده به‌صورت خصوصی ارسال می‌شوند.
+      // هیچ مرحله تأیید یا انتشار عمومی برای اطلاعات شخصی وجود ندارد.
 
       final response = await http.post(
         Uri.parse('$_apiUrl?action=save_unverified_car'),
@@ -585,7 +583,7 @@ class _UnverifiedCarFormScreenState extends State<UnverifiedCarFormScreen> {
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
                           Text(
-                            'نمایش خصوصی خودرو',
+                            'اطلاعات شخصی شما',
                             style: TextStyle(
                               fontFamily: 'Peyda',
                               fontSize: 15,
@@ -594,7 +592,7 @@ class _UnverifiedCarFormScreenState extends State<UnverifiedCarFormScreen> {
                             ),
                           ),
                           Text(
-                            'این خودرو تا زمان تأیید فقط برای حساب شما قابل مشاهده است',
+                            'این خودرو بلافاصله ثبت می‌شود و فقط در حساب شما قابل مشاهده است؛ نیازی به تأیید ادمین ندارد.',
                             style: TextStyle(
                               fontFamily: 'Peyda',
                               fontSize: 12,
@@ -607,39 +605,6 @@ class _UnverifiedCarFormScreenState extends State<UnverifiedCarFormScreen> {
                   ],
                 ),
               ),
-              
-              if (!_isPublic)
-                Container(
-                  margin: const EdgeInsets.only(top: 8),
-                  padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-                  decoration: BoxDecoration(
-                    color: Colors.red.withOpacity(0.1),
-                    borderRadius: BorderRadius.circular(8),
-                    border: Border.all(
-                      color: Colors.red.withOpacity(0.3),
-                    ),
-                  ),
-                  child: Row(
-                    children: [
-                      Icon(
-                        Icons.lock_outline,
-                        size: 16,
-                        color: Colors.red,
-                      ),
-                      const SizedBox(width: 8),
-                      Expanded(
-                        child: Text(
-                          'این خودرو محرمانه ثبت می‌شود و فقط شما و ادمین می‌توانید آن را ببینید',
-                          style: TextStyle(
-                            fontFamily: 'Peyda',
-                            fontSize: 12,
-                            color: Colors.red[700],
-                          ),
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
               
               const SizedBox(height: 32),
               Row(
