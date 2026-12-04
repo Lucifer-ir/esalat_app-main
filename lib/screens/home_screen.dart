@@ -740,25 +740,26 @@ class _HomeScreenState extends State<HomeScreen> {
       case 'accident':
         Navigator.push(
           context,
-          MaterialPageRoute(builder: (_) => const AccidentFormScreen()),
+          MaterialPageRoute(fullscreenDialog: true, builder: (_) => const AccidentFormScreen()),
         );
         break;
       case 'authenticity':
         Navigator.push(
           context,
-          MaterialPageRoute(builder: (_) => const ExpertiseFormScreen()),
+          MaterialPageRoute(fullscreenDialog: true, builder: (_) => const ExpertiseFormScreen()),
         );
         break;
       case 'damage':
         Navigator.push(
           context,
-          MaterialPageRoute(builder: (_) => const DamageFormScreen()),
+          MaterialPageRoute(fullscreenDialog: true, builder: (_) => const DamageFormScreen()),
         );
         break;
       case 'price_drop':
         Navigator.push(
           context,
           MaterialPageRoute(
+            fullscreenDialog: true,
             builder: (_) => const DamageFormScreen(reportTitle: 'افت قیمت', isPriceDrop: true),
           ),
         );
@@ -772,7 +773,7 @@ class _HomeScreenState extends State<HomeScreen> {
       case 'color_inspection':
         Navigator.push(
           context,
-          MaterialPageRoute(builder: (_) => const ColorInspectionScreen()),
+          MaterialPageRoute(fullscreenDialog: true, builder: (_) => const ColorInspectionScreen()),
         );
         break;
       case 'archive':
