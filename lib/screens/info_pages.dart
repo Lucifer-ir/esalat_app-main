@@ -243,37 +243,107 @@ class InfoSection {
 class AboutUsScreen extends StatelessWidget {
   const AboutUsScreen({Key? key}) : super(key: key);
 
-  void _launchUrl(String url) async {
-    final Uri uri = Uri.parse(url);
+  static const String _developerWebsite = 'https://jamprogrammer.ir';
+  static const String _developerPhone = '09009993995';
+
+  Future<void> _launchUrl() async {
+    final uri = Uri.parse(_developerWebsite);
     try {
       if (await canLaunchUrl(uri)) {
         await launchUrl(uri, mode: LaunchMode.externalApplication);
-      } else {
-        debugPrint('Cannot launch URL: $url');
       }
     } catch (e) {
-      debugPrint('Error launching URL: $e');
+      debugPrint('Error launching developer website: $e');
     }
   }
 
-  void _launchPhone(String phone) async {
-    final cleanPhone = phone.replaceAll(RegExp(r'[^0-9+]'), '');
-    
-    String finalPhone = cleanPhone;
-    if (cleanPhone.startsWith('0') && !cleanPhone.startsWith('+')) {
-      finalPhone = '+98' + cleanPhone.substring(1);
-    }
-    
-    final Uri uri = Uri.parse('tel:$finalPhone');
+  Future<void> _launchPhone() async {
+    final uri = Uri.parse('tel:$_developerPhone');
     try {
       if (await canLaunchUrl(uri)) {
         await launchUrl(uri, mode: LaunchMode.externalApplication);
-      } else {
-        debugPrint('Cannot launch phone: $phone');
       }
     } catch (e) {
-      debugPrint('Error launching phone: $e');
+      debugPrint('Error launching developer phone: $e');
     }
+  }
+
+  void _showDeveloperActions(BuildContext context) {
+    final theme = Theme.of(context);
+    final isDark = theme.brightness == Brightness.dark;
+
+    showModalBottomSheet<void>(
+      context: context,
+      backgroundColor: Colors.transparent,
+      builder: (sheetContext) => SafeArea(
+        child: Container(
+          padding: const EdgeInsets.fromLTRB(20, 12, 20, 24),
+          decoration: BoxDecoration(
+            color: theme.cardColor,
+            borderRadius: const BorderRadius.vertical(top: Radius.circular(24)),
+          ),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Container(
+                width: 42,
+                height: 4,
+                decoration: BoxDecoration(
+                  color: isDark ? Colors.white30 : Colors.black12,
+                  borderRadius: BorderRadius.circular(8),
+                ),
+              ),
+              const SizedBox(height: 18),
+              Text(
+                'ارتباط با توسعه‌دهنده',
+                style: TextStyle(
+                  fontFamily: 'Peyda',
+                  fontSize: 16,
+                  fontWeight: FontWeight.w800,
+                  color: theme.textTheme.bodyLarge?.color,
+                ),
+              ),
+              const SizedBox(height: 14),
+              ListTile(
+                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+                leading: const CircleAvatar(
+                  backgroundColor: Color(0x142B9B83),
+                  child: Icon(Icons.phone_outlined, color: AppColors.primary),
+                ),
+                title: Text(
+                  'تماس با ما',
+                  style: TextStyle(fontFamily: 'Peyda', fontWeight: FontWeight.w700, color: theme.textTheme.bodyLarge?.color),
+                ),
+                subtitle: const Text('تماس با شماره 09009993995', style: TextStyle(fontFamily: 'Peyda', fontSize: 11)),
+                trailing: const Icon(Icons.arrow_forward_ios_rounded, size: 15),
+                onTap: () {
+                  Navigator.pop(sheetContext);
+                  _launchPhone();
+                },
+              ),
+              const SizedBox(height: 6),
+              ListTile(
+                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+                leading: const CircleAvatar(
+                  backgroundColor: Color(0x142B9B83),
+                  child: Icon(Icons.language_rounded, color: AppColors.primary),
+                ),
+                title: Text(
+                  'بازدید از سایت',
+                  style: TextStyle(fontFamily: 'Peyda', fontWeight: FontWeight.w700, color: theme.textTheme.bodyLarge?.color),
+                ),
+                subtitle: const Text('jamprogrammer.ir', style: TextStyle(fontFamily: 'Peyda', fontSize: 11)),
+                trailing: const Icon(Icons.open_in_new_rounded, size: 17),
+                onTap: () {
+                  Navigator.pop(sheetContext);
+                  _launchUrl();
+                },
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
   }
 
   @override
@@ -285,33 +355,14 @@ class AboutUsScreen extends StatelessWidget {
         InfoSection(
           heading: 'اپلیکیشن اصالت خودرو',
           icon: Icons.web,
-          content: ' اپلیکیشن اصالت خودرو ابزاری جامع برای اشتراک گذاری و دانش افزایی اطلاعات و مشخصات فنی خودروهای داخلی و خارجی می باشد. این برنامه با هدف تسهیل دسترسی به مشخصات فنی خودروها و کمک به متخصصین حوزه کارشناسی خودرو طراحی شده است.\n\nهرگونه بهره‌برداری غیر قانونی و بارگذاری موضوعات برخلاف قوانین جاری کشور ممنوع و مسئولیت آن بر عهده شخص مرتکب است.',
+          content: 'اپلیکیشن اصالت خودرو ابزاری جامع برای اشتراک‌گذاری و دانش‌افزایی اطلاعات و مشخصات فنی خودروهای داخلی و خارجی می‌باشد. این برنامه با هدف تسهیل دسترسی به مشخصات فنی خودروها و کمک به متخصصین حوزه کارشناسی خودرو طراحی شده است.\\n\\nهرگونه بهره‌برداری غیرقانونی و بارگذاری موضوعات برخلاف قوانین جاری کشور ممنوع و مسئولیت آن بر عهده شخص مرتکب است.',
         ),
         InfoSection(
           heading: 'وبسایت',
           icon: Icons.public,
-          content: 'www.esalatcar.ir',
+          content: 'jamprogrammer.ir',
           isClickable: true,
-          onTap: () => _launchUrl('https://www.esalatcar.ir'),
-        ),
-        InfoSection(
-          heading: 'توسعه‌دهنده',
-          icon: Icons.code,
-          content: 'محمد بیرامی جم',
-        ),
-        InfoSection(
-          heading: 'شماره تماس توسعه‌دهنده',
-          icon: Icons.phone,
-          content: '📱 ۰۹۰۰۱۹۰۵۰۸۸',
-          isClickable: true,
-          onTap: () => _launchPhone('09001905088'),
-        ),
-        InfoSection(
-          heading: 'وبسایت توسعه‌دهنده',
-          icon: Icons.web,
-          content: 'websera.ir',
-          isClickable: true,
-          onTap: () => _launchUrl('https://websera.ir'),
+          onTap: () => _showDeveloperActions(context),
         ),
         InfoSection(
           heading: 'نسخه برنامه',
