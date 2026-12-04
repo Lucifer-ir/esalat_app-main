@@ -169,7 +169,7 @@ class _AuthFormScreenState extends State<AuthFormScreen> {
       final response = await http.post(
         Uri.parse('https://esalatcar.ir/app_otp_melipayamak.php'),
         headers: {'Content-Type': 'application/json'},
-        body: jsonEncode({'action': 'verify_otp', 'phone': phone, 'code': code}),
+        body: jsonEncode({'action': 'verify_otp', 'phone': phone, 'code': code, 'device_id': 'esalat-android', 'device_name': 'اصالت خودرو Android'}),
       ).timeout(const Duration(seconds: 25));
       final decoded = jsonDecode(response.body);
       final data = decoded is Map<String, dynamic> ? decoded : <String, dynamic>{};
@@ -185,7 +185,11 @@ class _AuthFormScreenState extends State<AuthFormScreen> {
           userPhone: phone,
           userId: (user['id'] ?? data['user_id'] ?? phone).toString(),
           userPassword: '',
+          authToken: data['auth_token']?.toString(),
         );
+        final hasPassword = user['has_password'] == true;
+        final passwordConfigured = await _promptPasswordSetup(required: !hasPassword);
+        if (!passwordConfigured && !hasPassword) return;
         if (mounted) {
           Navigator.pushAndRemoveUntil(context, MaterialPageRoute(
             settings: const RouteSettings(name: '/home'),
@@ -200,6 +204,71 @@ class _AuthFormScreenState extends State<AuthFormScreen> {
     } finally {
       if (mounted) setState(() => _isLoading = false);
     }
+  }
+
+
+  Future<bool> _promptPasswordSetup({required bool required}) async {
+    final password = TextEditingController();
+    final confirm = TextEditingController();
+    bool saving = false;
+    bool obscure = true;
+    final result = await showDialog<bool>(
+      context: context,
+      barrierDismissible: !required,
+      builder: (dialogContext) => StatefulBuilder(
+        builder: (context, setDialogState) => PopScope(
+          canPop: !required,
+          child: AlertDialog(
+            title: Text(required ? 'ساخت رمز عبور' : 'تغییر رمز عبور',
+              style: const TextStyle(fontFamily: 'Peyda', fontWeight: FontWeight.w800)),
+            content: Column(mainAxisSize: MainAxisSize.min, children: [
+              const Text('برای ورودهای بعدی، یک رمز عبور امن بسازید. رمز فقط به‌صورت امن روی گوشی ذخیره می‌شود.',
+                style: TextStyle(fontFamily: 'Peyda', height: 1.7)),
+              const SizedBox(height: 16),
+              TextField(controller: password, obscureText: obscure,
+                decoration: InputDecoration(labelText: 'رمز عبور جدید', suffixIcon: IconButton(
+                  onPressed: () => setDialogState(() => obscure = !obscure),
+                  icon: Icon(obscure ? Icons.visibility_outlined : Icons.visibility_off_outlined)))),
+              const SizedBox(height: 10),
+              TextField(controller: confirm, obscureText: obscure,
+                decoration: const InputDecoration(labelText: 'تکرار رمز عبور')),
+            ]),
+            actions: [
+              if (!required) TextButton(
+                onPressed: saving ? null : () => Navigator.pop(dialogContext, true),
+                child: const Text('فعلاً نه', style: TextStyle(fontFamily: 'Peyda'))),
+              FilledButton(
+                onPressed: saving ? null : () async {
+                  if (password.text.length < 8) {
+                    _showAlert('رمز عبور باید حداقل ۸ کاراکتر باشد', isError: true);
+                    return;
+                  }
+                  if (password.text != confirm.text) {
+                    _showAlert('تکرار رمز عبور مطابقت ندارد', isError: true);
+                    return;
+                  }
+                  setDialogState(() => saving = true);
+                  try {
+                    await authService.setPassword(password.text);
+                    if (dialogContext.mounted) Navigator.pop(dialogContext, true);
+                    _showAlert('رمز عبور با موفقیت ذخیره شد');
+                  } catch (_) {
+                    setDialogState(() => saving = false);
+                    _showAlert('ذخیره رمز عبور انجام نشد؛ دوباره تلاش کنید', isError: true);
+                  }
+                },
+                child: saving
+                  ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2))
+                  : const Text('ذخیره رمز عبور', style: TextStyle(fontFamily: 'Peyda')),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+    password.dispose();
+    confirm.dispose();
+    return result ?? false;
   }
 
   @override
