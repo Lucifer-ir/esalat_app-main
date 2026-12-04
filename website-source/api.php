@@ -298,17 +298,6 @@ if ($action === 'getGroups') {
         } catch (Exception $e) { $newImagesCount = 0; }
     }
     
-    // ✅ تعداد خودروهای تایید نشده (فقط ادمین)
-    $unverifiedCount = 0;
-    if ($isAdmin) {
-        try {
-            $stmt = $db->prepare("SELECT COUNT(*) as cnt FROM unverified_cars WHERE is_verified = 0");
-            $stmt->execute();
-            $row = $stmt->fetch();
-            $unverifiedCount = $row['cnt'];
-        } catch (Exception $e) { $unverifiedCount = 0; }
-    }
-    
     // ✅ تعداد دانستنی‌های در انتظار (فقط ادمین)
     $pendingKnowledgeCount = 0;
     if ($isAdmin) {
@@ -320,14 +309,8 @@ if ($action === 'getGroups') {
         } catch (Exception $e) { $pendingKnowledgeCount = 0; }
     }
     
-    // ✅ کارت خودروهای تایید نشده (همیشه نمایش داده می‌شه، حتی اگه خالی باشه)
+    // کارت مدیریت دانستنی‌های در انتظار
     if ($isAdmin) {
-        $groups[] = [
-            'name' => 'خودروهای تایید نشده',
-            'icon' => 'clock',
-            'count' => $unverifiedCount,
-            'alwaysShow' => true
-        ];
         $groups[] = [
             'name' => 'دانستنی‌های در انتظار',
             'icon' => 'lightbulb',
