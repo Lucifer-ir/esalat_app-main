@@ -113,7 +113,68 @@ class _ExpertCalculationsScreenState extends State<ExpertCalculationsScreen> {
     );
   }
   String _title(String s) => {'ejrat':'محاسبه اجرت‌المثل خودرو','dep':'محاسبه افت قیمت وسیله نقلیه','speed':'محاسبه سرعت خودرو','fee':'محاسبه دستمزد کارشناسی','guides':'دستورالعمل‌های کارشناسی'}[s] ?? 'محاسبات کارشناسی';
-  Widget _sectionBody(String s) { switch(s){case 'ejrat': return _ejrat(); case 'dep': return _dep(); case 'speed': return _speed(); case 'fee': return _fee(); default: return _guidesCompact();} }
+  Widget _sectionBody(String s) {
+    if (s == 'guides') return _guidesCompact();
+    final Widget calculator;
+    switch (s) {
+      case 'ejrat': calculator = _ejrat(); break;
+      case 'dep': calculator = _dep(); break;
+      case 'speed': calculator = _speed(); break;
+      case 'fee': calculator = _fee(); break;
+      default: calculator = _guidesCompact();
+    }
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [_formulaGuide(s), const SizedBox(height: 12), calculator],
+    );
+  }
+
+  Widget _formulaGuide(String section) {
+    final guidance = <String, List<String>>{
+      'ejrat': [
+        'مبنای برآورد، ارزش روز خودرو و تعداد روزهایی است که خودرو از چرخه استفاده خارج بوده است.',
+        'فرمول محاسبه: ارزش روز خودرو × نرخ روزانه انتخاب‌شده × تعداد روزهای توقف.',
+        'نرخ را متناسب با نوع خودرو انتخاب کنید؛ نتیجه صرفاً برآورد اولیه است و با مدارک پرونده و نظر کارشناس قابل بررسی خواهد بود.',
+      ],
+      'dep': [
+        'ابتدا ارزش روز خودرو را وارد کنید؛ سپس قطعه آسیب‌دیده، شدت خسارت و سن خودرو را مشخص کنید.',
+        'در حالت عادی، ضریب قطعه و شدت خسارت در ضریب سن خودرو اعمال می‌شود: ارزش روز × ضریب قطعه × ضریب شدت × ضریب سن ÷ ۴۰۰.',
+        'سقف محاسبه معمول، ۲۰ درصد ارزش روز خودرو است. در صورت انتخاب «تعویض اتاق»، طبق تنظیم فعلی ابزار، ۲۰ درصد ارزش روز خودرو محاسبه می‌شود.',
+      ],
+      'speed': [
+        'سرعت از روی مسافت خط ترمز، ضریب اصطکاک سطح، وضعیت لاستیک، نوع ترمز و شیب مسیر برآورد می‌شود.',
+        'مبنای فیزیکی محاسبه، رابطه انرژی ترمز است: سرعت اولیه = ریشه دومِ (۲ × شتاب مؤثر ترمز × مسافت خط ترمز).',
+        'برای تبدیل متر بر ثانیه به کیلومتر بر ساعت، عدد در ۳٫۶ ضرب می‌شود. زمان واکنش برای برآورد مسافت واکنش و فاصله کل توقف جداگانه نمایش داده می‌شود.',
+        'ورودی‌های صحنه تصادف و شرایط واقعی خودرو می‌توانند نتیجه را تغییر دهند؛ عدد خروجی به‌تنهایی اثبات قطعی سرعت نیست.',
+      ],
+      'fee': [
+        'دستمزد پایه به‌صورت پلکانی و بر اساس ارزش موضوع کارشناسی محاسبه می‌شود؛ هر بخش از مبلغ در نرخ همان بازه ضرب می‌شود.',
+        'پس از محاسبه دستمزد پایه، هزینه موضوعات تخصصی خودرو بر اساس گزینه‌های انتخاب‌شده اضافه می‌شود.',
+        'در صورت انتخاب هیأت کارشناسی، تخفیف ۳۰ درصدی روی مبلغ قابل اعمال محاسبه می‌شود. سقف‌های تعرفه مطابق ضرایب و اعداد تعریف‌شده در همین ابزار اعمال می‌شوند.',
+      ],
+    };
+    final lines = guidance[section] ?? const <String>[];
+    if (lines.isEmpty) return const SizedBox.shrink();
+    return Container(
+      padding: const EdgeInsets.all(14),
+      decoration: BoxDecoration(
+        color: Theme.of(context).colorScheme.surfaceContainerHighest.withOpacity(.55),
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(color: Theme.of(context).dividerColor.withOpacity(.35)),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          const Text('راهنمای فرمول و نحوه محاسبه', style: TextStyle(fontFamily: 'Peyda', fontWeight: FontWeight.w800, fontSize: 14)),
+          const SizedBox(height: 8),
+          ...lines.map((line) => Padding(
+            padding: const EdgeInsets.only(bottom: 6),
+            child: Text('• $line', textDirection: TextDirection.rtl, style: const TextStyle(fontFamily: 'Peyda', fontSize: 12, height: 1.8)),
+          )),
+        ],
+      ),
+    );
+  }
   Widget _guidesCompact()=>Column(crossAxisAlignment:CrossAxisAlignment.stretch,children:[_guideCardCompact('کلیه دستورالعمل‌های کارشناسی (PDF)','مرجع کامل دستورالعمل‌های کارشناسی خودرو',_openPdf),const SizedBox(height:12),_guideCardCompact('دستورالعمل حوزه وسایل نقلیه (مواد ۳۱ و ۳۲)','تعرفه و موضوعات تخصصی خودرو',_openArticles),const SizedBox(height:12),_guideCardCompact('دستورالعمل بیمه در حوزه محاسبه افت قیمت','راهنمای بیمه و محاسبه افت قیمت',_openInsurance)]);
   Widget _guideCardCompact(String title,String subtitle,VoidCallback onTap)=>Material(color:Theme.of(context).cardColor,borderRadius:BorderRadius.circular(16),child:InkWell(onTap:onTap,borderRadius:BorderRadius.circular(16),child:Padding(padding:const EdgeInsets.all(18),child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[Text(title,style:const TextStyle(fontFamily:'Peyda',fontSize:15,fontWeight:FontWeight.w700)),const SizedBox(height:7),Text(subtitle,style:TextStyle(fontFamily:'Peyda',fontSize:12,color:Theme.of(context).textTheme.bodySmall?.color)),const SizedBox(height:8),const Text('برای مشاهده کلیک کنید',style:TextStyle(fontFamily:'Peyda',fontSize:11,color:AppColors.primary))]))));
   Widget _menuCard(String section, String title, String subtitle, IconData icon, Color color) {
