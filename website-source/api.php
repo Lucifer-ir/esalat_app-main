@@ -87,7 +87,8 @@ $mobilePassThroughActions = [
     'approve_receipt',
     'extendSubscription',
     'get_wallet',
-    'submit_wallet_charge'
+    'submit_wallet_charge',
+    'get_inquiry_catalog', 'run_inquiry', 'get_inquiry_archive', 'get_inquiry_details', 'delete_inquiry_archive', 'get_inquiry_prices', 'save_inquiry_prices'
     , 'save_administrative_letter', 'update_administrative_letter', 'get_administrative_letters', 'delete_administrative_letter'
 ];
 
@@ -128,6 +129,10 @@ $currentUser = $_SESSION['username'] ?? null;
 $isAdmin = isAdmin();
 
 $action = $_REQUEST['action'] ?? '';
+
+// Official inquiries: separate service module, uses the authenticated session and shared PDO.
+require_once __DIR__ . '/inquiries_api.php';
+handle_inquiries_api($db, (string)$action, (int)$userId, (bool)$isAdmin);
 
 if ($action === 'login') {
     $username = $_POST['username'] ?? '';
