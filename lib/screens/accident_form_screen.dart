@@ -9,6 +9,7 @@ import 'package:pdf/widgets.dart' as pw;
 import 'package:shamsi_date/shamsi_date.dart';
 import 'package:share_plus/share_plus.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:signature/signature.dart';
 import '../core/app_theme.dart';
 import '../widgets/expert_letterhead.dart';
 
@@ -79,6 +80,7 @@ class _AccidentFormScreenState extends State<AccidentFormScreen> {
   final TextEditingController _theory = TextEditingController();
   final TextEditingController _expertSignature = TextEditingController();
   bool _showElectronicSignature = false;
+  final SignatureController _electronicSignatureController = SignatureController(penStrokeWidth: 2, penColor: Colors.black, exportBackgroundColor: Colors.white);
 
   // ============================================================
   // اضافه شدن متغیر عنوان کارشناس
@@ -201,6 +203,7 @@ class _AccidentFormScreenState extends State<AccidentFormScreen> {
     _analysis.dispose();
     _theory.dispose();
     _expertSignature.dispose();
+    _electronicSignatureController.dispose();
     super.dispose();
   }
 
@@ -243,10 +246,12 @@ class _AccidentFormScreenState extends State<AccidentFormScreen> {
       textFont: peydaFont,
       titleFont: titrFont,
     );
+    final Uint8List? electronicSignatureBytes = _showElectronicSignature ? await _electronicSignatureController.toPngBytes() : null;
     final signatureWidget = await ExpertLetterheadPreferences.pdfSignature(
       textFont: peydaFont,
       titleFont: titrFont,
       typedSignature: _expertSignature.text,
+      electronicSignatureBytes: electronicSignatureBytes,
       showElectronicSignature: _showElectronicSignature,
     );
 
@@ -956,6 +961,29 @@ class _AccidentFormScreenState extends State<AccidentFormScreen> {
                       onChanged: widget.viewOnly ? null : (value) => setState(() => _showElectronicSignature = value),
                       activeColor: AppColors.primary,
                     ),
+                    if (_showElectronicSignature) ...[
+                      const SizedBox(height: 8),
+                      Container(
+                        height: 150,
+                        decoration: BoxDecoration(
+                          color: Colors.white,
+                          border: Border.all(color: Colors.grey.shade400),
+                          borderRadius: BorderRadius.circular(12),
+                        ),
+                        child: Signature(
+                          controller: _electronicSignatureController,
+                          backgroundColor: Colors.white,
+                        ),
+                      ),
+                      Align(
+                        alignment: Alignment.centerLeft,
+                        child: TextButton.icon(
+                          onPressed: widget.viewOnly ? null : () => _electronicSignatureController.clear(),
+                          icon: const Icon(Icons.refresh),
+                          label: const Text('پاک کردن امضا'),
+                        ),
+                      ),
+                    ],
                   ]),
                   // ============================================================
                   _buildToggleCard('مقصر', _showGuilty1, (val) => setState(() => _showGuilty1 = val), [
