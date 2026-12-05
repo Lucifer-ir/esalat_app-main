@@ -22,26 +22,31 @@ function novinone_is_configured(): bool {
     return $config['api_key'] !== '' && $config['api_password'] !== '';
 }
 function novinone_connection_status(): array {
+    static $status = null;
+    if ($status !== null) return $status;
     if (!novinone_is_configured()) {
-        return [
+        $status = [
             'ok' => false,
             'mode' => 'unconfigured',
             'message' => 'کلیدهای اتصال نوین‌وان روی سرور تنظیم نشده‌اند.',
         ];
+        return $status;
     }
     $token = novinone_token();
     if (empty($token['ok'])) {
-        return [
+        $status = [
             'ok' => false,
             'mode' => 'offline',
             'message' => (string)($token['message'] ?? 'اتصال به نوین‌وان برقرار نشد.'),
         ];
+        return $status;
     }
-    return [
+    $status = [
         'ok' => true,
         'mode' => 'live',
         'message' => 'احراز هویت نوین‌وان با موفقیت انجام شد.',
     ];
+    return $status;
 }
 
 function novinone_service_available(string $serviceId): bool {
