@@ -19,46 +19,11 @@ $services=[
 'civil_identity_v2'=>['هویتی','استعلام هویت ثبت احوال نسخه ۲',20000],
 'mobile_national_code'=>['هویتی','استعلام شماره موبایل با کد ملی',8000]];
 $notice='';
-function persistPricingSetting(PDO $db, string $key, string $value): void {
- $check=$db->prepare('SELECT 1 FROM settings WHERE setting_key=? LIMIT 1');
- $check->execute([$key]);
- if($check->fetchColumn()){
-  // Update all duplicates left by older settings tables without a unique key.
-  $update=$db->prepare('UPDATE settings SET setting_value=? WHERE setting_key=?');
-  $update->execute([$value,$key]);
- }else{
-  $insert=$db->prepare('INSERT INTO settings(setting_key,setting_value) VALUES(?,?)');
-  $insert->execute([$key,$value]);
- }
-}
 if($_SERVER['REQUEST_METHOD']==='POST'){
- try{
-  $values=[];
-  foreach($services as $id=>$item){
-   $v=filter_var($_POST[$id]??null,FILTER_VALIDATE_INT);
-   if($v===false||$v<0)throw new RuntimeException('مبلغ یکی از استعلام‌ها نامعتبر است.');
-   $values['inquiry_price_'.$id]=(string)$v;
-  }
-  $contract=filter_var($_POST['sale_contract_price']??null,FILTER_VALIDATE_INT);
-  if($contract===false||$contract<0)throw new RuntimeException('مبلغ مبایعه‌نامه نامعتبر است.');
-
-  $pricingDb=$GLOBALS['db']??null;
-  if(!$pricingDb instanceof PDO && function_exists('getDB'))$pricingDb=getDB();
-  if(!$pricingDb instanceof PDO)throw new RuntimeException('اتصال پایگاه داده در دسترس نیست.');
-
-  $pricingDb->beginTransaction();
-  foreach($values as $key=>$value)persistPricingSetting($pricingDb,$key,$value);
-  persistPricingSetting($pricingDb,'sale_contract_price',(string)$contract);
-  $pricingDb->commit();
-
-  $saved=(int)getSetting('sale_contract_price','0');
-  if($saved!==(int)$contract)throw new RuntimeException('ذخیره مبلغ مبایعه‌نامه تأیید نشد؛ اتصال تنظیمات را بررسی کنید.');
-  $notice='قیمت‌ها با موفقیت ذخیره و تأیید شدند.';
- }catch(Throwable $e){
-  if(isset($pricingDb)&&$pricingDb instanceof PDO&&$pricingDb->inTransaction())$pricingDb->rollBack();
-  error_log('inquiries-pricing save failed: '.$e->getMessage());
-  $notice=$e->getMessage();
- }
+ foreach($services as $id=>$item){$v=filter_var($_POST[$id]??null,FILTER_VALIDATE_INT);if($v===false||$v<0){$notice='مبلغ نامعتبر است.';break;}updateSetting('inquiry_price_'.$id,(string)$v);}
+ $contract=filter_var($_POST['sale_contract_price']??null,FILTER_VALIDATE_INT);
+ if($contract===false||$contract<0)$notice='مبلغ مبایعه‌نامه نامعتبر است.';
+ else {updateSetting('sale_contract_price',(string)$contract);if(!$notice)$notice='قیمت‌ها با موفقیت ذخیره شدند.';}
 }
 function priceVal($id,$default){return (int)getSetting('inquiry_price_'.$id,(string)$default);}
 ?><!doctype html><html lang="fa" dir="rtl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>مدیریت قیمت استعلام‌ها</title><link rel="stylesheet" href="style.css"><style>

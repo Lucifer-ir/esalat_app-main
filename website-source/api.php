@@ -33,21 +33,9 @@ if (!function_exists('updateSetting')) {
     function updateSetting($key, $value) {
         global $db;
         try {
-            // Update every legacy duplicate too; older settings tables may not
-            // have a UNIQUE index on setting_key.
-            $stmt = $db->prepare("UPDATE settings SET setting_value = :value WHERE setting_key = :key");
-            $stmt->execute([':key' => $key, ':value' => $value]);
-            if ($stmt->rowCount() === 0) {
-                $check = $db->prepare("SELECT 1 FROM settings WHERE setting_key = :key LIMIT 1");
-                $check->execute([':key' => $key]);
-                if (!$check->fetchColumn()) {
-                    $insert = $db->prepare("INSERT INTO settings (setting_key, setting_value) VALUES (:key, :value)");
-                    $insert->execute([':key' => $key, ':value' => $value]);
-                }
-            }
-        } catch (Throwable $e) {
-            error_log('updateSetting failed for ' . (string)$key . ': ' . $e->getMessage());
-        }
+            $stmt = $db->prepare("INSERT INTO settings (setting_key, setting_value) VALUES (:key, :value) ON DUPLICATE KEY UPDATE setting_value = :value2");
+            $stmt->execute([':key' => $key, ':value' => $value, ':value2' => $value]);
+        } catch (Exception $e) {}
     }
 }
 
@@ -101,7 +89,7 @@ $mobilePassThroughActions = [
     'get_wallet',
     'submit_wallet_charge',
     'delete_wallet_transaction',
-    'pay_sale_contract', 'calculate_ejrat', 'get_inquiry_catalog', 'run_inquiry', 'get_inquiry_archive', 'get_inquiry_details', 'delete_inquiry_archive', 'get_inquiry_prices', 'save_inquiry_prices'
+    'pay_sale_contract', 'get_inquiry_catalog', 'run_inquiry', 'get_inquiry_archive', 'get_inquiry_details', 'delete_inquiry_archive', 'get_inquiry_prices', 'save_inquiry_prices'
     , 'save_administrative_letter', 'update_administrative_letter', 'get_administrative_letters', 'delete_administrative_letter'
 ];
 
@@ -180,58 +168,6 @@ $action = $_REQUEST['action'] ?? '';
 // Official inquiries: separate service module, uses the authenticated session and shared PDO.
 require_once __DIR__ . '/inquiries_api.php';
 handle_inquiries_api($db, (string)$action, (int)$userId, (bool)$isAdmin);
-
-if ($action === 'calculate_ejrat') {
-    if (($_SERVER['REQUEST_METHOD'] ?? 'GET') !== 'POST') {
-        echo json_encode(['success' => false, 'message' => 'متد درخواست نامعتبر است']);
-        http_response_code(405);
-        exit;
-    }
-
-    $payload = json_decode(file_get_contents('php://input'), true);
-    if (!is_array($payload)) {
-        echo json_encode(['success' => false, 'message' => 'اطلاعات محاسبه نامعتبر است']);
-        http_response_code(422);
-        exit;
-    }
-
-    $vehicleValue = filter_var($payload['vehicle_value'] ?? null, FILTER_VALIDATE_INT);
-    $stoppedDays = filter_var($payload['stopped_days'] ?? null, FILTER_VALIDATE_INT);
-    $ratePercent = filter_var($payload['rate_percent'] ?? null, FILTER_VALIDATE_FLOAT);
-    $category = trim((string)($payload['vehicle_category'] ?? ''));
-    $validCategories = ['passenger', 'taxi', 'heavy'];
-    $validRates = [0.03, 0.05, 0.07];
-    $validRate = false;
-    if ($ratePercent !== false) {
-        foreach ($validRates as $allowedRate) {
-            if (abs((float)$ratePercent - $allowedRate) < 0.000001) {
-                $validRate = true;
-                break;
-            }
-        }
-    }
-
-    if ($vehicleValue === false || $vehicleValue <= 0 ||
-        $stoppedDays === false || $stoppedDays <= 0 ||
-        !in_array($category, $validCategories, true) || !$validRate) {
-        echo json_encode(['success' => false, 'message' => 'اطلاعات محاسبه نامعتبر است']);
-        http_response_code(422);
-        exit;
-    }
-
-    // The app sends the selected daily percentage as 0.03, 0.05 or 0.07.
-    // Formula shown in the calculator: current vehicle value × daily rate × days.
-    $totalAmount = (int)round($vehicleValue * ((float)$ratePercent / 100) * $stoppedDays);
-    echo json_encode([
-        'success' => true,
-        'total_amount' => $totalAmount,
-        'vehicle_value' => (int)$vehicleValue,
-        'vehicle_category' => $category,
-        'stopped_days' => (int)$stoppedDays,
-        'rate_percent' => (float)$ratePercent
-    ], JSON_UNESCAPED_UNICODE);
-    exit;
-}
 
 if ($action === 'login') {
     $username = $_POST['username'] ?? '';
