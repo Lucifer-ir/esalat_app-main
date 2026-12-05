@@ -96,28 +96,27 @@ class ExpertLetterheadPreferences {
                 crossAxisAlignment: pw.CrossAxisAlignment.end,
                 mainAxisSize: pw.MainAxisSize.min,
                 children: [
-                  pw.Text(
-                    settings['name']!.trim(),
-                    style: pw.TextStyle(font: textFont, fontSize: 10),
-                    textDirection: pw.TextDirection.rtl,
-                    textAlign: pw.TextAlign.right,
-                    maxLines: 2,
-                  ),
-                  pw.SizedBox(height: 3),
+                  if (settings['name']!.trim().isNotEmpty)
+                    pw.Text(
+                      settings['name']!.trim(),
+                      style: pw.TextStyle(font: textFont, fontSize: 10),
+                      textDirection: pw.TextDirection.rtl,
+                      textAlign: pw.TextAlign.right,
+                      maxLines: 2,
+                    ),
+                  if (settings['name']!.trim().isNotEmpty)
+                    pw.SizedBox(height: 3),
                   pw.Text(expertTitle,
                       textDirection: pw.TextDirection.rtl,
                       textAlign: pw.TextAlign.right,
                       style: pw.TextStyle(font: textFont, fontSize: 9)),
-                  pw.Text('رشته: وسائط نقلیه موتوری زمینی',
+                  if (settings['license']!.trim().isNotEmpty)
+                    pw.Text(
+                      'شماره پروانه: ' + settings['license']!.trim(),
                       textDirection: pw.TextDirection.rtl,
                       textAlign: pw.TextAlign.right,
-                      style: pw.TextStyle(font: textFont, fontSize: 9)),
-                  pw.Text(
-                    'شماره پروانه: ' + settings['license']!,
-                    textDirection: pw.TextDirection.rtl,
-                    textAlign: pw.TextAlign.right,
-                    style: pw.TextStyle(font: textFont, fontSize: 9),
-                  ),
+                      style: pw.TextStyle(font: textFont, fontSize: 9),
+                    ),
                 ],
               ),
             ),
