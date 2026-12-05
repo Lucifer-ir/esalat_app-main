@@ -276,19 +276,6 @@ class _AccidentFormScreenState extends State<AccidentFormScreen> {
 
                   pw.SizedBox(height: 16),
                   
-                  pw.Center(
-                    child: pw.Text(
-                      'کارشناسی تصادفات',
-                      textDirection: pw.TextDirection.rtl,
-                      textAlign: pw.TextAlign.right,
-                      style: pw.TextStyle(
-                        font: titrFont,
-                        fontSize: 14,
-                        fontWeight: pw.FontWeight.bold,
-                        color: PdfColors.black,
-                      )
-                    )
-                  ),
                   pw.SizedBox(height: 12),
                   
                   pw.Text(
