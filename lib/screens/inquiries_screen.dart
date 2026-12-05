@@ -12,8 +12,8 @@ class InquiriesScreen extends StatefulWidget {
 class _InquiriesScreenState extends State<InquiriesScreen>{
  static const api='https://esalatcar.ir/api.php',teal=Color(0xFF126B66),ink=Color(0xFF17263C);
  final Map<String,TextEditingController> fields={};
- final labels={'plate_number':'شماره پلاک خودرو','national_code':'کد ملی','license_number':'شماره گواهینامه','vehicle':'مدل خودرو','model_year':'سال ساخت','current_km':'کارکرد فعلی','card_number':'شماره کارت بانکی','iban':'شماره شبا','sayad_id':'شناسه صیادی','birth_date':'تاریخ تولد','mobile':'شماره موبایل'};
- List<Map<String,dynamic>> services=[],archive=[]; String category='خودرویی'; int balance=0; bool loading=true,busy=false,providerMock=true; String plateLetter='الف'; Map<String,dynamic>? selected,result; String? error;
+ final labels={'plate_number':'شماره انتظامی','national_code':'کد ملی','license_number':'شماره گواهینامه','vehicle':'مدل خودرو','model_year':'سال ساخت','vehicle_type':'نوع خودرو','current_km':'کیلومتر فعلی','next_km':'کیلومتر بعدی','replaced_parts':'قطعات تعویض‌شده','card_number':'شماره کارت بانکی','iban':'شماره شبا','sayad_id':'شناسه صیادی','birth_date':'تاریخ تولد','mobile':'شماره موبایل'};
+ List<Map<String,dynamic>> services=[],archive=[]; String category='خودرویی'; int balance=0; bool loading=true,busy=false,providerMock=true; String plateLetter='الف'; final Set<String> selectedParts={}; Map<String,dynamic>? selected,result; String? error;
  @override void initState(){super.initState();load();}
  @override void dispose(){for(final c in fields.values){c.dispose();}super.dispose();}
  static const Map<String, String> bankBins = {
@@ -67,9 +67,9 @@ class _InquiriesScreenState extends State<InquiriesScreen>{
  String money(int n)=>n.toString().replaceAllMapped(RegExp(r'\B(?=(\d{3})+(?!\d))'),(m)=>',');
  Future<void> load()async{setState(()=>loading=true);try{final r=await Future.wait([authService.authenticatedGet('$api?action=get_inquiry_catalog'),authService.authenticatedGet('$api?action=get_wallet'),authService.authenticatedGet('$api?action=get_inquiry_archive')]);final a=jsonDecode(r[0].body),w=jsonDecode(r[1].body),h=jsonDecode(r[2].body);if(a['success']==true){services=List<Map<String,dynamic>>.from(a['services']);providerMock=a['provider_mode']=='mock';}if(w['success']==true)balance=int.tryParse('${w['balance']}')??0;if(h['success']==true)archive=List<Map<String,dynamic>>.from(h['data']);error=null;}catch(_){error='دریافت اطلاعات از سرور انجام نشد.';}if(mounted)setState(()=>loading=false);}
  List<Map<String,dynamic>> get visible=>[...services.where((e)=>e['category']==category), if(category=='رایگان') {'id':'__driving_license_exam__','title':'آزمون آیین نامه رانندگی','price':0,'fields':<String>[],'category':'رایگان'}];
- void openService(Map<String,dynamic> s)async{if(s['id']=='__driving_license_exam__'){await Navigator.push(context,MaterialPageRoute(fullscreenDialog:true,builder:(_)=>const DrivingLicenseExamScreen()));return;}if((s['url']??'').toString().isNotEmpty){final u=Uri.parse(s['url']);if(await canLaunchUrl(u))await launchUrl(u,mode:LaunchMode.externalApplication);return;}for(final f in List<String>.from(s['fields']??[])){fields.putIfAbsent(f,()=>TextEditingController());}setState(() { selected=s; result=null; });}
+ void openService(Map<String,dynamic> s)async{if(s['id']=='__driving_license_exam__'){await Navigator.push(context,MaterialPageRoute(fullscreenDialog:true,builder:(_)=>const DrivingLicenseExamScreen()));return;}if((s['url']??'').toString().isNotEmpty){final u=Uri.parse(s['url']);if(await canLaunchUrl(u))await launchUrl(u,mode:LaunchMode.externalApplication);return;}for(final f in List<String>.from(s['fields']??[])){fields.putIfAbsent(f,()=>TextEditingController());}setState(() { selected=s; result=null; selectedParts.clear(); });}
  void toast(String s)=>ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text(s,style:const TextStyle(fontFamily:'Peyda')),behavior:SnackBarBehavior.floating));
- Future<void> runInquiry()async{if(selected==null||busy)return;final keys=List<String>.from(selected!['fields']??[]);final input={for(final k in keys)k:fields[k]!.text.trim()};if(keys.contains('plate_number')){final left=fields['plate_left']?.text.trim()??'';final mid=fields['plate_mid']?.text.trim()??'';final iran=fields['plate_iran']?.text.trim()??'';if(left.length!=2||mid.length!=3||iran.length!=2){toast('شماره پلاک را کامل و صحیح وارد کنید');return;}input['plate_number']='$left-$plateLetter-$mid-$iran';}if(input.values.any((v)=>v.isEmpty)){toast('همه فیلدها را تکمیل کنید');return;}setState(()=>busy=true);try{final r=await authService.authenticatedPostJson('$api?action=run_inquiry',body:{'service_id':selected!['id'],'input':input,'request_key':'inq-${DateTime.now().microsecondsSinceEpoch}',});final d=jsonDecode(r.body);if(d['success']==true){setState(()=>result=Map<String,dynamic>.from(d));await load();}else{toast(d['message']??'استعلام ناموفق بود');if(d['refunded']==true)await load();}}catch(_){toast('خطا در ارتباط با سرور');}finally{if(mounted)setState(()=>busy=false);}}
+ Future<void> runInquiry()async{if(selected==null||busy)return;final keys=List<String>.from(selected!['fields']??[]);final input={for(final k in keys)k:(k=='replaced_parts'?selectedParts.toList():fields[k]!.text.trim())};if(keys.contains('plate_number')){final left=fields['plate_left']?.text.trim()??'';final mid=fields['plate_mid']?.text.trim()??'';final iran=fields['plate_iran']?.text.trim()??'';if(left.length!=2||mid.length!=3||iran.length!=2){toast('شماره پلاک را کامل و صحیح وارد کنید');return;}input['plate_number']='$left-$plateLetter-$mid-$iran';}if(input.values.any((v)=>v is List ? v.isEmpty : v.toString().trim().isEmpty)){toast('همه فیلدها را تکمیل کنید و حداقل یک قطعه تعویض‌شده را انتخاب کنید');return;}setState(()=>busy=true);try{final r=await authService.authenticatedPostJson('$api?action=run_inquiry',body:{'service_id':selected!['id'],'input':input,'request_key':'inq-${DateTime.now().microsecondsSinceEpoch}',});final d=jsonDecode(r.body);if(d['success']==true){setState(()=>result=Map<String,dynamic>.from(d));await load();}else{toast(d['message']??'استعلام ناموفق بود');if(d['refunded']==true)await load();}}catch(_){toast('خطا در ارتباط با سرور');}finally{if(mounted)setState(()=>busy=false);}}
  @override Widget build(BuildContext context){final dark=Theme.of(context).brightness==Brightness.dark;return Scaffold(backgroundColor:dark?const Color(0xFF0D1726):const Color(0xFFF4F7FA),appBar:AppBar(backgroundColor:dark?const Color(0xFF111E30):Colors.white,foregroundColor:dark?Colors.white:ink,elevation:0,title:const Text('استعلامات رسمی',style:TextStyle(fontFamily:'Peyda',fontWeight:FontWeight.w800)),actions:[IconButton(onPressed:showArchive,icon:const Icon(Icons.history_rounded)),IconButton(onPressed:load,icon:const Icon(Icons.refresh))]),body:loading?const Center(child:CircularProgressIndicator(color:teal)):error!=null?Center(child:Text(error!,style:const TextStyle(fontFamily:'Peyda'))):selected==null?catalog(dark):formView(dark));}
  Widget catalog(bool dark) {
   final bg = dark ? const Color(0xFF0D1726) : const Color(0xFFF3F6FA);
@@ -300,6 +300,36 @@ class _InquiriesScreenState extends State<InquiriesScreen>{
     formFields.add(plateNumberField(dark));
   }
   for (final f in otherFields) {
+    if (f == 'replaced_parts') {
+      const partOptions = ['روغن موتور','فیلتر روغن','فیلتر هوا','فیلتر اتاق','روغن گیربکس','صافی بنزین','شمع ها'];
+      formFields.add(Padding(
+        padding: const EdgeInsets.only(bottom: 13),
+        child: Card(
+          color: bgCard,
+          elevation: 0,
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(15),
+            side: BorderSide(color: dark ? Colors.white12 : const Color(0xFFE2E8F0)),
+          ),
+          child: ExpansionTile(
+            initiallyExpanded: true,
+            title: Text('قطعات تعویض‌شده (${selectedParts.length} مورد انتخاب‌شده)',
+              style: TextStyle(fontFamily: 'Peyda', fontWeight: FontWeight.w800, color: dark ? Colors.white : ink)),
+            subtitle: const Text('امکان انتخاب چند مورد وجود دارد', style: TextStyle(fontFamily: 'Peyda', fontSize: 10)),
+            children: partOptions.map((part) => CheckboxListTile(
+              dense: true,
+              activeColor: teal,
+              value: selectedParts.contains(part),
+              title: Text(part, style: const TextStyle(fontFamily: 'Peyda', fontSize: 12)),
+              onChanged: (value) => setState(() {
+                if (value == true) { selectedParts.add(part); } else { selectedParts.remove(part); }
+              }),
+            )).toList(),
+          ),
+        ),
+      ));
+      continue;
+    }
     formFields.add(Padding(
       padding: const EdgeInsets.only(bottom: 13),
       child: Column(
@@ -307,7 +337,7 @@ class _InquiriesScreenState extends State<InquiriesScreen>{
         children: [
           TextField(
             controller: fields.putIfAbsent(f, () => TextEditingController()),
-            keyboardType: ['national_code','mobile','card_number','iban','sayad_id','license_number','current_km','birth_date'].contains(f) ? TextInputType.number : TextInputType.text,
+            keyboardType: ['national_code','mobile','card_number','iban','sayad_id','license_number','current_km','next_km','birth_date'].contains(f) ? TextInputType.number : TextInputType.text,
             textDirection: TextDirection.ltr,
             onChanged: f == 'card_number' ? (_) => setState(() {}) : null,
             decoration: InputDecoration(
@@ -360,17 +390,18 @@ class _InquiriesScreenState extends State<InquiriesScreen>{
           Text('اطلاعات موردنیاز را وارد کنید', style: TextStyle(fontFamily: 'Peyda', color: dark ? Colors.white70 : const Color(0xFF66758A), fontSize: 11)),
           const SizedBox(height: 14),
           ...formFields,
-          Container(
-            padding: const EdgeInsets.all(14),
-            decoration: BoxDecoration(color: teal.withOpacity(.08), borderRadius: BorderRadius.circular(15)),
-            child: Row(children: [
-              const Icon(Icons.payments_outlined, color: teal),
-              const SizedBox(width: 8),
-              const Text('هزینه خدمت', style: TextStyle(fontFamily: 'Peyda', fontWeight: FontWeight.w800, fontSize: 12)),
-              const Spacer(),
-              Text('${money(int.tryParse('${s['price']}') ?? 0)} تومان', style: const TextStyle(fontFamily: 'Peyda', fontWeight: FontWeight.w900, color: teal)),
-            ]),
-          ),
+          if ((int.tryParse('${s['price']}') ?? 0) > 0)
+            Container(
+              padding: const EdgeInsets.all(14),
+              decoration: BoxDecoration(color: teal.withOpacity(.08), borderRadius: BorderRadius.circular(15)),
+              child: Row(children: [
+                const Icon(Icons.payments_outlined, color: teal),
+                const SizedBox(width: 8),
+                const Text('هزینه خدمت', style: TextStyle(fontFamily: 'Peyda', fontWeight: FontWeight.w800, fontSize: 12)),
+                const Spacer(),
+                Text('${money(int.tryParse('${s['price']}') ?? 0)} تومان', style: const TextStyle(fontFamily: 'Peyda', fontWeight: FontWeight.w900, color: teal)),
+              ]),
+            ),
           if (providerMock) ...[
             const SizedBox(height: 13),
             Container(
