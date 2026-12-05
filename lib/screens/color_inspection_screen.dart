@@ -49,6 +49,7 @@ class _ColorInspectionScreenState extends State<ColorInspectionScreen> {
   ];
   final List<String> _statuses = const ['سالم', 'رنگ‌شده', 'تعویض‌شده', 'بررسی نشد'];
   bool _saving = false;
+  bool _showElectronicSignature = false;
   int? _serverId;
 
   @override
@@ -77,6 +78,22 @@ class _ColorInspectionScreenState extends State<ColorInspectionScreen> {
         SignatureController(penStrokeWidth: 2, penColor: const Color(0xff1a237e));
     _signatures['expert'] =
         SignatureController(penStrokeWidth: 2, penColor: const Color(0xff1a237e));
+    final storedSignatureFlag = widget.initialData?['expert_electronic_signature'];
+    final savedExpertSignature =
+        (widget.initialData?['signatures'] as Map?)?['expert']?.toString() ?? '';
+    if (storedSignatureFlag != null) {
+      _showElectronicSignature = ['1', 'true', 'yes'].contains(
+        storedSignatureFlag.toString().toLowerCase(),
+      );
+    } else if (savedExpertSignature.isNotEmpty) {
+      _showElectronicSignature = true;
+    } else {
+      ExpertLetterheadPreferences.isSignatureEnabled().then((enabled) {
+        if (mounted && widget.initialData == null) {
+          setState(() => _showElectronicSignature = enabled);
+        }
+      });
+    }
     final colors = Map<String, dynamic>.from(widget.initialData?['colors'] as Map? ?? {});
     for (final part in _parts) {
       _colors[part] = colors[part]?.toString() ?? 'بررسی نشد';
@@ -99,12 +116,19 @@ class _ColorInspectionScreenState extends State<ColorInspectionScreen> {
     return controller.toPngBytes();
   }
 
-  Map<String, dynamic> _data() => {
-        for (final entry in _fields.entries) entry.key: entry.value.text.trim(),
-        'colors': _colors,
-        'signatures': Map<String, dynamic>.from(widget.initialData?['signatures'] as Map? ?? {}),
-        'id': _serverId ?? 0,
-      };
+  Map<String, dynamic> _data() {
+    final signatures = Map<String, dynamic>.from(
+      widget.initialData?['signatures'] as Map? ?? {},
+    );
+    if (!_showElectronicSignature) signatures.remove('expert');
+    return {
+      for (final entry in _fields.entries) entry.key: entry.value.text.trim(),
+      'colors': _colors,
+      'signatures': signatures,
+      'expert_electronic_signature': _showElectronicSignature ? '1' : '0',
+      'id': _serverId ?? 0,
+    };
+  }
 
   Future<void> _save() async {
     if (widget.viewOnly || !_formKey.currentState!.validate()) return;
@@ -112,13 +136,16 @@ class _ColorInspectionScreenState extends State<ColorInspectionScreen> {
     try {
       final record = _data();
       for (final entry in _signatures.entries) {
+        if (entry.key == 'expert' && !_showElectronicSignature) continue;
         final png = await _signaturePng(entry.value);
         if (png != null) {
           (record['signatures'] as Map<String, dynamic>)[entry.key] =
               'data:image/png;base64,${base64Encode(png)}';
         }
       }
-      if (!(record['signatures'] as Map).containsKey('customer')) {
+      final customerSignature =
+          (record['signatures'] as Map)['customer']?.toString() ?? '';
+      if (customerSignature.isEmpty) {
         throw Exception('امضای مشتری الزامی است. امضای الکترونیکی کارشناس اختیاری است.');
       }
       final prefs = await SharedPreferences.getInstance();
@@ -171,11 +198,19 @@ class _ColorInspectionScreenState extends State<ColorInspectionScreen> {
     final signatureData = Map<String, dynamic>.from(record['signatures'] as Map? ?? {});
 
     for (final entry in _signatures.entries) {
+      if (entry.key == 'expert' && !_showElectronicSignature && !widget.viewOnly) {
+        continue;
+      }
       final png = await _signaturePng(entry.value);
       if (png != null) {
         signatureData[entry.key] = 'data:image/png;base64,${base64Encode(png)}';
       }
     }
+    if (!widget.viewOnly && !_showElectronicSignature) {
+      signatureData.remove('expert');
+    }
+    final customerSignature = (signatureData['customer'] ?? '').toString();
+    final expertSignature = (signatureData['expert'] ?? '').toString();
 
     final colors = Map<String, dynamic>.from(record['colors'] as Map? ?? _colors);
     final selectedLogo = await ExpertLetterheadPreferences.pdfLogo();
@@ -503,40 +538,43 @@ class _ColorInspectionScreenState extends State<ColorInspectionScreen> {
 
               pw.SizedBox(height: 6),
 
-              // ==================== امضاها ====================
-              pw.Container(
-                padding: const pw.EdgeInsets.all(6),
-                decoration: pw.BoxDecoration(
-                  border: pw.Border.all(color: PdfColors.grey400, width: 0.5),
-                  borderRadius: pw.BorderRadius.circular(5),
-                ),
-                child: pw.Column(
-                  crossAxisAlignment: pw.CrossAxisAlignment.start,
-                  children: [
-                    pw.Text('امضاها',
-                        style: pw.TextStyle(
-                            font: fontBold, fontSize: 9.5, color: PdfColors.grey800)),
-                    pw.Divider(color: PdfColors.grey400, height: 6),
-                    pw.Row(
-                      children: [
-                        pw.Expanded(
-                          child: _signaturePdfBox(
-                              'customer', 'امضای مشتری', signatureData, font, fontBold),
-                        ),
-                        if ((signatureData['expert'] ?? '').toString().isNotEmpty) ...[
-                          pw.SizedBox(width: 8),
-                          pw.Expanded(
-                            child: _signaturePdfBox(
-                                'expert', 'امضای الکترونیکی کارشناس', signatureData, font, fontBold),
-                          ),
+              // بخش امضا فقط در صورت وجود حداقل یک امضای ثبت‌شده وارد PDF می‌شود.
+              if (customerSignature.isNotEmpty || expertSignature.isNotEmpty)
+                pw.Container(
+                  padding: const pw.EdgeInsets.all(6),
+                  decoration: pw.BoxDecoration(
+                    border: pw.Border.all(color: PdfColors.grey400, width: 0.5),
+                    borderRadius: pw.BorderRadius.circular(5),
+                  ),
+                  child: pw.Column(
+                    crossAxisAlignment: pw.CrossAxisAlignment.start,
+                    children: [
+                      pw.Text('امضاها',
+                          style: pw.TextStyle(
+                              font: fontBold, fontSize: 9.5, color: PdfColors.grey800)),
+                      pw.Divider(color: PdfColors.grey400, height: 6),
+                      pw.Row(
+                        children: [
+                          if (customerSignature.isNotEmpty)
+                            pw.Expanded(
+                              child: _signaturePdfBox(
+                                  'customer', 'امضای مشتری', signatureData, font, fontBold),
+                            ),
+                          if (customerSignature.isNotEmpty && expertSignature.isNotEmpty)
+                            pw.SizedBox(width: 8),
+                          if (expertSignature.isNotEmpty)
+                            pw.Expanded(
+                              child: _signaturePdfBox(
+                                  'expert', 'امضای الکترونیکی کارشناس', signatureData, font, fontBold),
+                            ),
                         ],
-                      ],
-                    ),
-                  ],
+                      ),
+                    ],
+                  ),
                 ),
-              ),
 
-              pw.SizedBox(height: 6),
+              if (customerSignature.isNotEmpty || expertSignature.isNotEmpty)
+                pw.SizedBox(height: 6),
 
               // ==================== آدرس و تلفن کارشناسی (بدون ایموجی) ====================
               pw.Container(
@@ -727,7 +765,23 @@ class _ColorInspectionScreenState extends State<ColorInspectionScreen> {
                 ]),
                 _card('امضاها', [
                   _signatureBox('customer', 'امضای مشتری'),
-                  _signatureBox('expert', 'امضای الکترونیکی کارشناس (اختیاری)'),
+                  SwitchListTile(
+                    contentPadding: EdgeInsets.zero,
+                    value: _showElectronicSignature,
+                    onChanged: widget.viewOnly
+                        ? null
+                        : (value) => setState(() => _showElectronicSignature = value),
+                    title: const Text(
+                      'امضای الکترونیکی کارشناس (اختیاری)',
+                      style: TextStyle(fontFamily: 'Peyda', fontSize: 13, fontWeight: FontWeight.w700),
+                    ),
+                    subtitle: const Text(
+                      'در صورت نیاز امضای خود را ثبت کنید؛ در غیر این صورت در PDF نمایش داده نمی‌شود.',
+                      style: TextStyle(fontFamily: 'Peyda', fontSize: 10),
+                    ),
+                  ),
+                  if (_showElectronicSignature)
+                    _signatureBox('expert', 'امضای الکترونیکی کارشناس'),
                 ]),
                 const SizedBox(height: 84),
               ],
