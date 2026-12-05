@@ -36,6 +36,9 @@ class _PasswordScreenState extends State<PasswordScreen> {
     if (saved != null && saved.length == 6) {
       await prefs.remove('appPassword');
       await prefs.setBool('hasPassword', false);
+      if (widget.mode == PasswordMode.lockScreen && mounted) {
+        Navigator.pushReplacement(context, MaterialPageRoute(builder: (_) => const PasswordScreen(mode: PasswordMode.set)));
+      }
     }
   }
 
