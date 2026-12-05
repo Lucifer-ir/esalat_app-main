@@ -1876,7 +1876,7 @@ class _HomeScreenState extends State<HomeScreen> {
                         const SizedBox(width: 7),
                         Column(crossAxisAlignment: CrossAxisAlignment.end, children: [
                           const Text('کیف پول', style: TextStyle(fontFamily: 'Peyda', color: Color(0xFF334155), fontSize: 10, fontWeight: FontWeight.w800)),
-                          Text("${_walletBalance.toString().replaceAllMapped(RegExp(r'\\B(?=(\\d{3})+(?!\\d))'), (m) => ',')} تومان",
+                          Text('${_formatWalletAmount(_walletBalance)} تومان',
                             style: const TextStyle(fontFamily: 'Peyda', color: Color(0xFF334155), fontSize: 9, fontWeight: FontWeight.w700)),
                         ]),
                       ]),
