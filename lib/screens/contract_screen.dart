@@ -215,7 +215,7 @@ class _ContractScreenState extends State<ContractScreen> {
       return (index >= 0 ? index : ar.indexOf(ch)).toString();
     });
     if (ascii.isEmpty) return;
-    final formatted = int.parse(ascii).toString().replaceAllMapped(RegExp(r'\\B(?=(\\d{3})+(?!\\d))'), (_) => ',');
+    final formatted = int.parse(ascii).toString().replaceAllMapped(RegExp(r'\B(?=(\d{3})+(?!\d))'), (_) => ',');
     if (formatted != controller.text) {
       controller.value = TextEditingValue(text: formatted, selection: TextSelection.collapsed(offset: formatted.length));
     }
