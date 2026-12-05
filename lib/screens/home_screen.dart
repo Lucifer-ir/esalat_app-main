@@ -1823,7 +1823,7 @@ class _HomeScreenState extends State<HomeScreen> {
           backgroundColor: isDark ? const Color(0xFF1E293B) : const Color(0xFF2563EB),
           foregroundColor: Colors.white,
           elevation: 2,
-          title: const Text('اصالت خودرو', style: TextStyle(fontFamily: 'Peyda', fontWeight: FontWeight.w800, fontSize: 17)),
+          title: const SizedBox.shrink(),
           actions: [
             IconButton(
               tooltip: isDark ? 'حالت روشن' : 'حالت تاریک',
