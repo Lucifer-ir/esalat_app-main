@@ -227,16 +227,16 @@ class _HomeScreenState extends State<HomeScreen> {
       'color': 0xFF8B5CF6,
     },
     {
-      'icon': Icons.mail_outline,
-      'title': 'مکاتبات اداری',
-      'route': 'administrative_letters',
-      'color': 0xFF0F766E,
-    },
-    {
       'icon': Icons.archive,
       'title': 'بایگانی کارشناسی‌ها',
       'route': 'archive',
       'color': 0xFF3B82F6,
+    },
+    {
+      'icon': Icons.mail_outline,
+      'title': 'مکاتبات اداری',
+      'route': 'administrative_letters',
+      'color': 0xFF0F766E,
     },
   ];
 
