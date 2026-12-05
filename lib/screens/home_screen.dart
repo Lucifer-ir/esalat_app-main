@@ -1877,7 +1877,6 @@ class _HomeScreenState extends State<HomeScreen> {
         ),
         const SizedBox(height: 12),
         _buildTopButtons(isDark),
-        const ExpertLetterheadSettingsCard(),
         GestureDetector(
           onTap: () => setState(() => _showReadyForms = !_showReadyForms),
           child: Container(
