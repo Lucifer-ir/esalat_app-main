@@ -59,9 +59,9 @@ class _ContractScreenState extends State<ContractScreen> {
 
   static const _groups = <(String, List<(String, String, bool)>)>[
     ('مشخصات قرارداد', [
-      ('contractDate', 'تاریخ تنظیم قرارداد', false),
-      ('contractTime', 'ساعت تنظیم قرارداد', false),
-      ('contractNumber', 'شماره قرارداد', false),
+      ('contractDate', 'تاریخ تنظیم قرارداد', true),
+      ('contractTime', 'ساعت تنظیم قرارداد', true),
+      ('contractNumber', 'شماره قرارداد', true),
     ]),
     ('ماده یک: مشخصات طرفین — فروشنده', [
       ('sellerName', 'نام و نام خانوادگی', true), ('sellerFather', 'فرزند', true),
@@ -118,6 +118,7 @@ class _ContractScreenState extends State<ContractScreen> {
   @override
   void initState() {
     super.initState();
+    _contractPaid = widget.initialData != null || widget.serverId != null;
     for (final group in _groups) {
       for (final (id, label, _) in group.$2) {
         _fields[id] = TextEditingController();
@@ -937,7 +938,7 @@ class _ContractScreenState extends State<ContractScreen> {
             Padding(
               padding: const EdgeInsets.only(bottom: 14),
               child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-                Text(const {'seller':'فروشنده','buyer':'خریدار','witness1':'شاهد اول','witness2':'شاهد دوم'}[entry.key]!,
+                Text('${const {'seller':'فروشنده','buyer':'خریدار','witness1':'شاهد اول','witness2':'شاهد دوم'}[entry.key]!} *',
                   style: const TextStyle(fontFamily: 'Peyda', fontWeight: FontWeight.w800)),
                 const SizedBox(height: 7),
                 Container(height: 125, decoration: BoxDecoration(
