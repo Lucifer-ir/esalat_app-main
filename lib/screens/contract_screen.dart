@@ -39,6 +39,7 @@ class _ContractScreenState extends State<ContractScreen> {
   final _plateRight = TextEditingController();
   String _plateLetter = '';
   bool _saving = false;
+  bool _contractPaid = false;
   String? _editingId;
   int? _serverId;
 
@@ -87,22 +88,22 @@ class _ContractScreenState extends State<ContractScreen> {
       ('ownerBankCard', 'شماره کارت بانکی مالک (۱۶ رقم)', true),
     ]),
     ('مدارک و مستندات خودرو', [
-      ('carDocuments', 'مدارک خودرو', false),
+      ('carDocuments', 'مدارک خودرو', true),
     ]),
     ('ماده چهار: نحوه پرداخت ثمن', [
-      ('paymentMethod', 'نحوه و زمان پرداخت ثمن', false),
+      ('paymentMethod', 'نحوه و زمان پرداخت ثمن', true),
     ]),
     ('ماده پنج: شرایط مورد توافق طرفین', [
-      ('notaryNumber', 'شماره دفترخانه', false), ('notaryDate', 'تاریخ مراجعه به دفترخانه', false),
-      ('notaryTime', 'ساعت مراجعه به دفترخانه', false), ('deliveryTime', 'ساعت تحویل خودرو', false),
-      ('deliveryDate', 'تاریخ تحویل خودرو', false),
-      ('penaltyDelay', 'وجه التزام تأخیر روزانه (تومان)', false),
-      ('penaltyCancel', 'وجه التزام فسخ غیرقانونی (تومان)', false),
-      ('waiveOptions', 'اسقاط خیارات', false),
-      ('additionalTerms', 'سایر شرایط و تعهدات', false),
+      ('notaryNumber', 'شماره دفترخانه', true), ('notaryDate', 'تاریخ مراجعه به دفترخانه', true),
+      ('notaryTime', 'ساعت مراجعه به دفترخانه', true), ('deliveryTime', 'ساعت تحویل خودرو', true),
+      ('deliveryDate', 'تاریخ تحویل خودرو', true),
+      ('penaltyDelay', 'وجه التزام تأخیر روزانه (تومان)', true),
+      ('penaltyCancel', 'وجه التزام فسخ غیرقانونی (تومان)', true),
+      ('waiveOptions', 'اسقاط خیارات', true),
+      ('additionalTerms', 'سایر شرایط و تعهدات', true),
     ]),
     ('ماده شش: هزینه‌های نقل و انتقال', [
-      ('costsText', 'هزینه‌ها و مسئولیت‌های نقل و انتقال', false),
+      ('costsText', 'هزینه‌ها و مسئولیت‌های نقل و انتقال', true),
     ]),
     ('ماده هفت: مشخصات شهود', [
       ('witness1Name', 'نام شاهد اول', false), ('witness1NationalId', 'کد ملی شاهد اول', false),
@@ -204,6 +205,21 @@ class _ContractScreenState extends State<ContractScreen> {
   ];
 
   bool _isLong(String id) => const {'sellerAddress','buyerAddress','paymentMethod','waiveOptions','additionalTerms','costsText','otherNotes'}.contains(id);
+  bool _isMoneyField(String id) => const {'totalPriceNum','depositNum','remainNum','penaltyDelay','penaltyCancel'}.contains(id);
+  void _formatMoneyField(String id) {
+    final controller = _fields[id]!;
+    final raw = controller.text.replaceAll(RegExp(r'[^0-9۰-۹٠-٩]'), '');
+    final ascii = raw.replaceAllMapped(RegExp(r'[۰-۹٠-٩]'), (m) {
+      const fa = '۰۱۲۳۴۵۶۷۸۹'; const ar = '٠١٢٣٤٥٦٧٨٩';
+      final ch = m[0]!; final index = fa.indexOf(ch);
+      return (index >= 0 ? index : ar.indexOf(ch)).toString();
+    });
+    if (ascii.isEmpty) return;
+    final formatted = int.parse(ascii).toString().replaceAllMapped(RegExp(r'\\B(?=(\\d{3})+(?!\\d))'), (_) => ',');
+    if (formatted != controller.text) {
+      controller.value = TextEditingValue(text: formatted, selection: TextSelection.collapsed(offset: formatted.length));
+    }
+  }
   bool _isJalaliDateField(String id) => const {'contractDate','sellerBirthDate','buyerBirthDate','notaryDate','deliveryDate'}.contains(id);
 
   static const _persianDigits = '۰۱۲۳۴۵۶۷۸۹';
@@ -387,14 +403,14 @@ class _ContractScreenState extends State<ContractScreen> {
     'images': _images.map(base64Encode).toList(),
   };
 
-  Future<bool> _save() async {
+  Future<bool> _save({bool draft = false}) async {
     if (widget.viewOnly) return false;
-    if (_formKey.currentState?.validate() != true) {
+    if (!draft && _formKey.currentState?.validate() != true) {
       if (mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('لطفاً فیلدهای الزامی و اطلاعات واردشده را بررسی کنید.')));
       return false;
     }
-    if (_signatures['seller']!.isEmpty || _signatures['buyer']!.isEmpty) {
-      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('امضای فروشنده و خریدار الزامی است.')));
+    if (!draft && _signatures.values.any((signature) => signature.isEmpty)) {
+      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('امضای فروشنده، خریدار و هر دو شاهد الزامی است.')));
       return false;
     }
     setState(() => _saving = true);
@@ -427,9 +443,7 @@ class _ContractScreenState extends State<ContractScreen> {
       _editingId = _serverId?.toString() ?? id;
       if (_serverId == null) throw Exception('شناسه قرارداد از سرور دریافت نشد');
 
-      final paid = await _settleContractPayment();
-      if (!paid) return false;
-      if (mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('مبایعه‌نامه ثبت و هزینه آن از کیف پول پرداخت شد.')));
+      if (mounted && !draft) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('اطلاعات مبایعه‌نامه ذخیره شد.')));
       return true;
     } catch (e, st) {
       _logError('_save failed', e, st);
@@ -723,6 +737,7 @@ class _ContractScreenState extends State<ContractScreen> {
 
 
   int _currentStep = 0;
+  static const int _contractFee = 200000;
   static const _stepTitles = <String>[
     'فروشنده','خریدار','وسیله نقلیه','ثمن معامله','اسناد و توافقات',
     'پیوست تصاویر','قوانین','شهود','توضیحات','پرداخت هزینه','پیش‌نمایش','امضا',
@@ -759,6 +774,7 @@ class _ContractScreenState extends State<ContractScreen> {
               : TextFormField(
                   readOnly: widget.viewOnly, controller: _fields[id],
                   keyboardType: _isNumeric(id) ? TextInputType.number : TextInputType.text,
+                  onChanged: _isMoneyField(id) ? (_) => _formatMoneyField(id) : null,
                   maxLines: _isLong(id) ? 4 : 1,
                   style: const TextStyle(fontFamily: 'Peyda'),
                   decoration: InputDecoration(
@@ -818,6 +834,7 @@ class _ContractScreenState extends State<ContractScreen> {
                             onTap: () => _pickJalaliDate(field.$1))
                         : TextFormField(controller: _fields[field.$1],
                             keyboardType: _isNumeric(field.$1) ? TextInputType.number : TextInputType.text,
+                            onChanged: _isMoneyField(field.$1) ? (_) => _formatMoneyField(field.$1) : null,
                             maxLines: _isLong(field.$1) ? 3 : 1,
                             decoration: InputDecoration(labelText: field.$3 ? '${field.$2} *' : field.$2),
                             validator: (v) => _validate(field.$1, v, field.$3)),
@@ -866,6 +883,7 @@ class _ContractScreenState extends State<ContractScreen> {
         ]);
       case 9:
         return _section('تسویه هزینه ثبت مبایعه‌نامه', [
+          _paymentCard('هزینه ثبت مبایعه‌نامه', '${_formatContractAmount(_contractFee)} تومان', _contractPaid ? 'پرداخت با موفقیت انجام شده است.' : 'پس از کسر هزینه از کیف پول، امکان ورود به پیش‌نمایش و امضا فعال می‌شود.', !_contractPaid),
           Container(
             width: double.infinity,
             padding: const EdgeInsets.all(16),
@@ -882,7 +900,7 @@ class _ContractScreenState extends State<ContractScreen> {
               ]),
               const SizedBox(height: 10),
               const Text(
-                'هزینه ثبت قرارداد هنگام تأیید نهایی، به‌صورت خودکار از موجودی کیف پول شما کسر می‌شود. مبلغ قابل پرداخت از سرور دریافت می‌شود و در برنامه مبلغ ثابتی حدس زده نشده است.',
+                'هزینه ثبت مبایعه‌نامه ۲۰۰٬۰۰۰ تومان است و در همین مرحله از کیف پول کسر می‌شود. پس از پرداخت موفق، امکان مشاهده پیش‌نمایش و ثبت امضا فعال خواهد شد.',
                 style: TextStyle(fontFamily:'Peyda',fontSize:12,height:1.9),
               ),
               const SizedBox(height: 12),
@@ -891,7 +909,7 @@ class _ContractScreenState extends State<ContractScreen> {
           ),
           const SizedBox(height: 12),
           const Text(
-            'اگر موجودی کافی نباشد، برنامه مبلغ کسری را نمایش می‌دهد؛ می‌توانید وارد کیف پول شوید، آن را شارژ کنید و پرداخت قرارداد را دوباره انجام دهید. تا قبل از تأیید پرداخت، فایل نهایی قرارداد صادر نمی‌شود.',
+            'در صورت کافی نبودن موجودی، مبلغ کسری نمایش داده می‌شود و می‌توانید کیف پول را شارژ کنید. تا پیش از پرداخت موفق، ورود به پیش‌نمایش و امضا امکان‌پذیر نیست.',
             style: TextStyle(fontFamily:'Peyda',fontSize:12,height:1.9),
           ),
         ]);
@@ -1237,6 +1255,16 @@ class _ContractScreenState extends State<ContractScreen> {
 
   Future<void> _goNext() async {
     if (!_validateStep(_currentStep)) return;
+    if (_currentStep == 9) {
+      if (_contractPaid) { setState(() => _currentStep++); return; }
+      final saved = await _save(draft: true);
+      if (!saved || !mounted) return;
+      final paid = await _settleContractPayment();
+      if (!paid || !mounted) return;
+      setState(() { _contractPaid = true; _currentStep = 10; });
+      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('۲۰۰٬۰۰۰ تومان با موفقیت از کیف پول کسر شد.')));
+      return;
+    }
     if (_currentStep == 11) {
       await _saveAndGeneratePdf();
     } else {
@@ -1388,6 +1416,10 @@ class _ContractScreenState extends State<ContractScreen> {
               return InkWell(
                 borderRadius: BorderRadius.circular(13),
                 onTap: () {
+                  if (index > 9 && !_contractPaid) {
+                    ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('ابتدا هزینه ۲۰۰٬۰۰۰ تومانی مبایعه‌نامه را پرداخت کنید.')));
+                    return;
+                  }
                   if (index <= _currentStep || _validateStep(_currentStep)) {
                     setState(() => _currentStep = index);
                   }
@@ -1457,6 +1489,10 @@ class _ContractScreenState extends State<ContractScreen> {
   }
 
   Future<void> _saveAndGeneratePdf() async {
+    if (!_contractPaid) {
+      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('ابتدا هزینه مبایعه‌نامه را پرداخت کنید.')));
+      return;
+    }
     if (widget.viewOnly) {
       if (widget.initialData != null) {
         await _print(widget.initialData!, share: false);
