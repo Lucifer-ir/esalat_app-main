@@ -243,107 +243,17 @@ class InfoSection {
 class AboutUsScreen extends StatelessWidget {
   const AboutUsScreen({Key? key}) : super(key: key);
 
-  static const String _developerWebsite = 'https://jamprogrammer.ir';
-  static const String _developerPhone = '09009993995';
+  static const String _ownerWebsite = 'https://esalatcar.ir';
 
-  Future<void> _launchUrl() async {
-    final uri = Uri.parse(_developerWebsite);
+  Future<void> _launchOwnerWebsite() async {
+    final uri = Uri.parse(_ownerWebsite);
     try {
       if (await canLaunchUrl(uri)) {
         await launchUrl(uri, mode: LaunchMode.externalApplication);
       }
     } catch (e) {
-      debugPrint('Error launching developer website: $e');
+      debugPrint('Error launching owner website: $e');
     }
-  }
-
-  Future<void> _launchPhone() async {
-    final uri = Uri.parse('tel:$_developerPhone');
-    try {
-      if (await canLaunchUrl(uri)) {
-        await launchUrl(uri, mode: LaunchMode.externalApplication);
-      }
-    } catch (e) {
-      debugPrint('Error launching developer phone: $e');
-    }
-  }
-
-  void _showDeveloperActions(BuildContext context) {
-    final theme = Theme.of(context);
-    final isDark = theme.brightness == Brightness.dark;
-
-    showModalBottomSheet<void>(
-      context: context,
-      backgroundColor: Colors.transparent,
-      builder: (sheetContext) => SafeArea(
-        child: Container(
-          padding: const EdgeInsets.fromLTRB(20, 12, 20, 24),
-          decoration: BoxDecoration(
-            color: theme.cardColor,
-            borderRadius: const BorderRadius.vertical(top: Radius.circular(24)),
-          ),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Container(
-                width: 42,
-                height: 4,
-                decoration: BoxDecoration(
-                  color: isDark ? Colors.white30 : Colors.black12,
-                  borderRadius: BorderRadius.circular(8),
-                ),
-              ),
-              const SizedBox(height: 18),
-              Text(
-                'ارتباط با توسعه‌دهنده',
-                style: TextStyle(
-                  fontFamily: 'Peyda',
-                  fontSize: 16,
-                  fontWeight: FontWeight.w800,
-                  color: theme.textTheme.bodyLarge?.color,
-                ),
-              ),
-              const SizedBox(height: 14),
-              ListTile(
-                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
-                leading: const CircleAvatar(
-                  backgroundColor: Color(0x142B9B83),
-                  child: Icon(Icons.phone_outlined, color: AppColors.primary),
-                ),
-                title: Text(
-                  'تماس با ما',
-                  style: TextStyle(fontFamily: 'Peyda', fontWeight: FontWeight.w700, color: theme.textTheme.bodyLarge?.color),
-                ),
-                subtitle: const Text('تماس با شماره 09009993995', style: TextStyle(fontFamily: 'Peyda', fontSize: 11)),
-                trailing: const Icon(Icons.arrow_forward_ios_rounded, size: 15),
-                onTap: () {
-                  Navigator.pop(sheetContext);
-                  _launchPhone();
-                },
-              ),
-              const SizedBox(height: 6),
-              ListTile(
-                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
-                leading: const CircleAvatar(
-                  backgroundColor: Color(0x142B9B83),
-                  child: Icon(Icons.language_rounded, color: AppColors.primary),
-                ),
-                title: Text(
-                  'بازدید از سایت',
-                  style: TextStyle(fontFamily: 'Peyda', fontWeight: FontWeight.w700, color: theme.textTheme.bodyLarge?.color),
-                ),
-                subtitle: const Text('jamprogrammer.ir', style: TextStyle(fontFamily: 'Peyda', fontSize: 11)),
-                trailing: const Icon(Icons.open_in_new_rounded, size: 17),
-                onTap: () {
-                  Navigator.pop(sheetContext);
-                  _launchUrl();
-                },
-              ),
-            ],
-          ),
-        ),
-      ),
-    );
   }
 
   @override
@@ -358,16 +268,16 @@ class AboutUsScreen extends StatelessWidget {
           content: 'اپلیکیشن اصالت خودرو ابزاری جامع برای اشتراک‌گذاری و دانش‌افزایی اطلاعات و مشخصات فنی خودروهای داخلی و خارجی می‌باشد. این برنامه با هدف تسهیل دسترسی به مشخصات فنی خودروها و کمک به متخصصین حوزه کارشناسی خودرو طراحی شده است.\\n\\nهرگونه بهره‌برداری غیرقانونی و بارگذاری موضوعات برخلاف قوانین جاری کشور ممنوع و مسئولیت آن بر عهده شخص مرتکب است.',
         ),
         InfoSection(
-          heading: 'وبسایت',
+          heading: 'وب‌سایت مالک و مرجع رسمی',
           icon: Icons.public,
-          content: 'jamprogrammer.ir',
+          content: 'esalatcar.ir',
           isClickable: true,
-          onTap: () => _showDeveloperActions(context),
+          onTap: _launchOwnerWebsite,
         ),
         InfoSection(
           heading: 'نسخه برنامه',
           icon: Icons.info_outline,
-          content: 'نسخه 2.0.3',
+          content: 'نسخه 2.0.4',
         ),
       ],
     );
