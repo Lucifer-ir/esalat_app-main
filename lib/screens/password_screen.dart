@@ -27,6 +27,16 @@ class _PasswordScreenState extends State<PasswordScreen> {
     super.initState();
     _firstPass = widget.firstPass ?? '';
     _setTitle();
+    _resetLegacySixDigitPin();
+  }
+
+  Future<void> _resetLegacySixDigitPin() async {
+    final prefs = await SharedPreferences.getInstance();
+    final saved = prefs.getString('appPassword');
+    if (saved != null && saved.length == 6) {
+      await prefs.remove('appPassword');
+      await prefs.setBool('hasPassword', false);
+    }
   }
 
   void _setTitle() {
@@ -38,12 +48,12 @@ class _PasswordScreenState extends State<PasswordScreen> {
   }
 
   void _onKeyTap(String value) {
-    if (_enteredPass.length < 6) {
+    if (_enteredPass.length < 4) {
       setState(() {
         _enteredPass += value;
         _passStatus = PassStatus.idle;
       });
-      if (_enteredPass.length == 6) _handleFullPass();
+      if (_enteredPass.length == 4) _handleFullPass();
     }
   }
 
@@ -162,13 +172,13 @@ class _PasswordScreenState extends State<PasswordScreen> {
     }
 
     return Scaffold(
-      backgroundColor: Colors.white,
+      backgroundColor: Theme.of(context).scaffoldBackgroundColor,
       appBar: AppBar(
-        backgroundColor: Colors.white, elevation: 0, centerTitle: true,
+        backgroundColor: Theme.of(context).appBarTheme.backgroundColor ?? Theme.of(context).scaffoldBackgroundColor, elevation: 0, centerTitle: true,
         leading: widget.mode == PasswordMode.lockScreen 
           ? const SizedBox.shrink() 
-          : IconButton(icon: const Icon(Icons.arrow_back, color: AppColors.textPrimary), onPressed: () => Navigator.pop(context)),
-        title: Text(_title, style: const TextStyle(color: AppColors.textPrimary, fontFamily: 'Peyda', fontWeight: FontWeight.w700)),
+          : IconButton(icon: Icon(Icons.arrow_back, color: Theme.of(context).colorScheme.onSurface), onPressed: () => Navigator.pop(context)),
+        title: Text(_title, style: TextStyle(color: Theme.of(context).colorScheme.onSurface, fontFamily: 'Peyda', fontWeight: FontWeight.w700)),
       ),
       body: Column(
         children: [
@@ -182,7 +192,7 @@ class _PasswordScreenState extends State<PasswordScreen> {
           const SizedBox(height: 24),
           Text(
             widget.mode == PasswordMode.set && _firstPass.isEmpty ? 'رمز عبور جدید خود را وارد کنید' : 'رمز عبور را تایید کنید',
-            style: const TextStyle(fontFamily: 'Peyda', color: AppColors.textSecondary),
+            style: TextStyle(fontFamily: 'Peyda', color: Theme.of(context).textTheme.bodySmall?.color),
           ),
           const SizedBox(height: 24),
           _buildDots(statusColor),
@@ -200,7 +210,7 @@ class _PasswordScreenState extends State<PasswordScreen> {
   Widget _buildDots(Color activeColor) {
     return Row(
       mainAxisAlignment: MainAxisAlignment.center,
-      children: List.generate(6, (index) {
+      children: List.generate(4, (index) {
         bool isActive = index < _enteredPass.length;
         return AnimatedContainer(
           duration: const Duration(milliseconds: 300),
@@ -209,7 +219,7 @@ class _PasswordScreenState extends State<PasswordScreen> {
           decoration: BoxDecoration(
             color: isActive ? activeColor : Colors.transparent,
             borderRadius: BorderRadius.circular(5),
-            border: Border.all(color: isActive ? activeColor : Colors.grey, width: 2),
+            border: Border.all(color: isActive ? activeColor : (Theme.of(context).brightness == Brightness.dark ? Colors.white54 : Colors.grey), width: 2),
           ),
         );
       }),
@@ -236,8 +246,8 @@ class _PasswordScreenState extends State<PasswordScreen> {
         onTap: () => _onKeyTap(num),
         child: Container(
           margin: const EdgeInsets.all(6), height: 50,
-          decoration: BoxDecoration(color: AppColors.mattedGrey, borderRadius: BorderRadius.circular(8)),
-          child: Center(child: Text(num, style: const TextStyle(fontSize: 22, fontFamily: 'Peyda', fontWeight: FontWeight.w700))),
+          decoration: BoxDecoration(color: Theme.of(context).brightness == Brightness.dark ? const Color(0xFF263449) : AppColors.mattedGrey, borderRadius: BorderRadius.circular(8)),
+          child: Center(child: Text(num, style: TextStyle(fontSize: 22, fontFamily: 'Peyda', fontWeight: FontWeight.w700, color: Theme.of(context).colorScheme.onSurface))),
         ),
       ),
     );
