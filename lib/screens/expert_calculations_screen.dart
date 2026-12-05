@@ -51,7 +51,7 @@ class _ExpertCalculationsScreenState extends State<ExpertCalculationsScreen> {
           'vehicle_value': vehicleValue,
           'vehicle_category': rate,
           'stopped_days': stoppedDays,
-          'rate_percent': selectedRate * 100,
+          'rate_percent': selectedRate * 10,
         },
       );
       final dynamic decoded = jsonDecode(response.body);
@@ -139,7 +139,7 @@ class _ExpertCalculationsScreenState extends State<ExpertCalculationsScreen> {
       'dep': [
         'ابتدا ارزش روز خودرو را وارد کنید؛ سپس قطعه آسیب‌دیده، شدت خسارت و سن خودرو را مشخص کنید.',
         'در حالت عادی، ضریب قطعه و شدت خسارت در ضریب سن خودرو اعمال می‌شود: ارزش روز × ضریب قطعه × ضریب شدت × ضریب سن ÷ ۴۰۰.',
-        'سقف محاسبه معمول، ۲۰ درصد ارزش روز خودرو است. در صورت انتخاب «تعویض اتاق»، طبق تنظیم فعلی ابزار، ۲۰ درصد ارزش روز خودرو محاسبه می‌شود.',
+        'سقف محاسبه معمول، ۲۰ درصد ارزش روز خودرو است. در صورت انتخاب «تعویض اتاق»، ضریب ۲۰ درصد با ضریب سن خودرو تعدیل می‌شود و برای خودروی مدل سال، سقف ۲۰ درصد ارزش روز اعمال می‌شود.',
       ],
       'speed': [
         'سرعت از روی مسافت خط ترمز، ضریب اصطکاک سطح، وضعیت لاستیک، نوع ترمز و شیب مسیر برآورد می‌شود.',
@@ -225,9 +225,9 @@ class _ExpertCalculationsScreenState extends State<ExpertCalculationsScreen> {
         const Text('درصد محاسبه',textAlign:TextAlign.right,style:TextStyle(fontFamily:'Peyda',fontWeight:FontWeight.w700,fontSize:14)),
         const SizedBox(height: 6),
         ...[
-          (0.003,'۰٫۳٪','سه‌دهم درصد'),
-          (0.005,'۰٫۵٪','پنج‌دهم درصد'),
-          (0.007,'۰٫۷٪','هفت‌دهم درصد'),
+          (0.003,'۰٫۰۳٪','سه‌صدم درصد'),
+          (0.005,'۰٫۰۵٪','پنج‌صدم درصد'),
+          (0.007,'۰٫۰۷٪','هفت‌صدم درصد'),
         ].map((option)=>Container(
           margin: const EdgeInsets.only(bottom: 6),
           decoration: BoxDecoration(
