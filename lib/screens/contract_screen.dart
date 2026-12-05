@@ -40,6 +40,7 @@ class _ContractScreenState extends State<ContractScreen> {
   String _plateLetter = '';
   bool _saving = false;
   bool _contractPaid = false;
+  int _walletBalance = 0;
   String? _editingId;
   int? _serverId;
 
@@ -453,6 +454,24 @@ class _ContractScreenState extends State<ContractScreen> {
     } finally { if (mounted) setState(() => _saving = false); }
   }
 
+
+  Future<int> _fetchWalletBalance() async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      final sessionId = prefs.getString('PHPSESSID');
+      final response = await http.get(
+        Uri.parse('$_apiUrl?action=get_wallet'),
+        headers: {if (sessionId != null) 'Cookie': 'PHPSESSID=$sessionId'},
+      ).timeout(const Duration(seconds: 20));
+      final data = jsonDecode(response.body);
+      if (data is Map && data['success'] == true) {
+        _walletBalance = int.tryParse(data['balance']?.toString() ?? '0') ?? 0;
+      }
+    } catch (e) {
+      _logError('_fetchWalletBalance failed', e, StackTrace.current);
+    }
+    return _walletBalance;
+  }
 
   Future<bool> _settleContractPayment() async {
     final prefs = await SharedPreferences.getInstance();
@@ -913,34 +932,11 @@ class _ContractScreenState extends State<ContractScreen> {
         ]);
       case 9:
         return _section('تسویه هزینه ثبت مبایعه‌نامه', [
-          _paymentCard('هزینه ثبت مبایعه‌نامه', '${_formatContractAmount(_contractFee)} تومان', _contractPaid ? 'پرداخت با موفقیت انجام شده است.' : 'پس از کسر هزینه از کیف پول، امکان ورود به پیش‌نمایش و امضا فعال می‌شود.', !_contractPaid),
-          Container(
-            width: double.infinity,
-            padding: const EdgeInsets.all(16),
-            decoration: BoxDecoration(
-              color: const Color(0xFF0E6B68).withOpacity(.08),
-              borderRadius: BorderRadius.circular(16),
-              border: Border.all(color: const Color(0xFF0E6B68).withOpacity(.22)),
-            ),
-            child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-              Row(children: const [
-                Icon(Icons.account_balance_wallet_outlined, color: Color(0xFF0E6B68), size: 25),
-                SizedBox(width: 9),
-                Expanded(child: Text('پرداخت از کیف پول', style: TextStyle(fontFamily:'Peyda',fontSize:15,fontWeight:FontWeight.w800))),
-              ]),
-              const SizedBox(height: 10),
-              const Text(
-                'هزینه ثبت مبایعه‌نامه ۲۰۰٬۰۰۰ تومان است و در همین مرحله از کیف پول کسر می‌شود. پس از پرداخت موفق، امکان مشاهده پیش‌نمایش و ثبت امضا فعال خواهد شد.',
-                style: TextStyle(fontFamily:'Peyda',fontSize:12,height:1.9),
-              ),
-              const SizedBox(height: 12),
-              const _ContractPaymentStepHint(),
-            ]),
-          ),
-          const SizedBox(height: 12),
-          const Text(
-            'در صورت کافی نبودن موجودی، مبلغ کسری نمایش داده می‌شود و می‌توانید کیف پول را شارژ کنید. تا پیش از پرداخت موفق، ورود به پیش‌نمایش و امضا امکان‌پذیر نیست.',
-            style: TextStyle(fontFamily:'Peyda',fontSize:12,height:1.9),
+          _paymentCard(
+            'مبلغ قابل پرداخت',
+            '${_formatContractAmount(_contractFee)} تومان',
+            _contractPaid ? 'پرداخت با موفقیت انجام شده است.' : 'با انتخاب «پرداخت و مشاهده»، موجودی کیف پول نمایش داده شده و پرداخت انجام می‌شود.',
+            !_contractPaid,
           ),
         ]);
       case 10:
@@ -1287,12 +1283,38 @@ class _ContractScreenState extends State<ContractScreen> {
     if (!_validateStep(_currentStep)) return;
     if (_currentStep == 9) {
       if (_contractPaid) { setState(() => _currentStep++); return; }
+      final balance = await _fetchWalletBalance();
+      if (!mounted) return;
+      final approved = await showModalBottomSheet<bool>(
+        context: context,
+        isScrollControlled: true,
+        backgroundColor: Colors.transparent,
+        builder: (sheetContext) => SafeArea(
+          child: Container(
+            padding: const EdgeInsets.fromLTRB(20, 20, 20, 24),
+            decoration: BoxDecoration(color: Theme.of(sheetContext).colorScheme.surface, borderRadius: const BorderRadius.vertical(top: Radius.circular(22))),
+            child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+              Center(child: Container(width: 38, height: 4, decoration: BoxDecoration(color: Colors.grey.shade400, borderRadius: BorderRadius.circular(8)))),
+              const SizedBox(height: 18),
+              const Text('تأیید پرداخت مبایعه‌نامه', textAlign: TextAlign.center, style: TextStyle(fontFamily: 'Peyda', fontSize: 17, fontWeight: FontWeight.w800)),
+              const SizedBox(height: 14),
+              Text('مبلغ قابل پرداخت: ${_formatContractAmount(_contractFee)} تومان', textAlign: TextAlign.center, style: const TextStyle(fontFamily: 'Peyda', fontWeight: FontWeight.w700)),
+              const SizedBox(height: 8),
+              Text('موجودی کیف پول: ${_formatContractAmount(balance)} تومان', textAlign: TextAlign.center, style: const TextStyle(fontFamily: 'Peyda')),
+              const SizedBox(height: 18),
+              FilledButton.icon(onPressed: () => Navigator.pop(sheetContext, true), icon: const Icon(Icons.visibility_outlined), label: const Text('پرداخت و مشاهده')),
+              TextButton(onPressed: () => Navigator.pop(sheetContext, false), child: const Text('انصراف')),
+            ]),
+          ),
+        ),
+      );
+      if (approved != true || !mounted) return;
       final saved = await _save(draft: true);
       if (!saved || !mounted) return;
       final paid = await _settleContractPayment();
       if (!paid || !mounted) return;
       setState(() { _contractPaid = true; _currentStep = 10; });
-      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('۲۰۰٬۰۰۰ تومان با موفقیت از کیف پول کسر شد.')));
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('${_formatContractAmount(_contractFee)} تومان با موفقیت از کیف پول کسر شد.')));
       return;
     }
     if (_currentStep == 11) {
