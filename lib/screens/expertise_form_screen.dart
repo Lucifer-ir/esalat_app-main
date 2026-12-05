@@ -684,6 +684,7 @@ class _ExpertiseFormScreenState extends State<ExpertiseFormScreen> {
                         child: Signature(
                           controller: _electronicSignatureController,
                           backgroundColor: Colors.white,
+                          height: 150,
                         ),
                       ),
                       Align(
