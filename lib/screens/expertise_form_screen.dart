@@ -9,6 +9,7 @@ import 'package:pdf/widgets.dart' as pw;
 import 'package:shamsi_date/shamsi_date.dart';
 import 'package:share_plus/share_plus.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:signature/signature.dart';
 import '../core/app_theme.dart';
 import '../widgets/expert_letterhead.dart';
 
@@ -49,6 +50,7 @@ class _ExpertiseFormScreenState extends State<ExpertiseFormScreen> {
   final TextEditingController _model = TextEditingController();
   final TextEditingController _expertSignature = TextEditingController();
   bool _showElectronicSignature = false;
+  final SignatureController _electronicSignatureController = SignatureController(penStrokeWidth: 2, penColor: Colors.black, exportBackgroundColor: Colors.white);
 
   String _expertTitle = 'کارشناس رسمی دادگستری';
   final List<String> _expertTitles = [
@@ -102,6 +104,12 @@ class _ExpertiseFormScreenState extends State<ExpertiseFormScreen> {
     }
   }
 
+  @override
+  void dispose() {
+    _electronicSignatureController.dispose();
+    super.dispose();
+  }
+
   Future<pw.Font> _loadPeydaFont() async {
     try {
       final ByteData byteData = await rootBundle.load('assets/fonts/Peyda-Regular.ttf');
@@ -137,10 +145,12 @@ class _ExpertiseFormScreenState extends State<ExpertiseFormScreen> {
       textFont: peydaFont,
       titleFont: titrFont,
     );
+    final Uint8List? electronicSignatureBytes = _showElectronicSignature ? await _electronicSignatureController.toPngBytes() : null;
     final signatureWidget = await ExpertLetterheadPreferences.pdfSignature(
       textFont: peydaFont,
       titleFont: titrFont,
       typedSignature: _expertSignature.text,
+      electronicSignatureBytes: electronicSignatureBytes,
       showElectronicSignature: _showElectronicSignature,
     );
 
@@ -662,6 +672,29 @@ class _ExpertiseFormScreenState extends State<ExpertiseFormScreen> {
                           : (value) => setState(() => _showElectronicSignature = value),
                       activeColor: AppColors.primary,
                     ),
+                    if (_showElectronicSignature) ...[
+                      const SizedBox(height: 8),
+                      Container(
+                        height: 150,
+                        decoration: BoxDecoration(
+                          color: Colors.white,
+                          border: Border.all(color: Colors.grey.shade400),
+                          borderRadius: BorderRadius.circular(12),
+                        ),
+                        child: Signature(
+                          controller: _electronicSignatureController,
+                          backgroundColor: Colors.white,
+                        ),
+                      ),
+                      Align(
+                        alignment: Alignment.centerLeft,
+                        child: TextButton.icon(
+                          onPressed: widget.viewOnly ? null : () => _electronicSignatureController.clear(),
+                          icon: const Icon(Icons.refresh),
+                          label: const Text('پاک کردن امضا'),
+                        ),
+                      ),
+                    ],
                   ]),
                   _buildToggleCard('مشخصات وسیله نقلیه', _showVehicleFields, (val) => setState(() => _showVehicleFields = val), [
                     Row(children: [
