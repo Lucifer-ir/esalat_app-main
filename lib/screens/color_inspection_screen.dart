@@ -10,6 +10,7 @@ import 'package:printing/printing.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:signature/signature.dart';
 import 'archive_screen.dart';
+import '../widgets/expert_letterhead.dart';
 
 class ColorInspectionScreen extends StatefulWidget {
   final Map<String, dynamic>? initialData;
@@ -177,6 +178,7 @@ class _ColorInspectionScreenState extends State<ColorInspectionScreen> {
     }
 
     final colors = Map<String, dynamic>.from(record['colors'] as Map? ?? _colors);
+    final selectedLogo = await ExpertLetterheadPreferences.pdfLogo();
 
     // رنگ‌های مطابق HTML
     const primaryColor = PdfColor.fromInt(0xFF2A7F8F);
@@ -219,33 +221,32 @@ class _ColorInspectionScreenState extends State<ColorInspectionScreen> {
                 padding: const pw.EdgeInsets.symmetric(vertical: 10, horizontal: 12),
                 child: pw.Column(
                   children: [
-                    pw.Text(
-                      'کارشناس و تشخیص رنگ خودرو',
-                      style: pw.TextStyle(font: fontBold, fontSize: 14, color: PdfColors.white),
-                      textAlign: pw.TextAlign.center,
-                    ),
-                    pw.SizedBox(height: 6),
-                    // کادر نام کارشناس (بدون پس‌زمینه سفید، فقط با کادر نازک)
-                    pw.Container(
-                      padding: const pw.EdgeInsets.symmetric(horizontal: 10, vertical: 3),
-                      decoration: pw.BoxDecoration(
-                        borderRadius: pw.BorderRadius.circular(12),
-                        border: pw.Border.all(color: PdfColor.fromInt(0x80FFFFFF), width: 0.6),
-                      ),
-                      child: pw.Row(
-                        mainAxisSize: pw.MainAxisSize.min,
-                        children: [
-                          pw.Text(
-                            'نام کارشناس: ',
-                            style: pw.TextStyle(font: font, fontSize: 9, color: PdfColors.white),
+                    pw.Row(
+                      crossAxisAlignment: pw.CrossAxisAlignment.center,
+                      children: [
+                        pw.Image(selectedLogo, width: 48, height: 48, fit: pw.BoxFit.contain),
+                        pw.SizedBox(width: 10),
+                        pw.Expanded(
+                          child: pw.Column(
+                            children: [
+                              pw.Text('کارشناس و تشخیص رنگ خودرو',
+                                style: pw.TextStyle(font: fontBold, fontSize: 14, color: PdfColors.white),
+                                textAlign: pw.TextAlign.center),
+                              pw.SizedBox(height: 6),
+                              pw.Container(
+                                padding: const pw.EdgeInsets.symmetric(horizontal: 10, vertical: 3),
+                                decoration: pw.BoxDecoration(
+                                  borderRadius: pw.BorderRadius.circular(12),
+                                  border: pw.Border.all(color: PdfColor.fromInt(0x80FFFFFF), width: 0.6)),
+                                child: pw.Row(mainAxisSize: pw.MainAxisSize.min, children: [
+                                  pw.Text('نام کارشناس: ', style: pw.TextStyle(font: font, fontSize: 9, color: PdfColors.white)),
+                                  pw.Text(record['expertName']?.toString() ?? '', style: pw.TextStyle(font: fontBold, fontSize: 10, color: PdfColors.white)),
+                                ]),
+                              ),
+                            ],
                           ),
-                          pw.Text(
-                            record['expertName']?.toString() ?? '',
-                            style: pw.TextStyle(
-                                font: fontBold, fontSize: 10, color: PdfColors.white),
-                          ),
-                        ],
-                      ),
+                        ),
+                      ],
                     ),
                   ],
                 ),
@@ -522,11 +523,13 @@ class _ColorInspectionScreenState extends State<ColorInspectionScreen> {
                           child: _signaturePdfBox(
                               'customer', 'امضای مشتری', signatureData, font, fontBold),
                         ),
-                        pw.SizedBox(width: 8),
-                        pw.Expanded(
-                          child: _signaturePdfBox(
-                              'expert', 'امضای الکترونیکی کارشناس (اختیاری)', signatureData, font, fontBold),
-                        ),
+                        if ((signatureData['expert'] ?? '').toString().isNotEmpty) ...[
+                          pw.SizedBox(width: 8),
+                          pw.Expanded(
+                            child: _signaturePdfBox(
+                                'expert', 'امضای الکترونیکی کارشناس', signatureData, font, fontBold),
+                          ),
+                        ],
                       ],
                     ),
                   ],
