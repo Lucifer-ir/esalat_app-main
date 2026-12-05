@@ -1,10 +1,10 @@
 <?php
 /**
  * Inquiry API module, included by website-source/api.php after session/auth setup.
- * All prices are server-side settings. The provider adapter is deliberately MOCK ONLY.
+ * All prices are server-side settings. Live NovinOne adapter handles documented services.
  */
 declare(strict_types=1);
-require_once __DIR__ . '/novinone_mock_adapter.php';
+require_once __DIR__ . '/novinone_adapter.php';
 
 function inquiry_json(array $data, int $status=200): void {
   http_response_code($status); header('Content-Type: application/json; charset=utf-8');
@@ -79,7 +79,7 @@ function handle_inquiries_api(PDO $db, string $action, int $userId, bool $isAdmi
  }
  if($action==='get_inquiry_catalog'){
   $out=[]; foreach($services as $s){$s['price']=inquiry_price($db,$s);$out[]=$s;}
-  inquiry_json(['success'=>true,'provider_mode'=>'mock','warning'=>'پاسخ‌ها ساختگی و صرفاً برای تست هستند.','services'=>$out]);
+  inquiry_json(['success'=>true,'provider_mode'=>'live','services'=>$out]);
  }
  if($action==='get_inquiry_prices'){
   if(!$isAdmin) inquiry_json(['success'=>false,'message'=>'دسترسی غیرمجاز'],403);
@@ -128,20 +128,20 @@ function handle_inquiries_api(PDO $db, string $action, int $userId, bool $isAdmi
    $db->commit();
   }catch(Throwable $e){if($db->inTransaction())$db->rollBack();inquiry_json(['success'=>false,'message'=>$e->getMessage()],422);}
   // Provider call occurs only after atomic wallet debit. Adapter is a separate mock file.
-  $provider=novinone_mock_call($serviceId,$input,$scenario);
+  $provider=novinone_call($serviceId,$input);
   $db->beginTransaction();
   try{
    if($provider['ok']){
-    $status=($scenario==='provider_empty')?'empty':'success';
+    $status=(empty($provider['data']['response']))?'empty':'success';
     $db->prepare('UPDATE inquiry_archive SET status=?,provider_reference=?,result_data=?,completed_at=NOW() WHERE id=? AND user_id=?')->execute([$status,$provider['data']['reference_id']??null,json_encode($provider['data']??[],JSON_UNESCAPED_UNICODE),$archiveId,$userId]);
     $db->commit();
-    inquiry_json(['success'=>true,'message'=>$provider['message']??'استعلام انجام شد','balance'=>$balance-$price,'charged_amount'=>$price,'archive_id'=>$archiveId,'result'=>$provider['data']??[],'status'=>$status,'mock'=>true]);
+    inquiry_json(['success'=>true,'message'=>$provider['message']??'استعلام انجام شد','balance'=>$balance-$price,'charged_amount'=>$price,'archive_id'=>$archiveId,'result'=>$provider['data']??[],'status'=>$status,'provider'=>'NovinOne']);
    }
    // Refund on definite failure/timeout. The archive is retained as a failed audit record.
    $db->prepare('UPDATE wallets SET balance=balance+? WHERE user_id=?')->execute([$price,$userId]);
    $db->prepare("INSERT INTO wallet_transactions(user_id,amount,type,status,description,created_at,processed_at) VALUES(?,?,'refund','approved',?,NOW(),NOW())")->execute([$userId,$price,'بازگشت وجه استعلام ناموفق '.$service['title']]);
    $db->prepare('UPDATE inquiry_archive SET status=?,provider_reference=?,result_data=?,completed_at=NOW(),refunded=1 WHERE id=? AND user_id=?')->execute(['failed',$provider['provider_code']??null,json_encode($provider,JSON_UNESCAPED_UNICODE),$archiveId,$userId]);
-   $db->commit();inquiry_json(['success'=>false,'message'=>$provider['message']??'استعلام ناموفق بود؛ مبلغ بازگشت داده شد.','refunded'=>true,'archive_id'=>$archiveId,'mock'=>true],502);
+   $db->commit();inquiry_json(['success'=>false,'message'=>$provider['message']??'استعلام ناموفق بود؛ مبلغ بازگشت داده شد.','refunded'=>true,'archive_id'=>$archiveId,'provider'=>'NovinOne'],502);
   }catch(Throwable $e){if($db->inTransaction())$db->rollBack();inquiry_json(['success'=>false,'message'=>'خطا در ثبت نتیجه؛ با پشتیبانی تماس بگیرید','archive_id'=>$archiveId],500);}
  }
 }
