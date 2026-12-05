@@ -920,7 +920,8 @@ class _WalletScreenState extends State<WalletScreen> {
     DateTime? date;
     try { date = DateTime.parse(transaction.date); } catch (_) {}
     final timeText = date == null ? '—' : '${date.hour.toString().padLeft(2, '0')}:${date.minute.toString().padLeft(2, '0')}';
-    final dateText = date == null ? _formatDate(transaction.date) : Jalali.fromDateTime(date).toString();
+    final jalali = date == null ? null : Jalali.fromDateTime(date);
+    final dateText = jalali == null ? _formatDate(transaction.date) : '${jalali.year}/${jalali.month.toString().padLeft(2, '0')}/${jalali.day.toString().padLeft(2, '0')}';
     final statusText = transaction.status == 'approved' ? 'تأیید شده' : transaction.status == 'pending' ? 'در انتظار تایید' : 'رد شده';
     final details = 'شارژ کیف پول،$timeText،$dateText،$statusText،${transaction.mobile.isEmpty ? '—' : transaction.mobile}،${transaction.trackingCode.isEmpty ? '—' : transaction.trackingCode}';
     await Share.share(details, subject: 'سوابق تراکنش کیف پول');
