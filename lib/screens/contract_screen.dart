@@ -1529,7 +1529,7 @@ class _ContractScreenState extends State<ContractScreen> {
             Expanded(flex: 5, child: FilledButton.icon(
               onPressed: _saving ? null : _goNext,
               icon: Icon(_currentStep == 11 ? Icons.verified_outlined : Icons.arrow_back_rounded),
-              label: Text(_currentStep == 11 ? 'ثبت و دریافت PDF' : 'ادامه',
+              label: Text(_currentStep == 9 ? 'پرداخت و مشاهده' : _currentStep == 11 ? 'ثبت و دریافت PDF' : 'ادامه',
                 style: const TextStyle(fontFamily: 'Peyda', fontWeight: FontWeight.w800)),
             )),
           ]),
