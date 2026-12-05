@@ -21,11 +21,41 @@ function novinone_is_configured(): bool {
     $config = novinone_config();
     return $config['api_key'] !== '' && $config['api_password'] !== '';
 }
+function novinone_connection_status(): array {
+    static $status = null;
+    if ($status !== null) return $status;
+    if (!novinone_is_configured()) {
+        $status = [
+            'ok' => false,
+            'mode' => 'unconfigured',
+            'message' => 'کلیدهای اتصال نوین‌وان روی سرور تنظیم نشده‌اند.',
+        ];
+        return $status;
+    }
+    $token = novinone_token();
+    if (empty($token['ok'])) {
+        $status = [
+            'ok' => false,
+            'mode' => 'offline',
+            'message' => (string)($token['message'] ?? 'اتصال به نوین‌وان برقرار نشد.'),
+        ];
+        return $status;
+    }
+    $status = [
+        'ok' => true,
+        'mode' => 'live',
+        'message' => 'احراز هویت نوین‌وان با موفقیت انجام شد.',
+    ];
+    return $status;
+}
+
 function novinone_service_available(string $serviceId): bool {
     $localServices = ['periodic_service', 'plate_appointment', 'daily_car_price'];
     $remoteServices = ['bank_card', 'iban', 'sayad_check', 'returned_check', 'card_to_iban', 'card_to_account', 'civil_identity_v2', 'mobile_national_code'];
-    return in_array($serviceId, $localServices, true) ||
-        (novinone_is_configured() && in_array($serviceId, $remoteServices, true));
+    if (in_array($serviceId, $localServices, true)) return true;
+    if (!in_array($serviceId, $remoteServices, true)) return false;
+    $connection = novinone_connection_status();
+    return !empty($connection['ok']);
 }
 
 function novinone_http(string $method, string $url, array $headers = [], ?array $body = null): array {

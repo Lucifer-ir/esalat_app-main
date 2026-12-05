@@ -1858,9 +1858,17 @@ class _HomeScreenState extends State<HomeScreen> {
       padding: const EdgeInsets.fromLTRB(12, 8, 12, 32),
       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
         Container(
-          margin: const EdgeInsets.only(bottom: 14),
-          padding: const EdgeInsets.fromLTRB(14, 12, 14, 18),
-          decoration: BoxDecoration(color: const Color(0xFF2757A3), borderRadius: BorderRadius.circular(34)),
+          margin: const EdgeInsets.fromLTRB(0, 10, 0, 14),
+          padding: const EdgeInsets.fromLTRB(20, 11, 20, 15),
+          decoration: const BoxDecoration(
+            color: Color(0xFF2757A3),
+            borderRadius: BorderRadius.only(
+              topLeft: Radius.circular(35),
+              topRight: Radius.circular(35),
+              bottomLeft: Radius.circular(40),
+              bottomRight: Radius.circular(40),
+            ),
+          ),
           child: Column(
             children: [
               Row(
@@ -1895,18 +1903,18 @@ class _HomeScreenState extends State<HomeScreen> {
                   ),
                 ],
               ),
-              const SizedBox(height: 16),
+              const SizedBox(height: 15),
               Container(
-                width: 62, height: 62,
+                width: 60, height: 60,
                 decoration: const BoxDecoration(color: Colors.white, shape: BoxShape.circle),
                 child: const Icon(Icons.directions_car_filled_rounded, color: Color(0xFFE67E22), size: 31),
               ),
-              const SizedBox(height: 9),
+              const SizedBox(height: 10),
               const Text('اپلیکیشن اصالت خودرو', textAlign: TextAlign.center,
                 style: TextStyle(fontFamily: 'Peyda', color: Color(0xFFFFD600), fontSize: 19, fontWeight: FontWeight.w900)),
               const SizedBox(height: 3),
               const Text('(مرجع تخصصی اطلاعات خودرو)', textAlign: TextAlign.center,
-                style: TextStyle(fontFamily: 'Peyda', color: Color(0xFFE0E0E0), fontSize: 11)),
+                style: TextStyle(fontFamily: 'Peyda', color: Color(0xFFE0E0E0), fontSize: 12)),
             ],
           ),
         ),

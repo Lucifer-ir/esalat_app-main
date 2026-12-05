@@ -13,7 +13,7 @@ class _InquiriesScreenState extends State<InquiriesScreen>{
  static const api='https://esalatcar.ir/api.php',teal=Color(0xFF126B66),ink=Color(0xFF17263C);
  final Map<String,TextEditingController> fields={};
  final labels={'plate_number':'شماره انتظامی','national_code':'کد ملی','license_number':'شماره گواهینامه','vehicle':'مدل خودرو','model_year':'سال ساخت','vehicle_type':'نوع خودرو','current_km':'کیلومتر فعلی','next_km':'کیلومتر بعدی','replaced_parts':'قطعات تعویض‌شده','card_number':'شماره کارت بانکی','iban':'شماره شبا','sayad_id':'شناسه صیادی','birth_date':'تاریخ تولد','mobile':'شماره موبایل'};
- List<Map<String,dynamic>> services=[],archive=[]; String category='خودرویی'; int balance=0; bool loading=true,busy=false,providerMock=true; String plateLetter='الف'; final Set<String> selectedParts={}; Map<String,dynamic>? selected,result; String? error;
+ List<Map<String,dynamic>> services=[],archive=[]; String category='خودرویی'; int balance=0; bool loading=true,busy=false,providerMock=true; String providerMessage=''; String plateLetter='الف'; final Set<String> selectedParts={}; Map<String,dynamic>? selected,result; String? error;
  @override void initState(){super.initState();load();}
  @override void dispose(){for(final c in fields.values){c.dispose();}super.dispose();}
  static const Map<String, String> bankBins = {
@@ -65,7 +65,7 @@ class _InquiriesScreenState extends State<InquiriesScreen>{
   return bankBins[digits.substring(0,6)];
  }
  String money(int n)=>n.toString().replaceAllMapped(RegExp(r'\B(?=(\d{3})+(?!\d))'),(m)=>',');
- Future<void> load()async{setState(()=>loading=true);try{final r=await Future.wait([authService.authenticatedGet('$api?action=get_inquiry_catalog'),authService.authenticatedGet('$api?action=get_wallet'),authService.authenticatedGet('$api?action=get_inquiry_archive')]);final a=jsonDecode(r[0].body),w=jsonDecode(r[1].body),h=jsonDecode(r[2].body);if(a['success']==true){services=List<Map<String,dynamic>>.from(a['services']);providerMock=a['provider_mode']=='mock';}if(w['success']==true)balance=int.tryParse('${w['balance']}')??0;if(h['success']==true)archive=List<Map<String,dynamic>>.from(h['data']);error=null;}catch(_){error='دریافت اطلاعات از سرور انجام نشد.';}if(mounted)setState(()=>loading=false);}
+ Future<void> load()async{setState(()=>loading=true);try{final r=await Future.wait([authService.authenticatedGet('$api?action=get_inquiry_catalog'),authService.authenticatedGet('$api?action=get_wallet'),authService.authenticatedGet('$api?action=get_inquiry_archive')]);final a=jsonDecode(r[0].body),w=jsonDecode(r[1].body),h=jsonDecode(r[2].body);if(a['success']==true){services=List<Map<String,dynamic>>.from(a['services']);providerMock=a['provider_mode']!='live';providerMessage=(a['provider_message']??'').toString();}if(w['success']==true)balance=int.tryParse('${w['balance']}')??0;if(h['success']==true)archive=List<Map<String,dynamic>>.from(h['data']);error=null;}catch(_){error='دریافت اطلاعات از سرور انجام نشد.';}if(mounted)setState(()=>loading=false);}
  List<Map<String,dynamic>> get visible=>[...services.where((e)=>e['category']==category), if(category=='رایگان') {'id':'__driving_license_exam__','title':'آزمون آیین نامه رانندگی','price':0,'fields':<String>[],'category':'رایگان'}];
  void openService(Map<String,dynamic> s)async{if(s['id']=='__driving_license_exam__'){await Navigator.push(context,MaterialPageRoute(fullscreenDialog:true,builder:(_)=>const DrivingLicenseExamScreen()));return;}if((s['url']??'').toString().isNotEmpty){final u=Uri.parse(s['url']);if(await canLaunchUrl(u))await launchUrl(u,mode:LaunchMode.externalApplication);return;}if(s['provider_available']==false){toast('این استعلام هنوز به سرویس‌دهنده رسمی متصل نشده است؛ پرداخت غیرفعال است.');return;}for(final f in List<String>.from(s['fields']??[])){fields.putIfAbsent(f,()=>TextEditingController());}setState(() { selected=s; providerMock=s['provider_available']!=true; result=null; selectedParts.clear(); });}
  void toast(String s)=>ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text(s,style:const TextStyle(fontFamily:'Peyda')),behavior:SnackBarBehavior.floating));
@@ -187,6 +187,35 @@ class _InquiriesScreenState extends State<InquiriesScreen>{
             ],
           ),
         ),
+        if (providerMock)
+          Container(
+            margin: const EdgeInsets.only(top: 14),
+            padding: const EdgeInsets.all(12),
+            decoration: BoxDecoration(
+              color: dark ? const Color(0xFF3A2C18) : const Color(0xFFFFF7E8),
+              borderRadius: BorderRadius.circular(14),
+              border: Border.all(color: dark ? const Color(0xFF795B2B) : const Color(0xFFF2D7A6)),
+            ),
+            child: Row(
+              children: [
+                const Icon(Icons.info_outline_rounded, color: Color(0xFFB7791F), size: 20),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: Text(
+                    providerMessage.isEmpty
+                        ? 'اتصال سرویس‌دهنده تأیید نشده است؛ استعلام‌های پولی تا برقراری اتصال غیرفعال می‌مانند.'
+                        : '$providerMessage استعلام‌های پولی تا برقراری اتصال غیرفعال می‌مانند.',
+                    style: TextStyle(
+                      fontFamily: 'Peyda',
+                      fontSize: 10,
+                      height: 1.7,
+                      color: dark ? Colors.white70 : const Color(0xFF795B2B),
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
         const SizedBox(height: 22),
         Row(children: [
           Text('دسته‌بندی خدمات', style: TextStyle(fontFamily: 'Peyda', fontSize: 15, fontWeight: FontWeight.w900, color: dark ? Colors.white : ink)),
