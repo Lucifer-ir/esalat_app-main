@@ -181,20 +181,6 @@ class _DamageFormScreenState extends State<DamageFormScreen> {
 
                   pw.SizedBox(height: 16),
                   
-                  // عنوان
-                  pw.Center(
-                    child: pw.Text(
-                      widget.reportTitle,
-                      textDirection: pw.TextDirection.rtl,
-                      textAlign: pw.TextAlign.right,
-                      style: pw.TextStyle(
-                        font: titrFont,
-                        fontSize: 14,
-                        fontWeight: pw.FontWeight.bold,
-                        color: PdfColors.black,
-                      )
-                    )
-                  ),
                   pw.SizedBox(height: 12),
                   
                   // بخش گزارش
