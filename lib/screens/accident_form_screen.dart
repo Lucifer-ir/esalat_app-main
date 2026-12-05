@@ -973,6 +973,7 @@ class _AccidentFormScreenState extends State<AccidentFormScreen> {
                         child: Signature(
                           controller: _electronicSignatureController,
                           backgroundColor: Colors.white,
+                          height: 150,
                         ),
                       ),
                       Align(
