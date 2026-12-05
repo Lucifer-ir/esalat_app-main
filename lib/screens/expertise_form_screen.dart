@@ -53,6 +53,7 @@ class _ExpertiseFormScreenState extends State<ExpertiseFormScreen> {
   final SignatureController _electronicSignatureController = SignatureController(penStrokeWidth: 2, penColor: Colors.black, exportBackgroundColor: Colors.white);
 
   String _expertTitle = 'کارشناس رسمی دادگستری';
+  String _selectedLogo = 'vokala';
   final List<String> _expertTitles = [
     'کارشناس رسمی دادگستری',
     'کارشناس رسمی قوه قضائیه',
@@ -76,6 +77,7 @@ class _ExpertiseFormScreenState extends State<ExpertiseFormScreen> {
     if (widget.editData != null) {
       setState(() {
         _isEditing = true;
+        _selectedLogo = widget.editData!['letterhead_logo']?.toString() == 'kj' ? 'kj' : 'vokala';
         _editingId = widget.editData!['id'];
         _reportTitle.text = widget.editData!['report_title'] ?? _reportTitle.text;
         _caseNumber.text = widget.editData!['case_number'] ?? '';
@@ -146,6 +148,7 @@ class _ExpertiseFormScreenState extends State<ExpertiseFormScreen> {
       documentNumber: _caseNumber.text.isEmpty ? '---' : _caseNumber.text,
       attachment: _attachment.text,
       reportTitle: 'تعیین اصالت',
+      logoSelection: _selectedLogo,
       expertTitle: _expertTitle,
       textFont: peydaFont,
       titleFont: titrFont,
@@ -358,6 +361,7 @@ class _ExpertiseFormScreenState extends State<ExpertiseFormScreen> {
       'expert_signature': _expertSignature.text,
       'expert_electronic_signature': electronicSignatureBytes != null && electronicSignatureBytes.isNotEmpty ? '1' : '0',
       'expert_title': _expertTitle,
+      'letterhead_logo': _selectedLogo,
       'vehicle_type': _vehicleType.text,
       'vehicle_system': _system.text,
       'vehicle_tip': _tip.text,
@@ -569,6 +573,10 @@ class _ExpertiseFormScreenState extends State<ExpertiseFormScreen> {
                   const SizedBox(height: 8),
                   const Center(child: Text('تعیین اصالت', style: TextStyle(fontFamily: 'B Titr', fontSize: 14, color: AppColors.primary, fontWeight: FontWeight.bold))),
                   const SizedBox(height: 10),
+                  ExpertLetterheadLogoSelector(
+                    value: _selectedLogo,
+                    onChanged: widget.viewOnly ? null : (value) => setState(() => _selectedLogo = value),
+                  ),
                   _buildCard('اطلاعات اولیه', [
                     _buildFormField(controller: _reportTitle, label: 'عنوان گزارش'),
                     const SizedBox(height: 10),

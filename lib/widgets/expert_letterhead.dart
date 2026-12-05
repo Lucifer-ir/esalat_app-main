@@ -22,7 +22,7 @@ class ExpertLetterheadPreferences {
     return {
       'name': prefs.getString(_nameKey) ?? '',
       'license': prefs.getString(_licenseKey) ?? '',
-      'logo': prefs.getString(_logoKey) ?? 'kj',
+      'logo': prefs.getString(_logoKey) ?? 'vokala',
       'signatureEnabled': (prefs.getBool('expert_electronic_signature_enabled') ?? false).toString(),
     };
   }
@@ -56,12 +56,13 @@ class ExpertLetterheadPreferences {
     required String documentNumber,
     required String attachment,
     required String reportTitle,
+    String? logoSelection,
     String expertTitle = 'کارشناس رسمی قوه قضائیه',
     required pw.Font textFont,
     required pw.Font titleFont,
   }) async {
     final settings = await load();
-    final logo = await pdfLogo();
+    final logo = await pdfLogo(selection: logoSelection);
     final j = Jalali.now();
 
     return [
@@ -160,9 +161,9 @@ class ExpertLetterheadPreferences {
     ];
   }
 
-  static Future<pw.MemoryImage> pdfLogo() async {
+  static Future<pw.MemoryImage> pdfLogo({String? selection}) async {
     final settings = await load();
-    final selectedLogo = settings['logo'] ?? 'kj';
+    final selectedLogo = selection ?? settings['logo'] ?? 'vokala';
     if (selectedLogo.startsWith('custom:')) {
       try {
         final file = File(selectedLogo.substring('custom:'.length));
@@ -287,6 +288,78 @@ class ExpertElectronicSignatureField extends StatelessWidget {
   }
 }
 
+class ExpertLetterheadLogoSelector extends StatelessWidget {
+  final String value;
+  final ValueChanged<String>? onChanged;
+  const ExpertLetterheadLogoSelector({super.key, required this.value, required this.onChanged});
+
+  @override
+  Widget build(BuildContext context) {
+    final dark = Theme.of(context).brightness == Brightness.dark;
+    return Container(
+      margin: const EdgeInsets.only(bottom: 12),
+      padding: const EdgeInsets.all(14),
+      decoration: BoxDecoration(
+        color: dark ? const Color(0xFF172235) : Colors.white,
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: Theme.of(context).colorScheme.outlineVariant.withOpacity(.55)),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          const Text('لوگوی سربرگ خروجی PDF', textDirection: TextDirection.rtl,
+            style: TextStyle(fontFamily: 'Peyda', fontWeight: FontWeight.w800)),
+          const SizedBox(height: 4),
+          Text('لوگوی موردنظر را برای همین فرم انتخاب کنید. پیش‌نمایش زیر در سربرگ PDF چاپ می‌شود.',
+            textDirection: TextDirection.rtl,
+            style: TextStyle(fontFamily: 'Peyda', fontSize: 10,
+              color: dark ? Colors.white70 : Colors.black54, height: 1.7)),
+          const SizedBox(height: 12),
+          Row(textDirection: TextDirection.rtl, children: [
+            Expanded(child: _option(context, 'vokala', 'مرکز وکلا', 'assets/vokala.png')),
+            const SizedBox(width: 10),
+            Expanded(child: _option(context, 'kj', 'کانون کارشناسان', 'assets/kj-logo.png')),
+          ]),
+        ],
+      ),
+    );
+  }
+
+  Widget _option(BuildContext context, String key, String label, String asset) {
+    final selected = value == key;
+    final primary = Theme.of(context).colorScheme.primary;
+    return InkWell(
+      onTap: onChanged == null ? null : () => onChanged!(key),
+      borderRadius: BorderRadius.circular(12),
+      child: AnimatedContainer(
+        duration: const Duration(milliseconds: 160),
+        padding: const EdgeInsets.all(10),
+        decoration: BoxDecoration(
+          color: selected ? primary.withOpacity(.08) : Colors.transparent,
+          borderRadius: BorderRadius.circular(12),
+          border: Border.all(color: selected ? primary : Theme.of(context).dividerColor, width: selected ? 2 : 1),
+        ),
+        child: Column(children: [
+          SizedBox(height: 76, child: Image.asset(asset, fit: BoxFit.contain)),
+          const SizedBox(height: 7),
+          Row(mainAxisAlignment: MainAxisAlignment.center, children: [
+            Icon(selected ? Icons.radio_button_checked : Icons.radio_button_off,
+              size: 16, color: selected ? primary : Colors.grey),
+            const SizedBox(width: 5),
+            Flexible(child: Text(label, textAlign: TextAlign.center,
+              style: const TextStyle(fontFamily: 'Peyda', fontSize: 11, fontWeight: FontWeight.w700))),
+          ]),
+          if (selected) Padding(
+            padding: const EdgeInsets.only(top: 4),
+            child: Text('انتخاب شده برای PDF', textAlign: TextAlign.center,
+              style: TextStyle(fontFamily: 'Peyda', fontSize: 9, color: primary)),
+          ),
+        ]),
+      ),
+    );
+  }
+}
+
 class ExpertLetterheadSettingsCard extends StatefulWidget {
   const ExpertLetterheadSettingsCard({super.key});
 
@@ -296,7 +369,7 @@ class ExpertLetterheadSettingsCard extends StatefulWidget {
 }
 
 class _ExpertLetterheadSettingsCardState extends State<ExpertLetterheadSettingsCard> {
-  String _logo = 'kj';
+  String _logo = 'vokala';
   bool _loaded = false;
   bool _picking = false;
 
@@ -310,7 +383,7 @@ class _ExpertLetterheadSettingsCardState extends State<ExpertLetterheadSettingsC
     final values = await ExpertLetterheadPreferences.load();
     if (!mounted) return;
     setState(() {
-      _logo = values['logo'] ?? 'kj';
+      _logo = values['logo'] ?? 'vokala';
       _loaded = true;
     });
   }

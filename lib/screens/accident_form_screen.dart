@@ -86,6 +86,7 @@ class _AccidentFormScreenState extends State<AccidentFormScreen> {
   // اضافه شدن متغیر عنوان کارشناس
   // ============================================================
   String _expertTitle = 'کارشناس رسمی دادگستری';
+  String _selectedLogo = 'vokala';
   final List<String> _expertTitles = [
     'کارشناس رسمی دادگستری',
     'کارشناس رسمی قوه قضائیه',
@@ -117,6 +118,7 @@ class _AccidentFormScreenState extends State<AccidentFormScreen> {
     if (widget.editData != null) {
       setState(() {
         _isEditing = true;
+        _selectedLogo = widget.editData!['letterhead_logo']?.toString() == 'kj' ? 'kj' : 'vokala';
         _editingId = widget.editData!['id'];
         _caseNumber.text = widget.editData!['case_number'] ?? '';
         _attachment.text = widget.editData!['attachment'] ?? '';
@@ -247,6 +249,7 @@ class _AccidentFormScreenState extends State<AccidentFormScreen> {
       documentNumber: _caseNumber.text.isEmpty ? '---' : _caseNumber.text,
       attachment: _attachment.text,
       reportTitle: 'کارشناسی تصادفات',
+      logoSelection: _selectedLogo,
       expertTitle: _expertTitle,
       textFont: peydaFont,
       titleFont: titrFont,
@@ -707,6 +710,7 @@ class _AccidentFormScreenState extends State<AccidentFormScreen> {
       // اضافه شدن expert_title به داده‌های ارسالی
       // ============================================================
       'expert_title': _expertTitle,
+      'letterhead_logo': _selectedLogo,
       // ============================================================
       'pdf_base64': pdfBase64,
     };
@@ -887,6 +891,10 @@ class _AccidentFormScreenState extends State<AccidentFormScreen> {
                   const SizedBox(height: 8),
                   const Center(child: Text('کارشناسی تصادفات', style: TextStyle(fontFamily: 'B Titr', fontSize: 14, color: AppColors.primary, fontWeight: FontWeight.bold))),
                   const SizedBox(height: 10),
+                  ExpertLetterheadLogoSelector(
+                    value: _selectedLogo,
+                    onChanged: widget.viewOnly ? null : (value) => setState(() => _selectedLogo = value),
+                  ),
                   _buildCard('اطلاعات پرونده', [
                     _buildFormField(controller: _caseNumber, label: 'شماره پرونده'),
                     _buildFormField(controller: _attachment, label: 'پیوست'),

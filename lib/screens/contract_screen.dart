@@ -40,6 +40,7 @@ class _ContractScreenState extends State<ContractScreen> {
   String _plateLetter = '';
   bool _saving = false;
   bool _contractPaid = false;
+  String _selectedLogo = 'vokala';
   int _walletBalance = 0;
   String? _editingId;
   int? _serverId;
@@ -153,6 +154,7 @@ class _ContractScreenState extends State<ContractScreen> {
         entry.value.text = widget.initialData![entry.key]?.toString() ?? '';
       }
       _serverId = widget.serverId;
+      _selectedLogo = widget.initialData!['letterhead_logo']?.toString() == 'kj' ? 'kj' : 'vokala';
       _restorePlate(widget.initialData!['carPlate']?.toString() ?? '');
       _editingId = widget.initialData!['id']?.toString();
       if ((_fields['contractDate']!.text).trim().isEmpty) {
@@ -403,6 +405,7 @@ class _ContractScreenState extends State<ContractScreen> {
     'id': id, 'created_at': createdAt,
     for (final entry in _fields.entries) entry.key: entry.value.text.trim(),
     'signatures': Map<String, dynamic>.from(widget.initialData?['signatures'] as Map? ?? {}),
+    'letterhead_logo': _selectedLogo,
     'images': _images.map(base64Encode).toList(),
   };
 
@@ -616,6 +619,9 @@ class _ContractScreenState extends State<ContractScreen> {
 
       final fontData = await rootBundle.load('assets/fonts/Peyda-Regular.ttf');
       final fontBytes = fontData.buffer.asUint8List();
+      final logoAsset = row['letterhead_logo']?.toString() == 'kj' ? 'assets/kj-logo.png' : 'assets/vokala.png';
+      final logoData = await rootBundle.load(logoAsset);
+      final logoBytes = logoData.buffer.asUint8List();
 
       final signatures = _safeSignatures(row);
       final sigBytes = <String, Uint8List>{};
@@ -650,6 +656,7 @@ class _ContractScreenState extends State<ContractScreen> {
           contractTime: contractTime,
           dateText: dateText,
           images: imageBytes,
+          logoBytes: logoBytes,
         ),
       );
 
@@ -843,6 +850,10 @@ class _ContractScreenState extends State<ContractScreen> {
     switch (step) {
       case 0: case 1: case 2: case 3: case 4: case 7: case 8:
         return Column(children: [
+          if (step == 0) ExpertLetterheadLogoSelector(
+            value: _selectedLogo,
+            onChanged: widget.viewOnly ? null : (value) => setState(() => _selectedLogo = value),
+          ),
           for (final i in _stepGroups(step))
             if (i == 3)
               _section('مشخصات وسیله نقلیه و پلاک', [
@@ -936,7 +947,7 @@ class _ContractScreenState extends State<ContractScreen> {
         return _section('تسویه هزینه ثبت مبایعه‌نامه', [
           _paymentCard(
             'مبلغ قابل پرداخت',
-            '${_formatContractAmount(_contractFee)} تومان',
+            _contractFee > 0 ? '${_formatContractAmount(_contractFee)} تومان' : 'تعریف نشده',
             _contractPaid ? 'پرداخت با موفقیت انجام شده است.' : 'با انتخاب «پرداخت و مشاهده»، موجودی کیف پول نمایش داده شده و پرداخت انجام می‌شود.',
             !_contractPaid,
           ),
@@ -1284,6 +1295,12 @@ class _ContractScreenState extends State<ContractScreen> {
   Future<void> _goNext() async {
     if (!_validateStep(_currentStep)) return;
     if (_currentStep == 9) {
+      if (_contractFee <= 0) {
+        if (mounted) ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('هزینه مبایعه‌نامه در پنل مدیریت تنظیم نشده است. ابتدا از بخش قیمت استعلام‌ها و مبایعه‌نامه مبلغ را ثبت کنید.')),
+        );
+        return;
+      }
       if (_contractPaid) { setState(() => _currentStep++); return; }
       final balance = await _fetchWalletBalance();
       if (!mounted) return;
@@ -1604,6 +1621,7 @@ class _PdfInput {
   final String contractTime;
   final String dateText;
   final List<Uint8List> images;
+  final Uint8List logoBytes;
 
   const _PdfInput({
     required this.rows,
@@ -1613,6 +1631,7 @@ class _PdfInput {
     required this.contractTime,
     required this.dateText,
     required this.images,
+    required this.logoBytes,
   });
 }
 
@@ -1687,6 +1706,7 @@ Future<Uint8List> _buildContractPdf(_PdfInput input) async {
       contractNumber: input.contractNumber,
       contractTime: input.contractTime,
       dateText: input.dateText,
+      logo: pw.MemoryImage(input.logoBytes),
     ),
     pw.SizedBox(height: 4),
   ];
@@ -1761,6 +1781,7 @@ pw.Widget _buildPrintHeader({
   required String contractNumber,
   required String contractTime,
   required String dateText,
+  required pw.MemoryImage logo,
 }) {
   final small = pw.TextStyle(
     font: font,
@@ -1788,7 +1809,7 @@ pw.Widget _buildPrintHeader({
   }
 
   return pw.Container(
-    height: 42,
+    height: 58,
     child: pw.Stack(
       children: [
         pw.Positioned(
@@ -1818,9 +1839,12 @@ pw.Widget _buildPrintHeader({
             'ساعت تنظیم: ${contractTime.trim().isEmpty ? '—' : contractTime.trim()}',
           ),
         ),
+        pw.Positioned(top: 0, left: 0, right: 0,
+          child: pw.Center(child: pw.Image(logo, width: 30, height: 30, fit: pw.BoxFit.contain)),
+        ),
         pw.Center(
           child: pw.Padding(
-            padding: const pw.EdgeInsets.only(top: 18),
+            padding: const pw.EdgeInsets.only(top: 34),
             child: pw.Container(
               padding: const pw.EdgeInsets.symmetric(
                 horizontal: 15,

@@ -50,12 +50,14 @@ class _ColorInspectionScreenState extends State<ColorInspectionScreen> {
   final List<String> _statuses = const ['سالم', 'رنگ‌شده', 'تعویض‌شده', 'بررسی نشد'];
   bool _saving = false;
   bool _showElectronicSignature = false;
+  String _selectedLogo = 'vokala';
   int? _serverId;
 
   @override
   void initState() {
     super.initState();
     _serverId = widget.serverId;
+    _selectedLogo = widget.initialData?['letterhead_logo']?.toString() == 'kj' ? 'kj' : 'vokala';
     for (final id in [
       'expertName',
       'tarikh',
@@ -126,6 +128,7 @@ class _ColorInspectionScreenState extends State<ColorInspectionScreen> {
       'colors': _colors,
       'signatures': signatures,
       'expert_electronic_signature': _showElectronicSignature ? '1' : '0',
+      'letterhead_logo': _selectedLogo,
       'id': _serverId ?? 0,
     };
   }
@@ -213,7 +216,7 @@ class _ColorInspectionScreenState extends State<ColorInspectionScreen> {
     final expertSignature = (signatureData['expert'] ?? '').toString();
 
     final colors = Map<String, dynamic>.from(record['colors'] as Map? ?? _colors);
-    final selectedLogo = await ExpertLetterheadPreferences.pdfLogo();
+    final selectedLogo = await ExpertLetterheadPreferences.pdfLogo(selection: _selectedLogo);
 
     // رنگ‌های مطابق HTML
     const primaryColor = PdfColor.fromInt(0xFF2A7F8F);
@@ -743,6 +746,10 @@ class _ColorInspectionScreenState extends State<ColorInspectionScreen> {
                   textAlign: TextAlign.center,
                   style: TextStyle(
                       fontFamily: 'Peyda', fontWeight: FontWeight.bold, fontSize: 20),
+                ),
+                ExpertLetterheadLogoSelector(
+                  value: _selectedLogo,
+                  onChanged: widget.viewOnly ? null : (value) => setState(() => _selectedLogo = value),
                 ),
                 _card('مشخصات بازدید و خودرو', [
                   _field('expertName', 'نام کارشناس', required: true),

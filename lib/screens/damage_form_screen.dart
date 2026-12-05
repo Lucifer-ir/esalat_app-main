@@ -59,6 +59,7 @@ class _DamageFormScreenState extends State<DamageFormScreen> {
 
   int? _year, _month, _day;
   String _expertTitle = 'کارشناس رسمی دادگستری';
+  String _selectedLogo = 'vokala';
   
   bool _isEditing = false;
   int? _editingId;
@@ -84,6 +85,7 @@ class _DamageFormScreenState extends State<DamageFormScreen> {
     if (widget.editData != null) {
       setState(() {
         _isEditing = true;
+        _selectedLogo = widget.editData!['letterhead_logo']?.toString() == 'kj' ? 'kj' : 'vokala';
         _editingId = widget.editData!['id'];
 
         _caseNumber.text = widget.editData!['case_number'] ?? '';
@@ -157,6 +159,7 @@ class _DamageFormScreenState extends State<DamageFormScreen> {
       documentNumber: _caseNumber.text.isEmpty ? '---' : _caseNumber.text,
       attachment: _attachment.text,
       reportTitle: widget.reportTitle,
+      logoSelection: _selectedLogo,
       expertTitle: _expertTitle,
       textFont: peydaFont,
       titleFont: titrFont,
@@ -435,6 +438,7 @@ class _DamageFormScreenState extends State<DamageFormScreen> {
       'opinion_text': _opinion.text,
       'expert_signature': _expertSignature.text,
       'expert_title': _expertTitle,
+      'letterhead_logo': _selectedLogo,
       'vehicle_type': _vehicleType.text,
       'vehicle_system': _system.text,
       'vehicle_tip': _tip.text,
@@ -632,6 +636,10 @@ class _DamageFormScreenState extends State<DamageFormScreen> {
                   const SizedBox(height: 8),
                   Center(child: Text(widget.reportTitle, style: const TextStyle(fontFamily: 'B Titr', fontSize: 14, color: AppColors.primary, fontWeight: FontWeight.bold))),
                   const SizedBox(height: 10),
+                  ExpertLetterheadLogoSelector(
+                    value: _selectedLogo,
+                    onChanged: widget.viewOnly ? null : (value) => setState(() => _selectedLogo = value),
+                  ),
                   _buildCard('اطلاعات پرونده', [
                     _buildFormField(controller: _caseNumber, label: 'شماره پرونده'),
                     const SizedBox(height: 10),
