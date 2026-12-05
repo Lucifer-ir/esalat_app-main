@@ -797,6 +797,7 @@ class _DamageFormScreenState extends State<DamageFormScreen> {
                         child: Signature(
                           controller: _electronicSignatureController,
                           backgroundColor: Colors.white,
+                          height: 150,
                         ),
                       ),
                       Align(
