@@ -75,9 +75,9 @@ function handle_inquiries_api(PDO $db, string $action, int $userId, bool $isAdmi
  if($action==='save_inquiry_prices'){
   if(!$isAdmin) inquiry_json(['success'=>false,'message'=>'دسترسی غیرمجاز'],403);
   $data=json_decode(file_get_contents('php://input'),true)?:[];
-  try{$db->beginTransaction();foreach($services as $s){$v=filter_var($data[$s['id']]??null,FILTER_VALIDATE_INT);if($v===false||$v<0||$v>100000000)throw new RuntimeException('یکی از قیمت‌ها معتبر نیست: '.$s['title']);$st=$db->prepare("INSERT INTO settings(setting_key,setting_value) VALUES(?,?) ON DUPLICATE KEY UPDATE setting_value=VALUES(setting_value)");$st->execute(['inquiry_price_'.$s['id'],(string)$v]);}
+  try{$db->beginTransaction();foreach($services as $s){$v=filter_var($data[$s['id']]??null,FILTER_VALIDATE_INT);if($v===false||$v<0||$v>100000000)throw new RuntimeException('یکی از قیمت‌ها معتبر نیست: '.$s['title']);updateSetting('inquiry_price_'.$s['id'],(string)$v);}
    $contract=filter_var($data['sale_contract_price']??null,FILTER_VALIDATE_INT);if($contract===false||$contract<0||$contract>100000000)throw new RuntimeException('قیمت مبایعه‌نامه معتبر نیست');
-   $st=$db->prepare("INSERT INTO settings(setting_key,setting_value) VALUES('sale_contract_price',?) ON DUPLICATE KEY UPDATE setting_value=VALUES(setting_value)");$st->execute([(string)$contract]);$db->commit();inquiry_json(['success'=>true,'message'=>'قیمت‌ها ذخیره شدند']);
+   updateSetting('sale_contract_price',(string)$contract);$db->commit();inquiry_json(['success'=>true,'message'=>'قیمت‌ها ذخیره شدند']);
   }catch(Throwable $e){if($db->inTransaction())$db->rollBack();inquiry_json(['success'=>false,'message'=>$e->getMessage()],422);}
  }
  if($action==='get_inquiry_archive'){

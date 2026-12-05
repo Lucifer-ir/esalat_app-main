@@ -41,7 +41,6 @@ class _ContractScreenState extends State<ContractScreen> {
   String _plateLetter = '';
   bool _saving = false;
   bool _contractPaid = false;
-  String _selectedLogo = 'vokala';
   int _walletBalance = 0;
   String? _editingId;
   int? _serverId;
@@ -155,7 +154,6 @@ class _ContractScreenState extends State<ContractScreen> {
         entry.value.text = widget.initialData![entry.key]?.toString() ?? '';
       }
       _serverId = widget.serverId;
-      _selectedLogo = widget.initialData!['letterhead_logo']?.toString() == 'kj' ? 'kj' : 'vokala';
       _restorePlate(widget.initialData!['carPlate']?.toString() ?? '');
       _editingId = widget.initialData!['id']?.toString();
       if ((_fields['contractDate']!.text).trim().isEmpty) {
@@ -406,7 +404,6 @@ class _ContractScreenState extends State<ContractScreen> {
     'id': id, 'created_at': createdAt,
     for (final entry in _fields.entries) entry.key: entry.value.text.trim(),
     'signatures': Map<String, dynamic>.from(widget.initialData?['signatures'] as Map? ?? {}),
-    'letterhead_logo': _selectedLogo,
     'images': _images.map(base64Encode).toList(),
   };
 
@@ -461,6 +458,10 @@ class _ContractScreenState extends State<ContractScreen> {
 
 
   Future<int> _fetchWalletBalance() async {
+    if (mounted) setState(() {
+      _walletLoading = true;
+      _walletLoadError = null;
+    });
     try {
       final prefs = await SharedPreferences.getInstance();
       final sessionId = prefs.getString('PHPSESSID');
@@ -469,12 +470,17 @@ class _ContractScreenState extends State<ContractScreen> {
         headers: {if (sessionId != null) 'Cookie': 'PHPSESSID=$sessionId'},
       ).timeout(const Duration(seconds: 20));
       final data = jsonDecode(response.body);
-      if (data is Map && data['success'] == true) {
-        _walletBalance = int.tryParse(data['balance']?.toString() ?? '0') ?? 0;
-        _contractFee = int.tryParse(data['sale_contract_price']?.toString() ?? '0') ?? 0;
+      if (response.statusCode != 200 || data is! Map || data['success'] != true) {
+        final message = data is Map ? (data['message']?.toString() ?? 'پاسخ کیف پول نامعتبر است') : 'پاسخ کیف پول نامعتبر است';
+        throw Exception(message);
       }
+      _walletBalance = int.tryParse(data['balance']?.toString() ?? '0') ?? 0;
+      _contractFee = int.tryParse(data['sale_contract_price']?.toString() ?? '0') ?? 0;
     } catch (e) {
+      _walletLoadError = e.toString().replaceFirst('Exception: ', '');
       _logError('_fetchWalletBalance failed', e, StackTrace.current);
+    } finally {
+      if (mounted) setState(() => _walletLoading = false);
     }
     return _walletBalance;
   }
@@ -620,8 +626,7 @@ class _ContractScreenState extends State<ContractScreen> {
 
       final fontData = await rootBundle.load('assets/fonts/Peyda-Regular.ttf');
       final fontBytes = fontData.buffer.asUint8List();
-      final logoAsset = row['letterhead_logo']?.toString() == 'kj' ? 'assets/kj-logo.png' : 'assets/vokala.png';
-      final logoData = await rootBundle.load(logoAsset);
+      final logoData = await rootBundle.load('assets/vokala.png');
       final logoBytes = logoData.buffer.asUint8List();
 
       final signatures = _safeSignatures(row);
@@ -768,6 +773,8 @@ class _ContractScreenState extends State<ContractScreen> {
 
   int _currentStep = 0;
   int _contractFee = 0;
+  bool _walletLoading = false;
+  String? _walletLoadError;
   static const _stepTitles = <String>[
     'فروشنده','خریدار','وسیله نقلیه','ثمن معامله','اسناد و توافقات',
     'پیوست تصاویر','قوانین','شهود','توضیحات','پرداخت هزینه','پیش‌نمایش','امضا',
@@ -851,10 +858,6 @@ class _ContractScreenState extends State<ContractScreen> {
     switch (step) {
       case 0: case 1: case 2: case 3: case 4: case 7: case 8:
         return Column(children: [
-          if (step == 0) ExpertLetterheadLogoSelector(
-            value: _selectedLogo,
-            onChanged: widget.viewOnly ? null : (value) => setState(() => _selectedLogo = value),
-          ),
           for (final i in _stepGroups(step))
             if (i == 3)
               _section('مشخصات وسیله نقلیه و پلاک', [
@@ -948,7 +951,11 @@ class _ContractScreenState extends State<ContractScreen> {
         return _section('تسویه هزینه ثبت مبایعه‌نامه', [
           _paymentCard(
             'مبلغ قابل پرداخت',
-            _contractFee > 0 ? '${_formatContractAmount(_contractFee)} تومان' : 'تعریف نشده',
+            _walletLoading
+                ? 'در حال دریافت...'
+                : (_walletLoadError != null
+                    ? 'خطا در دریافت'
+                    : (_contractFee > 0 ? '${_formatContractAmount(_contractFee)} تومان' : 'تعریف نشده')),
             _contractPaid ? 'پرداخت با موفقیت انجام شده است.' : 'با انتخاب «پرداخت و مشاهده»، موجودی کیف پول نمایش داده شده و پرداخت انجام می‌شود.',
             !_contractPaid,
           ),
@@ -1296,15 +1303,23 @@ class _ContractScreenState extends State<ContractScreen> {
   Future<void> _goNext() async {
     if (!_validateStep(_currentStep)) return;
     if (_currentStep == 9) {
+      // Always refresh the configured fee before checking it; the initial
+      // wallet request may still be pending when the user reaches this step.
+      final balance = await _fetchWalletBalance();
+      if (!mounted) return;
+      if (_walletLoadError != null) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('دریافت مبلغ مبایعه‌نامه از سرور ناموفق بود: $_walletLoadError')),
+        );
+        return;
+      }
       if (_contractFee <= 0) {
-        if (mounted) ScaffoldMessenger.of(context).showSnackBar(
+        ScaffoldMessenger.of(context).showSnackBar(
           const SnackBar(content: Text('هزینه مبایعه‌نامه در پنل مدیریت تنظیم نشده است. ابتدا از بخش قیمت استعلام‌ها و مبایعه‌نامه مبلغ را ثبت کنید.')),
         );
         return;
       }
       if (_contractPaid) { setState(() => _currentStep++); return; }
-      final balance = await _fetchWalletBalance();
-      if (!mounted) return;
       final approved = await showModalBottomSheet<bool>(
         context: context,
         isScrollControlled: true,
@@ -1340,7 +1355,12 @@ class _ContractScreenState extends State<ContractScreen> {
     if (_currentStep == 11) {
       await _saveAndGeneratePdf();
     } else {
-      setState(() => _currentStep++);
+      final nextStep = _currentStep + 1;
+      setState(() => _currentStep = nextStep);
+      if (nextStep == 9) {
+        await _fetchWalletBalance();
+        if (mounted) setState(() {});
+      }
     }
   }
 
