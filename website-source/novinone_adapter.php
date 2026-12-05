@@ -4,9 +4,29 @@
  * Put API credentials here on the server only. Never commit real values to a public repo.
  */
 declare(strict_types=1);
-const NOVINONE_API_BASE = 'https://api.novin.one/v1';
-const NOVINONE_API_KEY = 'PASTE_API_KEY_HERE';
-const NOVINONE_API_PASSWORD = 'PASTE_API_PASSWORD_HERE';
+function novinone_config(): array {
+    static $config = null;
+    if ($config !== null) return $config;
+    $localPath = __DIR__ . '/novinone.local.php';
+    $local = is_file($localPath) ? require $localPath : [];
+    if (!is_array($local)) $local = [];
+    $config = [
+        'api_base' => rtrim((string)(getenv('NOVINONE_API_BASE') ?: ($local['api_base'] ?? 'https://api.novin.one/v1')), '/'),
+        'api_key' => (string)(getenv('NOVINONE_API_KEY') ?: ($local['api_key'] ?? '')),
+        'api_password' => (string)(getenv('NOVINONE_API_PASSWORD') ?: ($local['api_password'] ?? '')),
+    ];
+    return $config;
+}
+function novinone_is_configured(): bool {
+    $config = novinone_config();
+    return $config['api_key'] !== '' && $config['api_password'] !== '';
+}
+function novinone_service_available(string $serviceId): bool {
+    $localServices = ['periodic_service', 'plate_appointment', 'daily_car_price'];
+    $remoteServices = ['bank_card', 'iban', 'sayad_check', 'returned_check', 'card_to_iban', 'card_to_account', 'civil_identity_v2', 'mobile_national_code'];
+    return in_array($serviceId, $localServices, true) ||
+        (novinone_is_configured() && in_array($serviceId, $remoteServices, true));
+}
 
 function novinone_http(string $method, string $url, array $headers = [], ?array $body = null): array {
     if (!function_exists('curl_init')) return ['ok'=>false,'retryable'=>false,'provider_code'=>'CURL_MISSING','message'=>'افزونه cURL روی سرور فعال نیست'];
@@ -23,14 +43,15 @@ function novinone_http(string $method, string $url, array $headers = [], ?array 
     return ['ok'=>true,'data'=>$json,'provider_code'=>'NOVINONE_OK','message'=>(string)($json['message']??'استعلام با موفقیت انجام شد'),'http_status'=>$status];
 }
 function novinone_token(bool $force=false): array {
-    if(NOVINONE_API_KEY==='PASTE_API_KEY_HERE'||NOVINONE_API_PASSWORD==='PASTE_API_PASSWORD_HERE'||NOVINONE_API_KEY===''||NOVINONE_API_PASSWORD==='')return ['ok'=>false,'message'=>'کلیدهای نوین‌وان در ابتدای فایل novinone_adapter.php تنظیم نشده‌اند'];
+    $config = novinone_config();
+    if (!novinone_is_configured()) return ['ok'=>false,'message'=>'اطلاعات اتصال نوین‌وان در فایل novinone.local.php یا متغیرهای محیطی سرور تنظیم نشده است'];
     $file=rtrim(sys_get_temp_dir(),DIRECTORY_SEPARATOR).DIRECTORY_SEPARATOR.'esalat_novinone_'.substr(hash('sha256',__DIR__),0,16).'.json';
     $cache=[];
     if(!$force&&is_file($file)){
         $cache=json_decode((string)@file_get_contents($file),true)?:[];
         if(!empty($cache['accessToken'])&&(int)($cache['expiresAt']??0)>time()+120)return ['ok'=>true,'token'=>$cache['accessToken']];
         if(!empty($cache['refreshToken'])&&(int)($cache['refreshExpiresAt']??0)>time()+120){
-            $rr=novinone_http('POST',NOVINONE_API_BASE.'/token/refresh',['Content-Type: application/json'],['accessToken'=>$cache['accessToken']??'','refreshToken'=>$cache['refreshToken']]);
+            $rr=novinone_http('POST',$config['api_base'].'/token/refresh',['Content-Type: application/json'],['accessToken'=>$cache['accessToken']??'','refreshToken'=>$cache['refreshToken']]);
             $d=$rr['data']??[];$d=$d['data']??$d;
             if($rr['ok']&&!empty($d['accessToken'])){
                 $save=['accessToken'=>$d['accessToken'],'refreshToken'=>$d['refreshToken']??$cache['refreshToken'],'expiresAt'=>time()+47*3600,'refreshExpiresAt'=>time()+6*86400];
@@ -38,7 +59,7 @@ function novinone_token(bool $force=false): array {
             }
         }
     }
-    $login=novinone_http('POST',NOVINONE_API_BASE.'/token/get',['Content-Type: application/json'],['apiKey'=>NOVINONE_API_KEY,'apiPassword'=>NOVINONE_API_PASSWORD]);
+    $login=novinone_http('POST',$config['api_base'].'/token/get',['Content-Type: application/json'],['apiKey'=>$config['api_key'],'apiPassword'=>$config['api_password']]);
     $d=$login['data']??[];$d=$d['data']??$d;
     if(!$login['ok']||empty($d['accessToken']))return ['ok'=>false,'message'=>$login['message']??'دریافت توکن نوین‌وان ناموفق بود','provider_code'=>$login['provider_code']??'TOKEN_FAILED'];
     $save=['accessToken'=>$d['accessToken'],'refreshToken'=>$d['refreshToken']??'','expiresAt'=>time()+47*3600,'refreshExpiresAt'=>time()+6*86400];
@@ -65,7 +86,7 @@ function novinone_call(string $serviceId,array $input): array {
     [$path,$map]=$routes[$serviceId];$query=[];
     foreach($map as $remote=>$local){if(!isset($input[$local])||trim((string)$input[$local])==='')return ['ok'=>false,'retryable'=>false,'provider_code'=>'MISSING_PARAMETER','message'=>'پارامتر الزامی ارسال نشده است: '.$local];$query[$remote]=trim((string)$input[$local]);}
     $token=novinone_token();if(!$token['ok'])return ['ok'=>false,'retryable'=>true,'provider_code'=>'TOKEN_FAILED','message'=>$token['message']];
-    $url=NOVINONE_API_BASE.$path.'?'.http_build_query($query);
+    $url=$config['api_base'].$path.'?'.http_build_query($query);
     $result=novinone_http('GET',$url,['Accept: application/json','Authorization: Bearer '.$token['token']]);
     if(!$result['ok']&&(int)($result['http_status']??0)===401){$token=novinone_token(true);if($token['ok'])$result=novinone_http('GET',$url,['Accept: application/json','Authorization: Bearer '.$token['token']]);}
     if(!$result['ok'])return $result;
