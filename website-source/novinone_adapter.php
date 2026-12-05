@@ -66,6 +66,7 @@ function novinone_token(bool $force=false): array {
     @file_put_contents($file,json_encode($save),LOCK_EX);@chmod($file,0600);return ['ok'=>true,'token'=>$save['accessToken']];
 }
 function novinone_call(string $serviceId,array $input): array {
+    $config = novinone_config();
     if ($serviceId === 'periodic_service') {
         $parts = array_values(array_filter((array)($input['replaced_parts'] ?? []), 'is_string'));
         return ['ok'=>true,'message'=>'اطلاعات سرویس دوره‌ای ثبت شد','data'=>['provider'=>'local','service'=>'periodic_service','vehicle_type'=>$input['vehicle_type']??'','plate_number'=>$input['plate_number']??'','current_km'=>(int)($input['current_km']??0),'next_km'=>(int)($input['next_km']??0),'replaced_parts'=>$parts,'saved_at'=>date('c')]];
