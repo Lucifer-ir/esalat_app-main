@@ -167,7 +167,7 @@ class _ExpertiseFormScreenState extends State<ExpertiseFormScreen> {
     pdf.addPage(
       pw.MultiPage(
         pageFormat: PdfPageFormat.a4,
-        margin: const pw.EdgeInsets.all(56.7),
+        margin: const pw.EdgeInsets.fromLTRB(34, 30, 34, 30),
         textDirection: pw.TextDirection.rtl,
         crossAxisAlignment: pw.CrossAxisAlignment.stretch,
         pageTheme: pw.PageTheme(
