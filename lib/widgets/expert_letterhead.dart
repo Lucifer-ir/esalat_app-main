@@ -1,3 +1,4 @@
+import 'dart:typed_data';
 
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:flutter/material.dart';
@@ -153,6 +154,7 @@ class ExpertLetterheadPreferences {
     required pw.Font titleFont,
     String? typedSignature,
     String? electronicSignature,
+    Uint8List? electronicSignatureBytes,
     bool showElectronicSignature = false,
   }) async {
     final settings = await load();
@@ -190,9 +192,10 @@ class ExpertLetterheadPreferences {
             pw.Container(
               width: 130,
               height: 66,
-              decoration: pw.BoxDecoration(
-                border: pw.Border.all(color: PdfColors.grey500, width: .8),
-              ),
+              decoration: pw.BoxDecoration(border: pw.Border.all(color: PdfColors.grey500, width: .8)),
+              child: electronicSignatureBytes != null && electronicSignatureBytes.isNotEmpty
+                  ? pw.Image(pw.MemoryImage(electronicSignatureBytes), fit: pw.BoxFit.contain)
+                  : pw.SizedBox(),
             ),
           ],
         ],
