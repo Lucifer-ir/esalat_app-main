@@ -467,7 +467,7 @@ class _ExpertiseFormScreenState extends State<ExpertiseFormScreen> {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Text(title, style: TextStyle(fontFamily: 'Peyda', fontWeight: FontWeight.bold, fontSize: 16, color: isDark ? Colors.white : Colors.grey[800])),
-            const SizedBox(height: 10),
+            const SizedBox(height: 7),
             ...children,
           ],
         ),
@@ -559,17 +559,16 @@ class _ExpertiseFormScreenState extends State<ExpertiseFormScreen> {
       body: Stack(
         children: [
           SingleChildScrollView(
-            padding: const EdgeInsets.all(16),
+            padding: const EdgeInsets.fromLTRB(12, 8, 12, 12),
             child: Form(
               key: _formKey,
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  const ExpertLetterheadSettingsCard(),
                   const Center(child: Text('بسمه تعالی', style: TextStyle(fontFamily: 'B Titr', fontSize: 16, color: AppColors.primary, fontWeight: FontWeight.bold))),
                   const SizedBox(height: 8),
                   const Center(child: Text('تعیین اصالت', style: TextStyle(fontFamily: 'B Titr', fontSize: 14, color: AppColors.primary, fontWeight: FontWeight.bold))),
-                  const SizedBox(height: 16),
+                  const SizedBox(height: 10),
                   _buildCard('اطلاعات اولیه', [
                     _buildFormField(controller: _reportTitle, label: 'عنوان گزارش'),
                     const SizedBox(height: 10),
@@ -665,42 +664,6 @@ class _ExpertiseFormScreenState extends State<ExpertiseFormScreen> {
                     const SizedBox(height: 10),
                     _buildFormField(controller: _expertSignature, label: 'نام کارشناس'),
                     const SizedBox(height: 6),
-                    SwitchListTile(
-                      contentPadding: EdgeInsets.zero,
-                      title: const Text(
-                        'نمایش کادر امضای الکترونیکی کارشناس (اختیاری)',
-                        style: TextStyle(fontFamily: 'Peyda', fontSize: 13),
-                      ),
-                      value: _showElectronicSignature,
-                      onChanged: widget.viewOnly
-                          ? null
-                          : (value) => setState(() => _showElectronicSignature = value),
-                      activeColor: AppColors.primary,
-                    ),
-                    if (_showElectronicSignature) ...[
-                      const SizedBox(height: 8),
-                      Container(
-                        height: 150,
-                        decoration: BoxDecoration(
-                          color: Colors.white,
-                          border: Border.all(color: Colors.grey.shade400),
-                          borderRadius: BorderRadius.circular(12),
-                        ),
-                        child: Signature(
-                          controller: _electronicSignatureController,
-                          backgroundColor: Colors.white,
-                          height: 150,
-                        ),
-                      ),
-                      Align(
-                        alignment: Alignment.centerLeft,
-                        child: TextButton.icon(
-                          onPressed: widget.viewOnly ? null : () => _electronicSignatureController.clear(),
-                          icon: const Icon(Icons.refresh),
-                          label: const Text('پاک کردن امضا'),
-                        ),
-                      ),
-                    ],
                   ]),
                   _buildToggleCard('مشخصات وسیله نقلیه', _showVehicleFields, (val) => setState(() => _showVehicleFields = val), [
                     Row(children: [
