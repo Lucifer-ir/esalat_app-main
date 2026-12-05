@@ -96,7 +96,7 @@ class ExpertLetterheadPreferences {
                 mainAxisSize: pw.MainAxisSize.min,
                 children: [
                   pw.Text(
-                    (settings['name']!.trim().isEmpty ? '................' : settings['name']!.trim()),
+                    settings['name']!.trim(),
                     style: pw.TextStyle(font: textFont, fontSize: 10),
                     textDirection: pw.TextDirection.rtl,
                     textAlign: pw.TextAlign.right,
@@ -112,7 +112,7 @@ class ExpertLetterheadPreferences {
                       textAlign: pw.TextAlign.right,
                       style: pw.TextStyle(font: textFont, fontSize: 9)),
                   pw.Text(
-                    'شماره پروانه: ' + (settings['license']!.isEmpty ? '................' : settings['license']!),
+                    'شماره پروانه: ' + settings['license']!,
                     textDirection: pw.TextDirection.rtl,
                     textAlign: pw.TextAlign.right,
                     style: pw.TextStyle(font: textFont, fontSize: 9),
