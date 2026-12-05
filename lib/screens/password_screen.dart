@@ -249,7 +249,7 @@ class _PasswordScreenState extends State<PasswordScreen> {
         onTap: () => _onKeyTap(num),
         child: Container(
           margin: const EdgeInsets.all(6), height: 50,
-          decoration: BoxDecoration(color: Theme.of(context).brightness == Brightness.dark ? const Color(0xFF263449) : AppColors.mattedGrey, borderRadius: BorderRadius.circular(8)),
+          decoration: BoxDecoration(color: Theme.of(context).brightness == Brightness.dark ? const Color(0xFF334155) : const Color(0xFFE2E8F0), border: Border.all(color: Theme.of(context).brightness == Brightness.dark ? Colors.white24 : const Color(0xFFCBD5E1)), borderRadius: BorderRadius.circular(8)),
           child: Center(child: Text(num, style: TextStyle(fontSize: 22, fontFamily: 'Peyda', fontWeight: FontWeight.w700, color: Theme.of(context).colorScheme.onSurface))),
         ),
       ),
