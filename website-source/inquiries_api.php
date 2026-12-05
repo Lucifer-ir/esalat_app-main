@@ -78,8 +78,14 @@ function handle_inquiries_api(PDO $db, string $action, int $userId, bool $isAdmi
   }catch(Throwable $e){if($db->inTransaction())$db->rollBack();error_log('pay_sale_contract: '.$e->getMessage());inquiry_json(['success'=>false,'message'=>'پرداخت مبایعه‌نامه انجام نشد'],500);}
  }
  if($action==='get_inquiry_catalog'){
+  $connection = novinone_connection_status();
   $out=[]; foreach($services as $s){$s['price']=inquiry_price($db,$s);$s['provider_available']=novinone_service_available($s['id']);$out[]=$s;}
-  inquiry_json(['success'=>true,'provider_mode'=>novinone_is_configured()?'live':'mock','services'=>$out]);
+  inquiry_json([
+   'success'=>true,
+   'provider_mode'=>$connection['mode'],
+   'provider_message'=>$connection['message'],
+   'services'=>$out
+  ]);
  }
  if($action==='get_inquiry_prices'){
   if(!$isAdmin) inquiry_json(['success'=>false,'message'=>'دسترسی غیرمجاز'],403);
