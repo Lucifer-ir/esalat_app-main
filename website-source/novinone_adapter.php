@@ -45,6 +45,12 @@ function novinone_token(bool $force=false): array {
     @file_put_contents($file,json_encode($save),LOCK_EX);@chmod($file,0600);return ['ok'=>true,'token'=>$save['accessToken']];
 }
 function novinone_call(string $serviceId,array $input): array {
+    if ($serviceId === 'periodic_service') {
+        $parts = array_values(array_filter((array)($input['replaced_parts'] ?? []), 'is_string'));
+        return ['ok'=>true,'message'=>'اطلاعات سرویس دوره‌ای ثبت شد','data'=>['provider'=>'local','service'=>'periodic_service','vehicle_type'=>$input['vehicle_type']??'','plate_number'=>$input['plate_number']??'','current_km'=>(int)($input['current_km']??0),'next_km'=>(int)($input['next_km']??0),'replaced_parts'=>$parts,'saved_at'=>date('c')]];
+    }
+    if ($serviceId === 'plate_appointment') return ['ok'=>true,'message'=>'برای دریافت نوبت به سامانه رسمی مراجعه کنید','data'=>['provider'=>'external_link','url'=>'https://nobatdehi.epolice.ir/']];
+    if ($serviceId === 'daily_car_price') return ['ok'=>true,'message'=>'برای مشاهده قیمت روز خودرو به منبع قیمت مراجعه کنید','data'=>['provider'=>'external_link','url'=>'https://asbe-bokhar.com/']];
     $routes=[
       'bank_card'=>['/cards',['number'=>'card_number']],
       'iban'=>['/ibans',['value'=>'iban']],
