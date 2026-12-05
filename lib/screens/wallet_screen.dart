@@ -217,7 +217,7 @@ class _WalletScreenState extends State<WalletScreen> {
   }
 
   void _setQuickAmount(int amount) {
-    _amountController.text = amount.toString();
+    _amountController.text = _formatAmount(amount);
     _amountController.selection = TextSelection.collapsed(offset: _amountController.text.length);
   }
 
@@ -238,7 +238,7 @@ class _WalletScreenState extends State<WalletScreen> {
           children: [
             Text('قوانین و راهنمای کیف پول', style: TextStyle(fontFamily: 'Peyda', fontSize: 16, fontWeight: FontWeight.w800)),
             SizedBox(height: 14),
-            Text('• حداقل مبلغ هر درخواست شارژ ۵۰٬۰۰۰ تومان است.\n• حداکثر مبلغ هر درخواست شارژ ۱٬۰۰۰٬۰۰۰ تومان است.\n• شماره موبایل واریزکننده باید به‌صورت صحیح ثبت شود.\n• پس از ثبت درخواست، رسید توسط پشتیبانی بررسی می‌شود.\n• مبلغ پس از تأیید به موجودی کیف پول اضافه خواهد شد.\n• کد پیگیری ۶ رقمی برای هر درخواست صادر می‌شود.\n• سوابق تراکنش‌ها از بخش تاریخچه قابل مشاهده است.',
+            Text('• حداقل مبلغ هر درخواست شارژ ۵۰٬۰۰۰ تومان است.\n• حداکثر مبلغ هر درخواست شارژ ۱٬۰۰۰٬۰۰۰ تومان است.\n• شماره موبایل واریزکننده باید به‌صورت صحیح ثبت شود.\n• پس از ثبت درخواست، رسید توسط پشتیبانی بررسی می‌شود.\n• مبلغ پس از تأیید به موجودی کیف پول اضافه خواهد شد.\n• کد پیگیری ۶ رقمی برای هر درخواست صادر می‌شود.\n• سوابق تراکنش‌ها از بخش تاریخچه قابل مشاهده است.\n• مبلغ شارژ را با دقت وارد کنید، چونکه مبلغ قابل اصلاح و عودت نیست.',
               style: TextStyle(fontFamily: 'Peyda', height: 2, fontSize: 12)),
           ],
         ),
@@ -573,6 +573,14 @@ class _WalletScreenState extends State<WalletScreen> {
           TextField(
             controller: _amountController,
             keyboardType: TextInputType.number,
+            onChanged: (value) {
+              final digits = _toEnglishDigits(value).replaceAll(RegExp(r'[^0-9]'), '');
+              if (digits.isEmpty) return;
+              final formatted = _formatAmount(int.parse(digits));
+              if (formatted != value) {
+                _amountController.value = TextEditingValue(text: formatted, selection: TextSelection.collapsed(offset: formatted.length));
+              }
+            },
             style: TextStyle(
               fontFamily: 'Peyda',
               color: theme.textTheme.bodyLarge?.color,
@@ -909,14 +917,12 @@ class _WalletScreenState extends State<WalletScreen> {
   }
 
   Future<void> _shareTransaction(Transaction transaction) async {
-    final details = [
-      'سوابق تراکنش کیف پول اصالت خودرو',
-      'تاریخ و ساعت: ${_formatDate(transaction.date)}',
-      'مبلغ: ${_formatAmount(transaction.amount)} تومان',
-      if (transaction.mobile.isNotEmpty) 'شماره موبایل: ${transaction.mobile}',
-      if (transaction.trackingCode.isNotEmpty) 'کد پیگیری: ${transaction.trackingCode}',
-      'وضعیت: ${transaction.status == 'approved' ? 'تأیید شده' : transaction.status == 'pending' ? 'در انتظار تأیید' : 'رد شده'}',
-    ].join('\n');
+    DateTime? date;
+    try { date = DateTime.parse(transaction.date); } catch (_) {}
+    final timeText = date == null ? '—' : '${date.hour.toString().padLeft(2, '0')}:${date.minute.toString().padLeft(2, '0')}';
+    final dateText = date == null ? _formatDate(transaction.date) : Jalali.fromDateTime(date).toString();
+    final statusText = transaction.status == 'approved' ? 'تأیید شده' : transaction.status == 'pending' ? 'در انتظار تایید' : 'رد شده';
+    final details = 'شارژ کیف پول،$timeText،$dateText،$statusText،${transaction.mobile.isEmpty ? '—' : transaction.mobile}،${transaction.trackingCode.isEmpty ? '—' : transaction.trackingCode}';
     await Share.share(details, subject: 'سوابق تراکنش کیف پول');
   }
 
