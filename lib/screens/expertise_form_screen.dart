@@ -152,12 +152,13 @@ class _ExpertiseFormScreenState extends State<ExpertiseFormScreen> {
     pdf.addPage(
       pw.MultiPage(
         pageFormat: PdfPageFormat.a4,
-        margin: const pw.EdgeInsets.all(84),
+        margin: const pw.EdgeInsets.all(56.7),
         textDirection: pw.TextDirection.rtl,
         crossAxisAlignment: pw.CrossAxisAlignment.stretch,
         pageTheme: pw.PageTheme(
+          // حاشیه محتوای صفحه و قاب بیرونی از یک مبنا محاسبه می‌شوند.
+          margin: const pw.EdgeInsets.all(56.7),
           buildBackground: (context) => pw.Container(
-            margin: const pw.EdgeInsets.all(16),
             decoration: pw.BoxDecoration(
               border: pw.Border.all(color: PdfColors.black, width: 2),
               borderRadius: pw.BorderRadius.circular(6),
@@ -309,9 +310,15 @@ class _ExpertiseFormScreenState extends State<ExpertiseFormScreen> {
                       ),
                     ]
                   ),
-        ].map((widget) => pw.Directionality(
-          textDirection: pw.TextDirection.rtl,
-          child: widget,
+        ].map((widget) => pw.Container(
+          width: double.infinity,
+          // قاب بیرونی در لبه محدوده چاپ است؛ محتوا باید ۱۶ پوینت داخل قاب بماند.
+          padding: const pw.EdgeInsets.symmetric(horizontal: 16),
+          alignment: pw.Alignment.centerRight,
+          child: pw.Directionality(
+            textDirection: pw.TextDirection.rtl,
+            child: widget,
+          ),
         )).toList(),
       ),
     );
