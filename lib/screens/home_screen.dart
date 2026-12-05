@@ -1817,7 +1817,33 @@ class _HomeScreenState extends State<HomeScreen> {
             ),
           ),
         ),
-      ) : null),
+      ) : PreferredSize(
+        preferredSize: const Size.fromHeight(64),
+        child: AppBar(
+          backgroundColor: isDark ? const Color(0xFF1E293B) : const Color(0xFF2563EB),
+          foregroundColor: Colors.white,
+          elevation: 2,
+          title: const Text('اصالت خودرو', style: TextStyle(fontFamily: 'Peyda', fontWeight: FontWeight.w800, fontSize: 17)),
+          actions: [
+            IconButton(
+              tooltip: isDark ? 'حالت روشن' : 'حالت تاریک',
+              onPressed: _toggleTheme,
+              icon: Icon(isDark ? Icons.light_mode_rounded : Icons.dark_mode_rounded),
+            ),
+            IconButton(
+              tooltip: 'اعلان‌ها',
+              onPressed: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const NotificationScreen())),
+              icon: const Icon(Icons.notifications_active_outlined),
+            ),
+            IconButton(
+              tooltip: 'پروفایل',
+              onPressed: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const profile.ProfileScreen())),
+              icon: const Icon(Icons.account_circle_outlined),
+            ),
+            const SizedBox(width: 4),
+          ],
+        ),
+      )),
       body: SafeArea(
         child: LayoutBuilder(
           builder: (context, constraints) {
