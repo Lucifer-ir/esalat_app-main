@@ -14,6 +14,7 @@ import 'package:shamsi_date/shamsi_date.dart';
 import 'package:signature/signature.dart';
 import 'archive_screen.dart';
 import 'wallet_screen.dart';
+import '../widgets/expert_letterhead.dart';
 
 /// Native sale contract form with server storage and electronic signatures.
 class ContractScreen extends StatefulWidget {
