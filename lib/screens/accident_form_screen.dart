@@ -95,10 +95,10 @@ class _AccidentFormScreenState extends State<AccidentFormScreen> {
   int _day = 1;
 
   bool _showGuilty1 = true;
-  bool _showGuilty2 = true;
+  bool _showGuilty2 = false;
   bool _showVictim1 = true;
-  bool _showVictim2 = true;
-  bool _showVictim3 = true;
+  bool _showVictim2 = false;
+  bool _showVictim3 = false;
 
   bool _isLoading = false;
   bool _isEditing = false;
@@ -144,6 +144,7 @@ class _AccidentFormScreenState extends State<AccidentFormScreen> {
         _guilty2Father.text = g2['father'] ?? '';
         _guilty2License.text = g2['license'] ?? '';
         _guilty2Route.text = g2['route'] ?? '';
+        _showGuilty2 = [g2['vehicle'], g2['police'], g2['name'], g2['father'], g2['license'], g2['route']].any((v) => (v ?? '').toString().trim().isNotEmpty);
 
         var v1 = widget.editData!['victim1'] ?? {};
         _victim1Vehicle.text = v1['vehicle'] ?? '';
@@ -160,6 +161,7 @@ class _AccidentFormScreenState extends State<AccidentFormScreen> {
         _victim2Father.text = v2['father'] ?? '';
         _victim2License.text = v2['license'] ?? '';
         _victim2Route.text = v2['route'] ?? '';
+        _showVictim2 = [v2['vehicle'], v2['police'], v2['name'], v2['father'], v2['license'], v2['route']].any((v) => (v ?? '').toString().trim().isNotEmpty);
 
         var v3 = widget.editData!['victim3'] ?? {};
         _victim3Vehicle.text = v3['vehicle'] ?? '';
@@ -168,6 +170,7 @@ class _AccidentFormScreenState extends State<AccidentFormScreen> {
         _victim3Father.text = v3['father'] ?? '';
         _victim3License.text = v3['license'] ?? '';
         _victim3Route.text = v3['route'] ?? '';
+        _showVictim3 = [v3['vehicle'], v3['police'], v3['name'], v3['father'], v3['license'], v3['route']].any((v) => (v ?? '').toString().trim().isNotEmpty);
 
         if (widget.editData!['report_date'] != null) {
           List<String> dateParts = widget.editData!['report_date'].toString().split('/');
