@@ -110,7 +110,7 @@ function handle_inquiries_api(PDO $db, string $action, int $userId, bool $isAdmi
   $data=json_decode(file_get_contents('php://input'),true)?:[];$serviceId=(string)($data['service_id']??'');$input=is_array($data['input']??null)?$data['input']:[];
   $service=null;foreach($services as $s)if($s['id']===$serviceId){$service=$s;break;}if(!$service)inquiry_json(['success'=>false,'message'=>'سرویس نامعتبر است'],404);
   $validation=inquiry_validate($serviceId,$input,$service['fields']);if($validation)inquiry_json(['success'=>false,'message'=>$validation],422);
-  $price=inquiry_price($db,$service);$scenario=(string)($data['test_scenario']??'success');if(!in_array($scenario,['success','provider_empty','provider_error','timeout'],true))$scenario='success';
+  $price=inquiry_price($db,$service);
   $requestKey=trim((string)($data['request_key']??''));if($requestKey===''||strlen($requestKey)>80)inquiry_json(['success'=>false,'message'=>'شناسه یکتای درخواست نامعتبر است'],422);
   $existing=$db->prepare('SELECT id,status,result_data,amount FROM inquiry_archive WHERE user_id=? AND request_key=? LIMIT 1');$existing->execute([$userId,$requestKey]);$prev=$existing->fetch(PDO::FETCH_ASSOC);
   if($prev){$prev['result_data']=json_decode($prev['result_data'],true);inquiry_json(['success'=>true,'duplicate'=>true,'data'=>$prev]);}
@@ -127,7 +127,7 @@ function handle_inquiries_api(PDO $db, string $action, int $userId, bool $isAdmi
    $ins->execute([$userId,$serviceId,$service['title'],$price,$requestKey,json_encode($input,JSON_UNESCAPED_UNICODE),$txId]);$archiveId=(int)$db->lastInsertId();
    $db->commit();
   }catch(Throwable $e){if($db->inTransaction())$db->rollBack();inquiry_json(['success'=>false,'message'=>$e->getMessage()],422);}
-  // Provider call occurs only after atomic wallet debit. Adapter is a separate mock file.
+  // Provider call occurs only after atomic wallet debit. Live NovinOne adapter handles documented services.
   $provider=novinone_call($serviceId,$input);
   $db->beginTransaction();
   try{
