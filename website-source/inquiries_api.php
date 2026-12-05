@@ -17,7 +17,7 @@ function inquiry_services(): array {
   ['id'=>'comprehensive_vehicle','category'=>'خودرویی','title'=>'استعلام جامع وضعیت خودرو','price'=>85000,'fields'=>['plate_number','national_code']],
   ['id'=>'license_negative_score','category'=>'خودرویی','title'=>'استعلام نمره منفی گواهینامه','price'=>32000,'fields'=>['national_code','license_number']],
   ['id'=>'third_party_history','category'=>'خودرویی','title'=>'استعلام سوابق بیمه شخص ثالث','price'=>15000,'fields'=>['plate_number','national_code']],
-  ['id'=>'periodic_service','category'=>'رایگان','title'=>'سرویس دوره‌ای خودرو','price'=>0,'fields'=>['vehicle','model_year','current_km']],
+  ['id'=>'periodic_service','category'=>'رایگان','title'=>'سرویس دوره‌ای خودرو','price'=>0,'fields'=>['vehicle_type','plate_number','current_km','next_km','replaced_parts']],
   ['id'=>'plate_appointment','category'=>'رایگان','title'=>'نوبت‌دهی تعویض پلاک','price'=>0,'fields'=>[],'url'=>'https://nobatdehi.epolice.ir/'],
   ['id'=>'daily_car_price','category'=>'رایگان','title'=>'قیمت روز خودرو','price'=>0,'fields'=>[],'url'=>'https://asbe-bokhar.com/'],
   ['id'=>'bank_card','category'=>'بانکی','title'=>'استعلام کارت بانکی','price'=>5000,'fields'=>['card_number']],
@@ -35,7 +35,14 @@ function inquiry_price(PDO $db, array $service): int {
  $v=$q->fetchColumn(); return $v===false?(int)$service['price']:max(0,(int)$v);
 }
 function inquiry_validate(string $id,array $input,array $fields): ?string {
- foreach($fields as $field) if(trim((string)($input[$field]??''))==='') return 'تکمیل همه فیلدهای ضروری الزامی است.';
+ foreach($fields as $field) {
+  $value = $input[$field] ?? null;
+  if ($field === 'replaced_parts') {
+   if (!is_array($value) || count($value) < 1) return 'حداقل یک مورد از قطعات تعویض‌شده را انتخاب کنید.';
+   continue;
+  }
+  if (trim((string)$value) === '') return 'تکمیل همه فیلدهای ضروری الزامی است.';
+ }
  if(isset($input['national_code']) && !preg_match('/^\d{10}$/',(string)$input['national_code'])) return 'کد ملی باید ۱۰ رقم باشد.';
  if(isset($input['mobile']) && !preg_match('/^09\d{9}$/',(string)$input['mobile'])) return 'شماره موبایل معتبر نیست.';
  if(isset($input['card_number']) && !preg_match('/^\d{16}$/',(string)$input['card_number'])) return 'شماره کارت باید ۱۶ رقم باشد.';
