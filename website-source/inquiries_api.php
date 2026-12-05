@@ -78,8 +78,8 @@ function handle_inquiries_api(PDO $db, string $action, int $userId, bool $isAdmi
   }catch(Throwable $e){if($db->inTransaction())$db->rollBack();error_log('pay_sale_contract: '.$e->getMessage());inquiry_json(['success'=>false,'message'=>'پرداخت مبایعه‌نامه انجام نشد'],500);}
  }
  if($action==='get_inquiry_catalog'){
-  $out=[]; foreach($services as $s){$s['price']=inquiry_price($db,$s);$out[]=$s;}
-  inquiry_json(['success'=>true,'provider_mode'=>'live','services'=>$out]);
+  $out=[]; foreach($services as $s){$s['price']=inquiry_price($db,$s);$s['provider_available']=novinone_service_available($s['id']);$out[]=$s;}
+  inquiry_json(['success'=>true,'provider_mode'=>novinone_is_configured()?'live':'mock','services'=>$out]);
  }
  if($action==='get_inquiry_prices'){
   if(!$isAdmin) inquiry_json(['success'=>false,'message'=>'دسترسی غیرمجاز'],403);
@@ -109,6 +109,7 @@ function handle_inquiries_api(PDO $db, string $action, int $userId, bool $isAdmi
   if(($_SERVER['REQUEST_METHOD']??'GET')!=='POST')inquiry_json(['success'=>false,'message'=>'متد نامعتبر'],405);
   $data=json_decode(file_get_contents('php://input'),true)?:[];$serviceId=(string)($data['service_id']??'');$input=is_array($data['input']??null)?$data['input']:[];
   $service=null;foreach($services as $s)if($s['id']===$serviceId){$service=$s;break;}if(!$service)inquiry_json(['success'=>false,'message'=>'سرویس نامعتبر است'],404);
+  if (!novinone_service_available($serviceId)) inquiry_json(['success'=>false,'code'=>'PROVIDER_NOT_CONFIGURED','message'=>'این استعلام هنوز به سرویس‌دهنده معتبر متصل نشده و امکان پرداخت آن وجود ندارد.'],503);
   $validation=inquiry_validate($serviceId,$input,$service['fields']);if($validation)inquiry_json(['success'=>false,'message'=>$validation],422);
   $price=inquiry_price($db,$service);
   $requestKey=trim((string)($data['request_key']??''));if($requestKey===''||strlen($requestKey)>80)inquiry_json(['success'=>false,'message'=>'شناسه یکتای درخواست نامعتبر است'],422);
