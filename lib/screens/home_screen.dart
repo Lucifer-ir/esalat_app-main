@@ -35,6 +35,7 @@ import 'expert_calculations_screen.dart';
 import 'notification_screen.dart';
 import 'administrative_letters_screen.dart';
 import 'contract_screen.dart';
+import '../widgets/expert_letterhead.dart';
 import 'color_inspection_screen.dart';
 import 'wallet_screen.dart';
 import 'inquiries_screen.dart';
@@ -1876,6 +1877,7 @@ class _HomeScreenState extends State<HomeScreen> {
         ),
         const SizedBox(height: 12),
         _buildTopButtons(isDark),
+        const ExpertLetterheadSettingsCard(),
         GestureDetector(
           onTap: () => setState(() => _showReadyForms = !_showReadyForms),
           child: Container(
