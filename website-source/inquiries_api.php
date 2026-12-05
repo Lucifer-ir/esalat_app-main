@@ -31,6 +31,8 @@ function inquiry_services(): array {
  ];
 }
 function inquiry_price(PDO $db, array $service): int {
+ // Periodic vehicle maintenance is a free checklist service; ignore any old admin price override.
+ if (($service['id'] ?? '') === 'periodic_service') return 0;
  $key='inquiry_price_'.$service['id']; $q=$db->prepare('SELECT setting_value FROM settings WHERE setting_key=? LIMIT 1'); $q->execute([$key]);
  $v=$q->fetchColumn(); return $v===false?(int)$service['price']:max(0,(int)$v);
 }
