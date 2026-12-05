@@ -6,6 +6,7 @@ import 'package:flutter/services.dart';
 import 'package:pdf/pdf.dart';
 import 'package:pdf/widgets.dart' as pw;
 import 'package:shamsi_date/shamsi_date.dart';
+import 'package:signature/signature.dart';
 
 class ExpertLetterheadPreferences {
   static const _nameKey = 'expert_letterhead_name';
@@ -56,11 +57,7 @@ class ExpertLetterheadPreferences {
     required pw.Font titleFont,
   }) async {
     final settings = await load();
-    final logoPath = settings['logo'] == 'vokala'
-        ? 'assets/vokala.png'
-        : 'assets/kj-logo.png';
-    final logoData = await rootBundle.load(logoPath);
-    final logo = pw.MemoryImage(logoData.buffer.asUint8List());
+    final logo = await pdfLogo();
     final j = Jalali.now();
 
     return [
@@ -159,6 +156,15 @@ class ExpertLetterheadPreferences {
     ];
   }
 
+  static Future<pw.MemoryImage> pdfLogo() async {
+    final settings = await load();
+    final logoPath = settings['logo'] == 'vokala'
+        ? 'assets/vokala.png'
+        : 'assets/kj-logo.png';
+    final logoData = await rootBundle.load(logoPath);
+    return pw.MemoryImage(logoData.buffer.asUint8List());
+  }
+
   static Future<pw.Widget> pdfSignature({
     required pw.Font textFont,
     required pw.Font titleFont,
@@ -167,19 +173,30 @@ class ExpertLetterheadPreferences {
     Uint8List? electronicSignatureBytes,
     bool showElectronicSignature = false,
   }) async {
+    final hasSignature = showElectronicSignature &&
+        electronicSignatureBytes != null &&
+        electronicSignatureBytes.isNotEmpty;
+    if (!hasSignature) return pw.SizedBox();
+
     return pw.Align(
       alignment: pw.Alignment.centerLeft,
       child: pw.Column(
         crossAxisAlignment: pw.CrossAxisAlignment.start,
+        mainAxisSize: pw.MainAxisSize.min,
         children: [
-          pw.Text('امضا و مهر کارشناس',
+          pw.Text('امضای الکترونیکی کارشناس',
               style: pw.TextStyle(font: titleFont, fontSize: 10)),
           pw.SizedBox(height: 4),
           pw.Container(
-            width: 120,
-            height: 54,
+            width: 140,
+            height: 62,
+            padding: const pw.EdgeInsets.all(4),
             decoration: pw.BoxDecoration(
               border: pw.Border.all(color: PdfColors.grey500, width: .8),
+            ),
+            child: pw.Image(
+              pw.MemoryImage(electronicSignatureBytes!),
+              fit: pw.BoxFit.contain,
             ),
           ),
           if (typedSignature != null && typedSignature.trim().isNotEmpty) ...[
@@ -190,7 +207,69 @@ class ExpertLetterheadPreferences {
         ],
       ),
     );
-  }}
+  }
+}
+
+class ExpertElectronicSignatureField extends StatelessWidget {
+  final SignatureController controller;
+  final bool enabled;
+  final bool readOnly;
+  final ValueChanged<bool> onChanged;
+
+  const ExpertElectronicSignatureField({
+    super.key,
+    required this.controller,
+    required this.enabled,
+    required this.onChanged,
+    this.readOnly = false,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final dark = Theme.of(context).brightness == Brightness.dark;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        SwitchListTile(
+          contentPadding: EdgeInsets.zero,
+          value: enabled,
+          onChanged: readOnly ? null : onChanged,
+          title: const Text(
+            'امضای الکترونیکی کارشناس (اختیاری)',
+            style: TextStyle(fontFamily: 'Peyda', fontSize: 13, fontWeight: FontWeight.w700),
+          ),
+          subtitle: const Text(
+            'در صورت نیاز امضای خود را در کادر زیر ثبت کنید.',
+            style: TextStyle(fontFamily: 'Peyda', fontSize: 10),
+          ),
+        ),
+        if (enabled && (!readOnly || !controller.isEmpty)) ...[
+          Container(
+            height: 125,
+            decoration: BoxDecoration(
+              color: Colors.white,
+              border: Border.all(color: dark ? Colors.white24 : Colors.blueGrey.shade200),
+              borderRadius: BorderRadius.circular(12),
+            ),
+            child: IgnorePointer(
+              ignoring: readOnly,
+              child: Signature(controller: controller, backgroundColor: Colors.white),
+            ),
+          ),
+          if (!readOnly)
+            Align(
+              alignment: Alignment.centerLeft,
+              child: TextButton.icon(
+                onPressed: controller.clear,
+                icon: const Icon(Icons.delete_outline, size: 18),
+                label: const Text('پاک‌کردن امضا', style: TextStyle(fontFamily: 'Peyda')),
+              ),
+            ),
+        ],
+      ],
+    );
+  }
+}
 
 class ExpertLetterheadSettingsCard extends StatefulWidget {
   const ExpertLetterheadSettingsCard({super.key});

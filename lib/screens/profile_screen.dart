@@ -13,6 +13,7 @@ import 'user_info_screen.dart';
 import 'subscription_screen.dart';
 import 'wallet_screen.dart';
 import 'fine_inquiry_screen.dart';
+import '../widgets/expert_letterhead.dart';
 
 class ProfileScreen extends StatefulWidget {
   const ProfileScreen({Key? key}) : super(key: key);
@@ -279,6 +280,8 @@ class _ProfileScreenState extends State<ProfileScreen> {
                 child: Column(
                   children: [
                     _buildSubscriptionCard(isDark, theme),
+                    const SizedBox(height: 12),
+                    const ExpertLetterheadSettingsCard(),
                     const SizedBox(height: 12),
                     
                     _buildMenuItem(

@@ -1817,6 +1817,23 @@ class _HomeScreenState extends State<HomeScreen> {
     );
   }
 
+  Widget _heroHeaderIcon(IconData icon, VoidCallback onTap) {
+    return InkWell(
+      onTap: onTap,
+      borderRadius: BorderRadius.circular(30),
+      child: Container(
+        width: 30,
+        height: 30,
+        decoration: BoxDecoration(
+          color: const Color(0xFF2757A3),
+          shape: BoxShape.circle,
+          border: Border.all(color: const Color(0xFF1A1A1A), width: .8),
+        ),
+        child: Icon(icon, color: Colors.white, size: 15),
+      ),
+    );
+  }
+
   Widget _buildMobileLayout(bool isDark, ThemeData theme) {
     final surface = isDark ? const Color(0xFF1E293B) : Colors.white;
     final foreground = isDark ? Colors.white : const Color(0xFF334155);
@@ -1840,42 +1857,59 @@ class _HomeScreenState extends State<HomeScreen> {
     return SingleChildScrollView(
       padding: const EdgeInsets.fromLTRB(12, 8, 12, 32),
       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        Row(
-          mainAxisAlignment: MainAxisAlignment.spaceBetween,
-          children: [
-            Container(
-              padding: const EdgeInsets.all(3),
-              decoration: BoxDecoration(
-                color: isDark ? const Color(0xFF334155) : Colors.white,
-                borderRadius: BorderRadius.circular(40),
+        Container(
+          margin: const EdgeInsets.only(bottom: 14),
+          padding: const EdgeInsets.fromLTRB(14, 12, 14, 18),
+          decoration: BoxDecoration(color: const Color(0xFF2757A3), borderRadius: BorderRadius.circular(34)),
+          child: Column(
+            children: [
+              Row(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                children: [
+                  GestureDetector(
+                    onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const WalletScreen())),
+                    child: Container(
+                      padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 7),
+                      decoration: BoxDecoration(color: const Color(0xFFD1D5DB), border: Border.all(color: const Color(0xFF1A1A1A), width: 1.5), borderRadius: BorderRadius.circular(20)),
+                      child: Row(children: [
+                        const Icon(Icons.account_balance_wallet, color: Color(0xFF2757A3), size: 19),
+                        const SizedBox(width: 7),
+                        Column(crossAxisAlignment: CrossAxisAlignment.end, children: [
+                          const Text('کیف پول', style: TextStyle(fontFamily: 'Peyda', color: Color(0xFF334155), fontSize: 10, fontWeight: FontWeight.w800)),
+                          Text('${_formatWalletAmount(_walletBalance)} تومان',
+                            style: const TextStyle(fontFamily: 'Peyda', color: Color(0xFF334155), fontSize: 9, fontWeight: FontWeight.w700)),
+                        ]),
+                      ]),
+                    ),
+                  ),
+                  Container(
+                    padding: const EdgeInsets.all(4),
+                    decoration: BoxDecoration(color: const Color(0xFFD1D5DB), border: Border.all(color: const Color(0xFF1A1A1A), width: 1.5), borderRadius: BorderRadius.circular(22)),
+                    child: Row(children: [
+                      _heroHeaderIcon(isDark ? Icons.light_mode : Icons.dark_mode, _toggleTheme),
+                      const SizedBox(width: 5),
+                      _heroHeaderIcon(Icons.notifications, () => Navigator.push(context, MaterialPageRoute(builder: (_) => const NotificationScreen()))),
+                      const SizedBox(width: 5),
+                      _heroHeaderIcon(Icons.person, () => Navigator.push(context, MaterialPageRoute(builder: (_) => const profile.ProfileScreen()))),
+                    ]),
+                  ),
+                ],
               ),
-              child: Row(children: [
-                headerIcon(isDark ? Icons.light_mode : Icons.dark_mode, _toggleTheme),
-                const SizedBox(width: 3),
-                headerIcon(Icons.notifications, () => Navigator.push(context, MaterialPageRoute(builder: (_) => const NotificationScreen()))),
-                const SizedBox(width: 5),
-                headerIcon(Icons.person, () => Navigator.push(context, MaterialPageRoute(builder: (_) => const profile.ProfileScreen()))),
-              ]),
-            ),
-            GestureDetector(
-              onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const WalletScreen())),
-              child: Container(
-                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
-                decoration: BoxDecoration(
-                  color: isDark ? const Color(0xFF1E293B) : Colors.white,
-                  borderRadius: BorderRadius.circular(18),
-                  border: Border.all(color: isDark ? Colors.white24 : Colors.black12),
-                ),
-                child: Row(children: [
-                  Icon(Icons.account_balance_wallet, color: isDark ? Colors.white : const Color(0xFF2757A3), size: 18),
-                  const SizedBox(width: 6),
-                  Text('کیف پول', style: TextStyle(fontFamily: 'Peyda', fontSize: 12, fontWeight: FontWeight.w700, color: isDark ? Colors.white : const Color(0xFF334155))),
-                ]),
+              const SizedBox(height: 16),
+              Container(
+                width: 62, height: 62,
+                decoration: const BoxDecoration(color: Colors.white, shape: BoxShape.circle),
+                child: const Icon(Icons.directions_car_filled_rounded, color: Color(0xFFE67E22), size: 31),
               ),
-            ),
-          ],
+              const SizedBox(height: 9),
+              const Text('اپلیکیشن اصالت خودرو', textAlign: TextAlign.center,
+                style: TextStyle(fontFamily: 'Peyda', color: Color(0xFFFFD600), fontSize: 19, fontWeight: FontWeight.w900)),
+              const SizedBox(height: 3),
+              const Text('(مرجع تخصصی اطلاعات خودرو)', textAlign: TextAlign.center,
+                style: TextStyle(fontFamily: 'Peyda', color: Color(0xFFE0E0E0), fontSize: 11)),
+            ],
+          ),
         ),
-        const SizedBox(height: 12),
         _buildTopButtons(isDark),
         GestureDetector(
           onTap: () => setState(() => _showReadyForms = !_showReadyForms),

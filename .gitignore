@@ -43,3 +43,6 @@ app.*.map.json
 /android/app/debug
 /android/app/profile
 /android/app/release
+
+# Private NovinOne API credentials; create on server, never commit
+website-source/novinone.local.php

@@ -251,7 +251,9 @@ class _AccidentFormScreenState extends State<AccidentFormScreen> {
       textFont: peydaFont,
       titleFont: titrFont,
     );
-    final Uint8List? electronicSignatureBytes = _showElectronicSignature ? await _electronicSignatureController.toPngBytes() : null;
+    final Uint8List? electronicSignatureBytes = _showElectronicSignature && !_electronicSignatureController.isEmpty
+        ? await _electronicSignatureController.toPngBytes()
+        : null;
     final signatureWidget = await ExpertLetterheadPreferences.pdfSignature(
       textFont: peydaFont,
       titleFont: titrFont,
@@ -590,13 +592,11 @@ class _AccidentFormScreenState extends State<AccidentFormScreen> {
                   ),
                   pw.SizedBox(height: 16),
                   
-                  signatureWidget,
-                  pw.Divider(
-                    color: PdfColors.black,
-                    thickness: 1,
-                    height: 20,
-                  ),
-                  pw.SizedBox(height: 8),
+                  if (electronicSignatureBytes != null && electronicSignatureBytes.isNotEmpty) ...[
+                    signatureWidget,
+                    pw.Divider(color: PdfColors.black, thickness: 1, height: 20),
+                    pw.SizedBox(height: 8),
+                  ],
                   
                   pw.SizedBox(height: 8),
                   
@@ -702,7 +702,7 @@ class _AccidentFormScreenState extends State<AccidentFormScreen> {
       'analysis': _analysis.text,
       'theory': _theory.text,
       'expert_signature': _expertSignature.text,
-      'expert_electronic_signature': _showElectronicSignature ? '1' : '0',
+      'expert_electronic_signature': electronicSignatureBytes != null && electronicSignatureBytes.isNotEmpty ? '1' : '0',
       // ============================================================
       // اضافه شدن expert_title به داده‌های ارسالی
       // ============================================================
@@ -957,6 +957,13 @@ class _AccidentFormScreenState extends State<AccidentFormScreen> {
                     ),
                     const SizedBox(height: 10),
                     _buildFormField(controller: _expertSignature, label: 'نام کارشناس'),
+                    const SizedBox(height: 8),
+                    ExpertElectronicSignatureField(
+                      controller: _electronicSignatureController,
+                      enabled: _showElectronicSignature,
+                      readOnly: widget.viewOnly,
+                      onChanged: (value) => setState(() => _showElectronicSignature = value),
+                    ),
                     const SizedBox(height: 10),
                   ]),
                   // ============================================================
