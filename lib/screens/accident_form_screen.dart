@@ -109,6 +109,11 @@ class _AccidentFormScreenState extends State<AccidentFormScreen> {
   @override
   void initState() {
     super.initState();
+    if (widget.editData == null) {
+      ExpertLetterheadPreferences.isSignatureEnabled().then((enabled) {
+        if (mounted) setState(() => _showElectronicSignature = enabled);
+      });
+    }
     if (widget.editData != null) {
       setState(() {
         _isEditing = true;
