@@ -72,6 +72,11 @@ class _DamageFormScreenState extends State<DamageFormScreen> {
   @override
   void initState() {
     super.initState();
+    if (widget.editData == null) {
+      ExpertLetterheadPreferences.isSignatureEnabled().then((enabled) {
+        if (mounted) setState(() => _showElectronicSignature = enabled);
+      });
+    }
     _checkEditData();
   }
 
