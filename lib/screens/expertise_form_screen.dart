@@ -68,6 +68,11 @@ class _ExpertiseFormScreenState extends State<ExpertiseFormScreen> {
   @override
   void initState() {
     super.initState();
+    if (widget.editData == null) {
+      ExpertLetterheadPreferences.isSignatureEnabled().then((enabled) {
+        if (mounted) setState(() => _showElectronicSignature = enabled);
+      });
+    }
     if (widget.editData != null) {
       setState(() {
         _isEditing = true;
