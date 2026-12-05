@@ -18,6 +18,7 @@ class ExpertLetterheadPreferences {
       'name': prefs.getString(_nameKey) ?? '',
       'license': prefs.getString(_licenseKey) ?? '',
       'logo': prefs.getString(_logoKey) ?? 'kj',
+      'signatureEnabled': (prefs.getBool('expert_electronic_signature_enabled') ?? false).toString(),
     };
   }
 
@@ -34,6 +35,16 @@ class ExpertLetterheadPreferences {
   static Future<void> saveLogo(String value) async {
     final prefs = await SharedPreferences.getInstance();
     await prefs.setString(_logoKey, value);
+  }
+
+  static Future<void> saveSignatureEnabled(bool value) async {
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setBool('expert_electronic_signature_enabled', value);
+  }
+
+  static Future<bool> isSignatureEnabled() async {
+    final prefs = await SharedPreferences.getInstance();
+    return prefs.getBool('expert_electronic_signature_enabled') ?? false;
   }
 
   static Future<List<pw.Widget>> pdfHeader({
@@ -216,6 +227,7 @@ class _ExpertLetterheadSettingsCardState extends State<ExpertLetterheadSettingsC
   final _license = TextEditingController();
   String _logo = 'kj';
   bool _loaded = false;
+  bool _signatureEnabled = false;
 
   @override
   void initState() {
@@ -230,6 +242,7 @@ class _ExpertLetterheadSettingsCardState extends State<ExpertLetterheadSettingsC
     _license.text = values['license']!;
     setState(() {
       _logo = values['logo']!;
+      _signatureEnabled = values['signatureEnabled'] == 'true';
       _loaded = true;
     });
   }
@@ -267,6 +280,20 @@ class _ExpertLetterheadSettingsCardState extends State<ExpertLetterheadSettingsC
               textDirection: TextDirection.rtl,
               decoration: const InputDecoration(labelText: 'شماره پروانه کارشناسی'),
               onChanged: ExpertLetterheadPreferences.saveLicense,
+            ),
+            const SizedBox(height: 8),
+            SwitchListTile(
+              contentPadding: EdgeInsets.zero,
+              title: const Text('فعال‌بودن پیش‌فرض امضای الکترونیکی در فرم‌های جدید',
+                style: TextStyle(fontFamily: 'Peyda', fontSize: 12, fontWeight: FontWeight.w700)),
+              subtitle: const Text('در هر فرم می‌توانید این گزینه را جداگانه خاموش یا روشن کنید.',
+                style: TextStyle(fontFamily: 'Peyda', fontSize: 10)),
+              value: _signatureEnabled,
+              activeColor: Theme.of(context).colorScheme.primary,
+              onChanged: (value) async {
+                setState(() => _signatureEnabled = value);
+                await ExpertLetterheadPreferences.saveSignatureEnabled(value);
+              },
             ),
             const SizedBox(height: 12),
             const Text('لوگوی سربرگ', textDirection: TextDirection.rtl,
