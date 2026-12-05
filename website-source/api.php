@@ -608,6 +608,17 @@ if ($action === 'get_wallet') {
         $check = $db->query("SHOW COLUMNS FROM wallet_transactions LIKE " . $db->quote($column));
         if ($check->rowCount() === 0) $db->exec($sql);
     }
+    // کد پیگیری شش‌رقمی برای تراکنش‌های قدیمی فاقد کد
+    $missingCodes = $db->prepare("SELECT id FROM wallet_transactions WHERE tracking_code IS NULL OR tracking_code = ''");
+    $missingCodes->execute();
+    foreach ($missingCodes->fetchAll(PDO::FETCH_COLUMN) as $transactionId) {
+        do {
+            $code = (string) random_int(100000, 999999);
+            $exists = $db->prepare("SELECT 1 FROM wallet_transactions WHERE tracking_code = :code LIMIT 1");
+            $exists->execute([':code' => $code]);
+        } while ($exists->fetchColumn());
+        $db->prepare("UPDATE wallet_transactions SET tracking_code = :code WHERE id = :id AND (tracking_code IS NULL OR tracking_code = '')")->execute([':code' => $code, ':id' => $transactionId]);
+    }
     $stmt = $db->prepare("SELECT id, amount, type, status, created_at, mobile, tracking_code FROM wallet_transactions WHERE user_id = :user_id ORDER BY id DESC LIMIT 100");
     $stmt->execute([':user_id' => $userId]);
     echo json_encode(['success' => true, 'balance' => $balance, 'transactions' => $stmt->fetchAll(PDO::FETCH_ASSOC)]);
@@ -638,11 +649,22 @@ if ($action === 'submit_wallet_charge') {
 }
 
 if ($action === 'delete_wallet_transaction') {
-    $id = intval($_POST['id'] ?? 0);
-    if ($id <= 0) { echo json_encode(['success' => false, 'message' => 'شناسه تراکنش نامعتبر است']); exit; }
-    $stmt = $db->prepare("DELETE FROM wallet_transactions WHERE id = :id AND user_id = :user_id");
-    $stmt->execute([':id' => $id, ':user_id' => $userId]);
-    echo json_encode(['success' => $stmt->rowCount() > 0, 'message' => $stmt->rowCount() > 0 ? 'سابقه تراکنش حذف شد' : 'تراکنش یافت نشد']);
+    // پشتیبانی از فرم POST و بدنه JSON برای سازگاری با نسخه‌های مختلف اپ.
+    $payload = json_decode(file_get_contents('php://input'), true);
+    $id = intval($_POST['id'] ?? ($payload['id'] ?? $_GET['id'] ?? 0));
+    if (!$userId || $id <= 0) {
+        echo json_encode(['success' => false, 'message' => 'شناسه تراکنش نامعتبر است یا نشست کاربر منقضی شده است']);
+        exit;
+    }
+    try {
+        $stmt = $db->prepare("DELETE FROM wallet_transactions WHERE id = :id AND user_id = :user_id");
+        $stmt->execute([':id' => $id, ':user_id' => $userId]);
+        $deleted = $stmt->rowCount() > 0;
+        echo json_encode(['success' => $deleted, 'message' => $deleted ? 'سابقه تراکنش حذف شد' : 'تراکنش یافت نشد یا قبلاً حذف شده است']);
+    } catch (Throwable $e) {
+        error_log('delete_wallet_transaction: ' . $e->getMessage());
+        echo json_encode(['success' => false, 'message' => 'خطا در حذف سابقه تراکنش']);
+    }
     exit;
 }
 
