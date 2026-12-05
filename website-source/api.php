@@ -2127,21 +2127,33 @@ if ($action === 'save_sale_contract') {
         }
     }
     
+    // تصاویر در مبایعه‌نامه اختیاری هستند؛ نبودن یا خالی بودن آن‌ها خطا نیست.
     $images = $data['images'] ?? [];
+    if ($images === null) $images = [];
     if (!is_array($images)) { echo json_encode(['success' => false, 'message' => 'آرایه تصاویر نامعتبر است']); exit; }
     if (count($images) > 5) { echo json_encode(['success' => false, 'message' => 'حداکثر پنج تصویر مجاز است']); exit; }
-    
+
     foreach ($images as $idx => $image) {
-        if (!is_string($image)) {
-            echo json_encode(['success' => false, 'message' => "تصویر شماره " . ($idx+1) . " نامعتبر است"]); exit;
+        if (!is_string($image) || trim($image) === '') {
+            echo json_encode(['success' => false, 'message' => "داده تصویر شماره " . ($idx+1) . " نامعتبر است"]); exit;
         }
-        $cleanImage = preg_replace('#^data:image/[^;]+;base64,#', '', $image);
-        $decodedSize = strlen(base64_decode($cleanImage));
+
+        // Flutter currently sends raw Base64; older clients may send a data-URI.
+        $cleanImage = preg_replace('#^data:image/[^;]+;base64,#i', '', trim($image));
+        $decodedImage = base64_decode($cleanImage, true);
+        if ($decodedImage === false || $decodedImage === '') {
+            echo json_encode(['success' => false, 'message' => "محتوای تصویر شماره " . ($idx+1) . " معتبر نیست"]); exit;
+        }
+
+        $decodedSize = strlen($decodedImage);
         if ($decodedSize > 300000) {
             echo json_encode(['success' => false, 'message' => "حجم تصویر شماره " . ($idx+1) . " بیش از حد مجاز است (" . round($decodedSize/1024) . "KB)"]); exit;
         }
-        if (!preg_match('#^data:image/(jpeg|jpg|png|webp);base64,#i', $image)) {
-            echo json_encode(['success' => false, 'message' => "فرمت تصویر شماره " . ($idx+1) . " نامعتبر است"]); exit;
+
+        $imageInfo = @getimagesizefromstring($decodedImage);
+        $allowedMimes = ['image/jpeg', 'image/png', 'image/webp'];
+        if ($imageInfo === false || !in_array($imageInfo['mime'] ?? '', $allowedMimes, true)) {
+            echo json_encode(['success' => false, 'message' => "محتوای تصویر شماره " . ($idx+1) . " معتبر نیست"]); exit;
         }
     }
     
