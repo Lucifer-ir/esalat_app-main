@@ -119,7 +119,8 @@ class _ContractScreenState extends State<ContractScreen> {
   @override
   void initState() {
     super.initState();
-    _contractPaid = widget.initialData != null || widget.serverId != null;
+    _contractPaid = false;
+    _fetchWalletBalance().then((_) { if (mounted) setState(() {}); });
     for (final group in _groups) {
       for (final (id, label, _) in group.$2) {
         _fields[id] = TextEditingController();
@@ -466,6 +467,7 @@ class _ContractScreenState extends State<ContractScreen> {
       final data = jsonDecode(response.body);
       if (data is Map && data['success'] == true) {
         _walletBalance = int.tryParse(data['balance']?.toString() ?? '0') ?? 0;
+        _contractFee = int.tryParse(data['sale_contract_price']?.toString() ?? '0') ?? 0;
       }
     } catch (e) {
       _logError('_fetchWalletBalance failed', e, StackTrace.current);
@@ -757,7 +759,7 @@ class _ContractScreenState extends State<ContractScreen> {
 
 
   int _currentStep = 0;
-  static const int _contractFee = 200000;
+  int _contractFee = 0;
   static const _stepTitles = <String>[
     'فروشنده','خریدار','وسیله نقلیه','ثمن معامله','اسناد و توافقات',
     'پیوست تصاویر','قوانین','شهود','توضیحات','پرداخت هزینه','پیش‌نمایش','امضا',
