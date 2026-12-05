@@ -621,7 +621,7 @@ if ($action === 'get_wallet') {
     }
     $stmt = $db->prepare("SELECT id, amount, type, status, created_at, mobile, tracking_code FROM wallet_transactions WHERE user_id = :user_id ORDER BY id DESC LIMIT 100");
     $stmt->execute([':user_id' => $userId]);
-    echo json_encode(['success' => true, 'balance' => $balance, 'transactions' => $stmt->fetchAll(PDO::FETCH_ASSOC)]);
+    echo json_encode(['success' => true, 'balance' => $balance, 'sale_contract_price' => (int)getSetting('sale_contract_price', '0'), 'transactions' => $stmt->fetchAll(PDO::FETCH_ASSOC)]);
     exit;
 }
 
@@ -664,6 +664,100 @@ if ($action === 'delete_wallet_transaction') {
     } catch (Throwable $e) {
         error_log('delete_wallet_transaction: ' . $e->getMessage());
         echo json_encode(['success' => false, 'message' => 'خطا در حذف سابقه تراکنش']);
+    }
+    exit;
+}
+
+
+if ($action === 'pay_sale_contract') {
+    $payload = json_decode(file_get_contents('php://input'), true) ?: [];
+    $contractId = intval($payload['id'] ?? $_POST['id'] ?? 0);
+    if (!$userId || $contractId <= 0) {
+        echo json_encode(['success' => false, 'message' => 'شناسه مبایعه‌نامه نامعتبر است یا نشست کاربر منقضی شده است']);
+        exit;
+    }
+
+    $requiredAmount = (int)getSetting('sale_contract_price', '0');
+    if ($requiredAmount <= 0) {
+        echo json_encode(['success' => false, 'code' => 'PRICE_NOT_CONFIGURED', 'message' => 'هزینه ثبت مبایعه‌نامه در پنل مدیریت تنظیم نشده است']);
+        exit;
+    }
+
+    try {
+        $db->exec("CREATE TABLE IF NOT EXISTS wallets (user_id INT PRIMARY KEY, balance BIGINT NOT NULL DEFAULT 0, last_monthly_charge DATETIME NULL, updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP) ENGINE=InnoDB");
+        $db->exec("CREATE TABLE IF NOT EXISTS wallet_transactions (id INT AUTO_INCREMENT PRIMARY KEY, user_id INT NOT NULL, amount BIGINT NOT NULL, type VARCHAR(24) NOT NULL, status VARCHAR(24) NOT NULL DEFAULT 'pending', receipt MEDIUMTEXT NULL, created_at DATETIME NOT NULL, processed_at DATETIME NULL, INDEX(user_id), INDEX(status)) ENGINE=InnoDB");
+        $columns = [
+            'mobile' => "ALTER TABLE wallet_transactions ADD COLUMN mobile VARCHAR(20) NULL",
+            'tracking_code' => "ALTER TABLE wallet_transactions ADD COLUMN tracking_code CHAR(6) NULL"
+        ];
+        foreach ($columns as $column => $sql) {
+            $check = $db->query("SHOW COLUMNS FROM wallet_transactions LIKE " . $db->quote($column));
+            if ($check->rowCount() === 0) $db->exec($sql);
+        }
+        $db->exec("CREATE TABLE IF NOT EXISTS sale_contract_payments (
+            id BIGINT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+            contract_id INT NOT NULL,
+            user_id INT NOT NULL,
+            amount BIGINT NOT NULL,
+            tracking_code CHAR(6) NOT NULL,
+            paid_at DATETIME NOT NULL,
+            UNIQUE KEY uniq_sale_contract_payment (contract_id),
+            INDEX idx_sale_contract_payment_user (user_id)
+        ) ENGINE=InnoDB");
+
+        $db->beginTransaction();
+        $contract = $db->prepare("SELECT id FROM sale_contracts WHERE id = :id AND user_id = :user_id FOR UPDATE");
+        $contract->execute([':id' => $contractId, ':user_id' => $userId]);
+        if (!$contract->fetchColumn()) {
+            $db->rollBack();
+            echo json_encode(['success' => false, 'message' => 'مبایعه‌نامه یافت نشد یا دسترسی ندارید']);
+            exit;
+        }
+
+        $existing = $db->prepare("SELECT amount FROM sale_contract_payments WHERE contract_id = :contract_id AND user_id = :user_id LIMIT 1");
+        $existing->execute([':contract_id' => $contractId, ':user_id' => $userId]);
+        $alreadyPaid = $existing->fetchColumn();
+        if ($alreadyPaid !== false) {
+            $balanceQuery = $db->prepare("SELECT balance FROM wallets WHERE user_id = :user_id");
+            $balanceQuery->execute([':user_id' => $userId]);
+            $currentBalance = (int)($balanceQuery->fetchColumn() ?: 0);
+            $db->commit();
+            echo json_encode(['success' => true, 'already_paid' => true, 'amount' => (int)$alreadyPaid, 'balance' => $currentBalance, 'message' => 'هزینه این مبایعه‌نامه قبلاً پرداخت شده است']);
+            exit;
+        }
+
+        $db->prepare("INSERT IGNORE INTO wallets (user_id, balance) VALUES (:user_id, 0)")->execute([':user_id' => $userId]);
+        $walletQuery = $db->prepare("SELECT balance FROM wallets WHERE user_id = :user_id FOR UPDATE");
+        $walletQuery->execute([':user_id' => $userId]);
+        $balance = (int)$walletQuery->fetchColumn();
+        if ($balance < $requiredAmount) {
+            $db->rollBack();
+            echo json_encode([
+                'success' => false,
+                'code' => 'INSUFFICIENT_BALANCE',
+                'required' => $requiredAmount,
+                'balance' => $balance,
+                'shortage' => $requiredAmount - $balance,
+                'message' => 'موجودی کیف پول برای پرداخت هزینه مبایعه‌نامه کافی نیست'
+            ]);
+            exit;
+        }
+
+        $trackingCode = (string)random_int(100000, 999999);
+        $db->prepare("UPDATE wallets SET balance = balance - :amount WHERE user_id = :user_id")
+           ->execute([':amount' => $requiredAmount, ':user_id' => $userId]);
+        $db->prepare("INSERT INTO sale_contract_payments (contract_id, user_id, amount, tracking_code, paid_at) VALUES (:contract_id, :user_id, :amount, :tracking_code, NOW())")
+           ->execute([':contract_id' => $contractId, ':user_id' => $userId, ':amount' => $requiredAmount, ':tracking_code' => $trackingCode]);
+        $db->prepare("INSERT INTO wallet_transactions (user_id, amount, type, status, mobile, tracking_code, created_at, processed_at) VALUES (:user_id, :amount, 'purchase', 'approved', NULL, :tracking_code, NOW(), NOW())")
+           ->execute([':user_id' => $userId, ':amount' => -$requiredAmount, ':tracking_code' => $trackingCode]);
+        $newBalance = $balance - $requiredAmount;
+        $db->commit();
+
+        echo json_encode(['success' => true, 'amount' => $requiredAmount, 'balance' => $newBalance, 'tracking_code' => $trackingCode, 'message' => 'هزینه ثبت مبایعه‌نامه با موفقیت پرداخت شد']);
+    } catch (Throwable $e) {
+        if ($db->inTransaction()) $db->rollBack();
+        error_log('pay_sale_contract failed: ' . $e->getMessage());
+        echo json_encode(['success' => false, 'message' => 'خطا در پرداخت هزینه مبایعه‌نامه']);
     }
     exit;
 }
