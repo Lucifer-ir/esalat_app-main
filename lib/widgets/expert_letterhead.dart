@@ -167,52 +167,30 @@ class ExpertLetterheadPreferences {
     Uint8List? electronicSignatureBytes,
     bool showElectronicSignature = false,
   }) async {
-    final settings = await load();
     return pw.Align(
       alignment: pw.Alignment.centerLeft,
       child: pw.Column(
         crossAxisAlignment: pw.CrossAxisAlignment.start,
         children: [
-          pw.Text('مهر و امضای کارشناس',
+          pw.Text('امضا و مهر کارشناس',
               style: pw.TextStyle(font: titleFont, fontSize: 10)),
-          pw.SizedBox(height: 8),
+          pw.SizedBox(height: 4),
           pw.Container(
-            width: 130,
-            height: 66,
+            width: 120,
+            height: 54,
             decoration: pw.BoxDecoration(
               border: pw.Border.all(color: PdfColors.grey500, width: .8),
             ),
           ),
-          pw.SizedBox(height: 4),
-          pw.Text(
-            typedSignature != null && typedSignature.trim().isNotEmpty
-                ? typedSignature
-                : settings['name']!,
-            style: pw.TextStyle(font: textFont, fontSize: 9),
-          ),
-          if (showElectronicSignature ||
-              (electronicSignature != null && electronicSignature.trim().isNotEmpty)) ...[
-            pw.SizedBox(height: 8),
-            pw.Text(
-              'امضای الکترونیکی کارشناس (اختیاری)',
-              style: pw.TextStyle(font: titleFont, fontSize: 9),
-              textDirection: pw.TextDirection.rtl,
-            ),
-            pw.SizedBox(height: 4),
-            pw.Container(
-              width: 130,
-              height: 66,
-              decoration: pw.BoxDecoration(border: pw.Border.all(color: PdfColors.grey500, width: .8)),
-              child: electronicSignatureBytes != null && electronicSignatureBytes.isNotEmpty
-                  ? pw.Image(pw.MemoryImage(electronicSignatureBytes), fit: pw.BoxFit.contain)
-                  : pw.SizedBox(),
-            ),
+          if (typedSignature != null && typedSignature.trim().isNotEmpty) ...[
+            pw.SizedBox(height: 3),
+            pw.Text(typedSignature.trim(),
+                style: pw.TextStyle(font: textFont, fontSize: 9)),
           ],
         ],
       ),
     );
-  }
-}
+  }}
 
 class ExpertLetterheadSettingsCard extends StatefulWidget {
   const ExpertLetterheadSettingsCard({super.key});
