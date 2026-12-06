@@ -80,6 +80,7 @@ class _AccidentFormScreenState extends State<AccidentFormScreen> {
   final TextEditingController _theory = TextEditingController();
   final TextEditingController _expertSignature = TextEditingController();
   final TextEditingController _expertField = TextEditingController();
+  final TextEditingController _expertLicense = TextEditingController();
   bool _showElectronicSignature = false;
   final SignatureController _electronicSignatureController = SignatureController(penStrokeWidth: 2, penColor: Colors.black, exportBackgroundColor: Colors.white);
 
@@ -132,6 +133,7 @@ class _AccidentFormScreenState extends State<AccidentFormScreen> {
         _theory.text = widget.editData!['theory'] ?? '';
         _expertSignature.text = widget.editData!['expert_signature'] ?? '';
         _expertField.text = widget.editData!['expert_field'] ?? '';
+        _expertLicense.text = widget.editData!['expert_license'] ?? '';
         _showElectronicSignature = ['1', 'true', 'yes'].contains((widget.editData!['expert_electronic_signature'] ?? '').toString().toLowerCase());
         
         // ============================================================
@@ -213,6 +215,7 @@ class _AccidentFormScreenState extends State<AccidentFormScreen> {
     _theory.dispose();
     _expertSignature.dispose();
     _expertField.dispose();
+    _expertLicense.dispose();
     _electronicSignatureController.dispose();
     super.dispose();
   }
@@ -254,6 +257,9 @@ class _AccidentFormScreenState extends State<AccidentFormScreen> {
       reportTitle: 'کارشناسی تصادفات',
       logoSelection: _selectedLogo,
       expertTitle: _expertTitle,
+      expertName: _expertSignature.text,
+      expertField: _expertField.text,
+      expertLicense: _expertLicense.text,
       textFont: peydaFont,
       titleFont: titrFont,
     );
@@ -309,9 +315,7 @@ class _AccidentFormScreenState extends State<AccidentFormScreen> {
         build: (pw.Context context) => [
                   ...letterheadWidgets,
 
-                  pw.SizedBox(height: 16),
-                  
-                  pw.SizedBox(height: 12),
+                  pw.SizedBox(height: 4),
                   
                   pw.Text(
                     'سلام علیکم:',
@@ -323,7 +327,7 @@ class _AccidentFormScreenState extends State<AccidentFormScreen> {
                       fontWeight: pw.FontWeight.bold,
                     )
                   ),
-                  pw.SizedBox(height: 4),
+                  pw.SizedBox(height: 2),
                   pw.Container(
                     padding: const pw.EdgeInsets.all(8),
                     decoration: pw.BoxDecoration(
@@ -700,6 +704,7 @@ class _AccidentFormScreenState extends State<AccidentFormScreen> {
       'theory': _theory.text,
       'expert_signature': _expertSignature.text,
       'expert_field': _expertField.text,
+      'expert_license': _expertLicense.text,
       'expert_electronic_signature': electronicSignatureBytes != null && electronicSignatureBytes.isNotEmpty ? '1' : '0',
       // ============================================================
       // اضافه شدن expert_title به داده‌های ارسالی
@@ -893,6 +898,10 @@ class _AccidentFormScreenState extends State<AccidentFormScreen> {
                   _buildCard('اطلاعات پرونده', [
                     _buildFormField(controller: _caseNumber, label: 'شماره پرونده'),
                     _buildFormField(controller: _attachment, label: 'پیوست'),
+                    const SizedBox(height: 8),
+                    _buildFormField(controller: _expertSignature, label: 'نام کارشناس'),
+                    _buildFormField(controller: _expertField, label: 'رشته کارشناس'),
+                    _buildFormField(controller: _expertLicense, label: 'شماره پروانه'),
                     Row(textDirection: TextDirection.rtl, children: [
                       const Text('تاریخ: ', style: TextStyle(fontFamily: 'Peyda', fontSize: 13, fontWeight: FontWeight.w500)),
                       SizedBox(width: 50, child: TextField(textAlign: TextAlign.center, keyboardType: TextInputType.number, style: const TextStyle(fontFamily: 'Peyda', fontSize: 13), decoration: const InputDecoration(hintText: 'سال', hintStyle: TextStyle(fontFamily: 'Peyda', fontSize: 12), border: OutlineInputBorder(borderRadius: BorderRadius.all(Radius.circular(8))), contentPadding: EdgeInsets.symmetric(vertical: 8)), onChanged: (v) => _year = int.tryParse(v) ?? 1403)),
@@ -959,8 +968,6 @@ class _AccidentFormScreenState extends State<AccidentFormScreen> {
                       ),
                     ),
                     const SizedBox(height: 10),
-                    _buildFormField(controller: _expertSignature, label: 'نام کارشناس'),
-                    _buildFormField(controller: _expertField, label: 'رشته کارشناسی'),
                     const SizedBox(height: 8),
                     ExpertElectronicSignatureField(
                       controller: _electronicSignatureController,
