@@ -923,7 +923,7 @@ class _WalletScreenState extends State<WalletScreen> {
     final jalali = date == null ? null : Jalali.fromDateTime(date);
     final dateText = jalali == null ? _formatDate(transaction.date) : '${jalali.year}/${jalali.month.toString().padLeft(2, '0')}/${jalali.day.toString().padLeft(2, '0')}';
     final statusText = transaction.status == 'approved' ? 'تأیید شده' : transaction.status == 'pending' ? 'در انتظار تایید' : 'رد شده';
-    final details = 'شارژ کیف پول،$timeText،$dateText،$statusText،${transaction.mobile.isEmpty ? '—' : transaction.mobile}،${transaction.trackingCode.isEmpty ? '—' : transaction.trackingCode}';
+    final details = 'مبلغ: ${_formatAmount(transaction.amount.abs())} تومان\nتاریخ: $dateText\nساعت: $timeText\nشماره موبایل: ${transaction.mobile.isEmpty ? '—' : transaction.mobile}\nکد پیگیری: ${transaction.trackingCode.isEmpty ? '—' : transaction.trackingCode}\nوضعیت: $statusText';
     await Share.share(details, subject: 'سوابق تراکنش کیف پول');
   }
 

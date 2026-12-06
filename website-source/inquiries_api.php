@@ -118,7 +118,7 @@ function handle_inquiries_api(PDO $db, string $action, int $userId, bool $isAdmi
   $db->beginTransaction();
   try{
    if($provider['ok']){
-    $status=(empty($provider['data']['response']))?'empty':'success';
+    $status=($serviceId==='periodic_service' || !empty($provider['data']['response']))?'success':'empty';
     $db->prepare('UPDATE inquiry_archive SET status=?,provider_reference=?,result_data=?,completed_at=NOW() WHERE id=? AND user_id=?')->execute([$status,$provider['data']['reference_id']??null,json_encode($provider['data']??[],JSON_UNESCAPED_UNICODE),$archiveId,$userId]);
     $db->commit();
     inquiry_json(['success'=>true,'message'=>$provider['message']??'استعلام انجام شد','balance'=>$balance-$price,'charged_amount'=>$price,'archive_id'=>$archiveId,'result'=>$provider['data']??[],'status'=>$status,'provider'=>'NovinOne']);
