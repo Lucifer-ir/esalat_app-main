@@ -45,11 +45,13 @@ function inquiry_validate(string $id,array $input,array $fields): ?string {
   }
   if (trim((string)$value) === '') return 'تکمیل همه فیلدهای ضروری الزامی است.';
  }
- if(isset($input['national_code']) && !preg_match('/^\d{10}$/',(string)$input['national_code'])) return 'کد ملی باید ۱۰ رقم باشد.';
- if(isset($input['mobile']) && !preg_match('/^09\d{9}$/',(string)$input['mobile'])) return 'شماره موبایل معتبر نیست.';
- if(isset($input['card_number']) && !preg_match('/^\d{16}$/',(string)$input['card_number'])) return 'شماره کارت باید ۱۶ رقم باشد.';
- if(isset($input['iban']) && !preg_match('/^(IR)?\d{24}$/i',(string)$input['iban'])) return 'شماره شبا معتبر نیست.';
- if(isset($input['sayad_id']) && !preg_match('/^\d{16}$/',(string)$input['sayad_id'])) return 'شناسه صیادی باید ۱۶ رقم باشد.';
+ if(isset($input['national_code']) && !preg_match('/^\d{10}$/',novinone_ascii_digits((string)$input['national_code']))) return 'کد ملی باید ۱۰ رقم باشد.';
+ if(isset($input['license_number']) && !preg_match('/^\d{10}$/',novinone_ascii_digits((string)$input['license_number']))) return 'شماره گواهینامه باید ۱۰ رقم باشد.';
+ if(in_array($id,['vehicle_fines','third_party_history'],true) && !novinone_car_plate_parts($input)) return 'فرمت پلاک خودرو معتبر نیست؛ اجزای پلاک را بررسی کنید.';
+ if(isset($input['mobile']) && !preg_match('/^09\d{9}$/',novinone_ascii_digits((string)$input['mobile']))) return 'شماره موبایل معتبر نیست.';
+ if(isset($input['card_number']) && !preg_match('/^\d{16}$/',novinone_ascii_digits((string)$input['card_number']))) return 'شماره کارت باید ۱۶ رقم باشد.';
+ if(isset($input['iban']) && !preg_match('/^(IR)?\d{24}$/i',novinone_ascii_digits((string)$input['iban']))) return 'شماره شبا معتبر نیست.';
+ if(isset($input['sayad_id']) && !preg_match('/^\d{16}$/',novinone_ascii_digits((string)$input['sayad_id']))) return 'شناسه صیادی باید ۱۶ رقم باشد.';
  return null;
 }
 function handle_inquiries_api(PDO $db, string $action, int $userId, bool $isAdmin): void {
