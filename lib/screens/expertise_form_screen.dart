@@ -50,6 +50,7 @@ class _ExpertiseFormScreenState extends State<ExpertiseFormScreen> {
   final TextEditingController _model = TextEditingController();
   final TextEditingController _expertSignature = TextEditingController();
   final TextEditingController _expertField = TextEditingController();
+  final TextEditingController _expertLicense = TextEditingController();
   bool _showElectronicSignature = false;
   final SignatureController _electronicSignatureController = SignatureController(penStrokeWidth: 2, penColor: Colors.black, exportBackgroundColor: Colors.white);
 
@@ -87,6 +88,7 @@ class _ExpertiseFormScreenState extends State<ExpertiseFormScreen> {
         _opinion.text = widget.editData!['opinion_text'] ?? _opinion.text;
         _expertSignature.text = widget.editData!['expert_signature'] ?? '';
         _expertField.text = widget.editData!['expert_field'] ?? '';
+        _expertLicense.text = widget.editData!['expert_license'] ?? '';
         _showElectronicSignature = ['1', 'true', 'yes'].contains((widget.editData!['expert_electronic_signature'] ?? '').toString().toLowerCase());
         
         _expertTitle = widget.editData!['expert_title'] == 'کارشناس عالی تصادفات و امور فنی' ? 'کارشناس رسمی قوه قضائیه' : (widget.editData!['expert_title'] ?? 'کارشناس رسمی دادگستری');
@@ -115,7 +117,9 @@ class _ExpertiseFormScreenState extends State<ExpertiseFormScreen> {
 
   @override
   void dispose() {
+    _expertSignature.dispose();
     _expertField.dispose();
+    _expertLicense.dispose();
     _electronicSignatureController.dispose();
     super.dispose();
   }
@@ -153,6 +157,9 @@ class _ExpertiseFormScreenState extends State<ExpertiseFormScreen> {
       reportTitle: 'تعیین اصالت',
       logoSelection: _selectedLogo,
       expertTitle: _expertTitle,
+      expertName: _expertSignature.text,
+      expertField: _expertField.text,
+      expertLicense: _expertLicense.text,
       textFont: peydaFont,
       titleFont: titrFont,
     );
@@ -208,7 +215,7 @@ class _ExpertiseFormScreenState extends State<ExpertiseFormScreen> {
         build: (pw.Context context) => [
                   ...letterheadWidgets,
 
-                  pw.SizedBox(height: 12),
+                  pw.SizedBox(height: 4),
                   
                   pw.Text(
                     'سلام علیکم:',
@@ -220,7 +227,7 @@ class _ExpertiseFormScreenState extends State<ExpertiseFormScreen> {
                       fontWeight: pw.FontWeight.bold,
                     )
                   ),
-                  pw.SizedBox(height: 4),
+                  pw.SizedBox(height: 2),
                   pw.Container(
                     padding: const pw.EdgeInsets.all(8),
                     decoration: pw.BoxDecoration(
@@ -354,6 +361,7 @@ class _ExpertiseFormScreenState extends State<ExpertiseFormScreen> {
       'opinion_text': _opinion.text,
       'expert_signature': _expertSignature.text,
       'expert_field': _expertField.text,
+      'expert_license': _expertLicense.text,
       'expert_electronic_signature': electronicSignatureBytes != null && electronicSignatureBytes.isNotEmpty ? '1' : '0',
       'expert_title': _expertTitle,
       'letterhead_logo': _selectedLogo,
@@ -580,6 +588,10 @@ class _ExpertiseFormScreenState extends State<ExpertiseFormScreen> {
                       const SizedBox(width: 10),
                       Expanded(child: _buildFormField(controller: _attachment, label: 'پیوست')),
                     ]),
+                    const SizedBox(height: 8),
+                    _buildFormField(controller: _expertSignature, label: 'نام کارشناس'),
+                    _buildFormField(controller: _expertField, label: 'رشته کارشناس'),
+                    _buildFormField(controller: _expertLicense, label: 'شماره پروانه'),
                     const SizedBox(height: 10),
                     Row(
                       textDirection: TextDirection.rtl,
@@ -665,8 +677,6 @@ class _ExpertiseFormScreenState extends State<ExpertiseFormScreen> {
                       ),
                     ),
                     const SizedBox(height: 10),
-                    _buildFormField(controller: _expertSignature, label: 'نام کارشناس'),
-                    _buildFormField(controller: _expertField, label: 'رشته کارشناسی'),
                     const SizedBox(height: 8),
                     ExpertElectronicSignatureField(
                       controller: _electronicSignatureController,
