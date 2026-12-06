@@ -568,20 +568,24 @@ class _ColorInspectionScreenState extends State<ColorInspectionScreen> {
                 ),
               ),
 
-              if (customerSignature.isNotEmpty || _showElectronicSignature)
-                pw.Row(
-                  mainAxisSize: pw.MainAxisSize.min,
-                  children: [
-                    if (customerSignature.isNotEmpty)
-                      _signaturePdfBox(
-                          'customer', 'امضای مشتری', signatureData, font, fontBold),
-                    if (customerSignature.isNotEmpty && _showElectronicSignature)
-                      pw.SizedBox(width: 8),
-                    if (_showElectronicSignature)
-                      _signaturePdfBox(
-                          'expert', 'امضای کارشناس', signatureData, font, fontBold),
-                  ],
-                ),
+              pw.Row(
+                mainAxisSize: pw.MainAxisSize.min,
+                children: [
+                  if (customerSignature.isNotEmpty)
+                    _signaturePdfBox(
+                        'customer', 'امضای مشتری', signatureData, font, fontBold),
+                  if (customerSignature.isNotEmpty)
+                    pw.SizedBox(width: 8),
+                  if (_showElectronicSignature)
+                    _signaturePdfBox(
+                        'expert', 'امضای کارشناس', signatureData, font, fontBold)
+                  else
+                    pw.Text(
+                      'امضای کارشناس',
+                      style: pw.TextStyle(font: fontBold, fontSize: 8.5),
+                    ),
+                ],
+              ),
 
               pw.SizedBox(height: 6),
 
