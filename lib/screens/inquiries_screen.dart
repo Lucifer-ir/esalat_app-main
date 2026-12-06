@@ -82,9 +82,9 @@ class _InquiriesScreenState extends State<InquiriesScreen>{
   var year = parts.length == 3 ? int.tryParse(parts[0]) ?? now.year - 25 : now.year - 25;
   var month = parts.length == 3 ? int.tryParse(parts[1]) ?? 1 : 1;
   var day = parts.length == 3 ? int.tryParse(parts[2]) ?? 1 : 1;
-  year = year.clamp(1300, now.year);
-  month = month.clamp(1, 12);
-  day = day.clamp(1, Jalali(year, month, 1).monthLength);
+  year = year.clamp(1300, now.year).toInt();
+  month = month.clamp(1, 12).toInt();
+  day = day.clamp(1, Jalali(year, month, 1).monthLength).toInt();
   final years = List<int>.generate(now.year - 1300 + 1, (i) => now.year - i);
   await showModalBottomSheet<void>(
     context: context,
@@ -97,7 +97,7 @@ class _InquiriesScreenState extends State<InquiriesScreen>{
         final surface = dark ? const Color(0xFF17263A) : Colors.white;
         final muted = dark ? Colors.white70 : const Color(0xFF64748B);
         Widget wheel({required List<int> values, required int selectedValue, required ValueChanged<int> onChanged}) {
-          final selectedIndex = values.indexOf(selectedValue).clamp(0, values.length - 1);
+          final selectedIndex = values.indexOf(selectedValue).clamp(0, values.length - 1).toInt();
           return Expanded(child: CupertinoPicker(
             scrollController: FixedExtentScrollController(initialItem: selectedIndex),
             itemExtent: 42, diameterRatio: 1.25, squeeze: 1.1,
@@ -125,7 +125,7 @@ class _InquiriesScreenState extends State<InquiriesScreen>{
             const SizedBox(height: 6),
             Row(children: [
               wheel(values: List<int>.generate(dayCount, (i) => i + 1), selectedValue: day, onChanged: (v) => setSheetState(() => day = v)),
-              wheel(values: List<int>.generate(12, (i) => i + 1), selectedValue: month, onChanged: (v) => setSheetState(() { month = v; day = day.clamp(1, Jalali(year, month, 1).monthLength); })),
+              wheel(values: List<int>.generate(12, (i) => i + 1), selectedValue: month, onChanged: (v) => setSheetState(() { month = v; day = day.clamp(1, Jalali(year, month, 1).monthLength).toInt(); })),
               wheel(values: years, selectedValue: year, onChanged: (v) => setSheetState(() { year = v; day = day.clamp(1, Jalali(year, month, 1).monthLength); })),
             ]),
           ]),
