@@ -121,15 +121,7 @@ class ExpertLetterheadPreferences {
                 children: [
                   if (headerName.isNotEmpty)
                     pw.Text(
-                      'نام کارشناس: ' + headerName,
-                      style: pw.TextStyle(font: textFont, fontSize: 9),
-                      textDirection: pw.TextDirection.rtl,
-                      textAlign: pw.TextAlign.right,
-                      maxLines: 2,
-                    ),
-                  if (headerField.isNotEmpty)
-                    pw.Text(
-                      'رشته کارشناس: ' + headerField,
+                      headerName,
                       style: pw.TextStyle(font: textFont, fontSize: 9),
                       textDirection: pw.TextDirection.rtl,
                       textAlign: pw.TextAlign.right,
@@ -139,6 +131,14 @@ class ExpertLetterheadPreferences {
                       textDirection: pw.TextDirection.rtl,
                       textAlign: pw.TextAlign.right,
                       style: pw.TextStyle(font: textFont, fontSize: 8.5)),
+                  if (headerField.isNotEmpty)
+                    pw.Text(
+                      'رشته: ' + headerField,
+                      style: pw.TextStyle(font: textFont, fontSize: 9),
+                      textDirection: pw.TextDirection.rtl,
+                      textAlign: pw.TextAlign.right,
+                      maxLines: 2,
+                    ),
                   if (headerLicense.isNotEmpty)
                     pw.Text(
                       'شماره پروانه: ' + headerLicense,
@@ -168,7 +168,7 @@ class ExpertLetterheadPreferences {
       pw.SizedBox(height: 8),
       pw.Align(
         alignment: pw.Alignment.centerRight,
-        child: pw.Text(reportTitle,
+        child: pw.Text(reportTitle.trim().startsWith('کارشناسی ') ? reportTitle.trim() : 'کارشناسی ${reportTitle.trim()}',
             textDirection: pw.TextDirection.rtl,
             textAlign: pw.TextAlign.right,
             style: pw.TextStyle(font: titleFont, fontSize: 12)),

@@ -270,16 +270,20 @@ class _ColorInspectionScreenState extends State<ColorInspectionScreen> {
                         pw.Expanded(
                           child: pw.Column(
                             children: [
-                              pw.Text('کارشناس و تشخیص رنگ خودرو',
+                              pw.Text('کارشناسی تشخیص رنگ خودرو',
                                 style: pw.TextStyle(font: fontBold, fontSize: 14, color: PdfColors.white),
                                 textAlign: pw.TextAlign.center),
                               pw.SizedBox(height: 6),
                               pw.Text(
-                                'نام کارشناس: ${record['expertName']?.toString() ?? '---'}',
+                                record['expertName']?.toString().trim().isNotEmpty == true ? record['expertName'].toString().trim() : '---',
                                 style: pw.TextStyle(font: font, fontSize: 8.5, color: PdfColors.white),
                               ),
                               pw.Text(
-                                'رشته کارشناس: ${record['expertField']?.toString() ?? '---'}',
+                                'کارشناس رسمی دادگستری',
+                                style: pw.TextStyle(font: font, fontSize: 8.5, color: PdfColors.white),
+                              ),
+                              pw.Text(
+                                'رشته: ${record['expertField']?.toString() ?? '---'}',
                                 style: pw.TextStyle(font: font, fontSize: 8.5, color: PdfColors.white),
                               ),
                               pw.Text(
