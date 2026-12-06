@@ -622,14 +622,6 @@ class _AccidentFormScreenState extends State<AccidentFormScreen> {
                           color: PdfColors.grey600,
                         )
                       ),
-                      pw.Text(
-                        'نسخه چاپی',
-                        style: pw.TextStyle(
-                          font: peydaFont,
-                          fontSize: 8,
-                          color: PdfColors.grey600,
-                        )
-                      ),
                     ]
                   ),
         ].map((widget) => pw.Container(
