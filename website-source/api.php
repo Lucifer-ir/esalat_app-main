@@ -2172,6 +2172,7 @@ if ($action === 'save_damage') {
                 ':case_number' => $data['case_number'], ':report_date' => $data['report_date'],
                 ':attachment' => $data['attachment'], ':report_text' => $data['report_text'],
                 ':opinion_text' => $data['opinion_text'], ':expert_signature' => $data['expert_signature'], ':expert_field' => $data['expert_field'] ?? '',
+                ':expert_license' => $data['expert_license'] ?? '',
                 ':expert_electronic_signature' => $data['expert_electronic_signature'] ?? '0',
                 ':expert_title' => $data['expert_title'],
                 ':vehicle_type' => $data['vehicle_type'], ':vehicle_system' => $data['vehicle_system'],
