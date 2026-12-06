@@ -77,7 +77,7 @@ class _InquiriesScreenState extends State<InquiriesScreen>{
 
  Future<void> _pickJalaliBirthDate(String key) async {
   final controller = fields.putIfAbsent(key, () => TextEditingController());
-  final parts = _englishDigits(controller.text).split(RegExp(r'[/\\-]'));
+  final parts = _englishDigits(controller.text).replaceAll('-', '/').split('/');
   final now = Jalali.now();
   var year = parts.length == 3 ? int.tryParse(parts[0]) ?? now.year - 25 : now.year - 25;
   var month = parts.length == 3 ? int.tryParse(parts[1]) ?? 1 : 1;
