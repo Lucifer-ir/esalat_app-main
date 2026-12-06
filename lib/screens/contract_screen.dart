@@ -613,9 +613,12 @@ class _ContractScreenState extends State<ContractScreen> {
     try {
       // همان ترتیب و داده‌های فرم فعلی حفظ شده است؛ فقط رندر PDF تغییر کرده.
       final rows = <List<String>>[];
+      final hasWitness2 = ['witness2Name', 'witness2NationalId', 'witness2Phone']
+          .any((id) => (row[id] ?? '').toString().trim().isNotEmpty);
       for (final group in _groups) {
         rows.add([group.$1, '']);
         for (final (id, label, _) in group.$2) {
+          if (!hasWitness2 && id.startsWith('witness2')) continue;
           final rawValue = row[id]?.toString() ?? '';
           final value = _isJalaliDateField(id) && rawValue.trim().isNotEmpty
               ? _normalizeJalaliDate(rawValue)
@@ -626,9 +629,6 @@ class _ContractScreenState extends State<ContractScreen> {
 
       final fontData = await rootBundle.load('assets/fonts/Peyda-Regular.ttf');
       final fontBytes = fontData.buffer.asUint8List();
-      final logoData = await rootBundle.load('assets/vokala.png');
-      final logoBytes = logoData.buffer.asUint8List();
-
       final signatures = _safeSignatures(row);
       final sigBytes = <String, Uint8List>{};
       for (final key in ['seller', 'buyer', 'witness1', 'witness2']) {
@@ -662,7 +662,6 @@ class _ContractScreenState extends State<ContractScreen> {
           contractTime: contractTime,
           dateText: dateText,
           images: imageBytes,
-          logoBytes: logoBytes,
         ),
       );
 
@@ -1642,8 +1641,6 @@ class _PdfInput {
   final String contractTime;
   final String dateText;
   final List<Uint8List> images;
-  final Uint8List logoBytes;
-
   const _PdfInput({
     required this.rows,
     required this.fontBytes,
@@ -1652,7 +1649,6 @@ class _PdfInput {
     required this.contractTime,
     required this.dateText,
     required this.images,
-    required this.logoBytes,
   });
 }
 
@@ -1727,7 +1723,6 @@ Future<Uint8List> _buildContractPdf(_PdfInput input) async {
       contractNumber: input.contractNumber,
       contractTime: input.contractTime,
       dateText: input.dateText,
-      logo: pw.MemoryImage(input.logoBytes),
     ),
     pw.SizedBox(height: 4),
   ];
@@ -1742,16 +1737,18 @@ Future<Uint8List> _buildContractPdf(_PdfInput input) async {
       subTitleStyle: subTitleStyle,
       extraClauses: section.title.contains('ماده پنج') ? extraClauses : null,
     ));
-    if (section.title.contains('ماده دو') && documentImages.isNotEmpty) {
-      content.add(pw.SizedBox(height: 3));
-      content.add(_buildDocumentImages(font: font, images: documentImages));
-    }
     content.add(pw.SizedBox(height: 3));
   }
+
+  final hasWitness2 = input.rows.any((row) =>
+      row.length >= 2 &&
+      const {'نام شاهد دوم', 'کد ملی شاهد دوم', 'تلفن شاهد دوم'}.contains(row[0]) &&
+      row[1].trim().isNotEmpty);
 
   content.add(_buildSignatures(
     font: font,
     signatures: signatureImages,
+    hasWitness2: hasWitness2,
   ));
 
   doc.addPage(
@@ -1802,7 +1799,6 @@ pw.Widget _buildPrintHeader({
   required String contractNumber,
   required String contractTime,
   required String dateText,
-  required pw.MemoryImage logo,
 }) {
   final small = pw.TextStyle(
     font: font,
@@ -1859,9 +1855,6 @@ pw.Widget _buildPrintHeader({
           child: box(
             'ساعت تنظیم: ${contractTime.trim().isEmpty ? '—' : contractTime.trim()}',
           ),
-        ),
-        pw.Positioned(top: 0, left: 0, right: 0,
-          child: pw.Center(child: pw.Image(logo, width: 30, height: 30, fit: pw.BoxFit.contain)),
         ),
         pw.Center(
           child: pw.Padding(
@@ -2241,13 +2234,17 @@ pw.Widget _buildDocumentImages({
 pw.Widget _buildSignatures({
   required pw.Font font,
   required Map<String, pw.MemoryImage> signatures,
+  required bool hasWitness2,
 }) {
   const labels = <String, String>{
-    'seller': 'فروشنده',
-    'buyer': 'خریدار',
-    'witness1': 'شاهد ۱',
     'witness2': 'شاهد ۲',
+    'witness1': 'شاهد ۱',
+    'buyer': 'خریدار',
+    'seller': 'فروشنده',
   };
+  final signatureKeys = labels.keys.where(
+    (key) => hasWitness2 || key != 'witness2',
+  ).toList();
 
   return pw.Column(
     crossAxisAlignment: pw.CrossAxisAlignment.stretch,
@@ -2275,16 +2272,14 @@ pw.Widget _buildSignatures({
       ),
       pw.SizedBox(height: 3),
       pw.Table(
-        columnWidths: const {
-          0: pw.FlexColumnWidth(1),
-          1: pw.FlexColumnWidth(1),
-          2: pw.FlexColumnWidth(1),
-          3: pw.FlexColumnWidth(1),
+        columnWidths: {
+          for (var i = 0; i < signatureKeys.length; i++)
+            i: const pw.FlexColumnWidth(1),
         },
         children: [
           pw.TableRow(
             children: [
-              for (final key in labels.keys)
+              for (final key in signatureKeys)
                 pw.Container(
                   margin: const pw.EdgeInsets.symmetric(horizontal: 1),
                   padding: const pw.EdgeInsets.all(2),
