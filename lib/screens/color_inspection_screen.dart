@@ -584,25 +584,18 @@ class _ColorInspectionScreenState extends State<ColorInspectionScreen> {
               ),
 
               if (customerSignature.isNotEmpty || _showElectronicSignature)
-                pw.Container(
-                  padding: const pw.EdgeInsets.all(6),
-                  decoration: pw.BoxDecoration(
-                    border: pw.Border.all(color: PdfColors.grey400, width: 0.5),
-                    borderRadius: pw.BorderRadius.circular(5),
-                  ),
-                  child: pw.Row(
-                    mainAxisSize: pw.MainAxisSize.min,
-                    children: [
-                      if (customerSignature.isNotEmpty)
-                        _signaturePdfBox(
-                            'customer', 'امضای مشتری', signatureData, font, fontBold),
-                      if (customerSignature.isNotEmpty && _showElectronicSignature)
-                        pw.SizedBox(width: 8),
-                      if (_showElectronicSignature)
-                        _signaturePdfBox(
-                            'expert', 'امضای کارشناس', signatureData, font, fontBold),
-                    ],
-                  ),
+                pw.Row(
+                  mainAxisSize: pw.MainAxisSize.min,
+                  children: [
+                    if (customerSignature.isNotEmpty)
+                      _signaturePdfBox(
+                          'customer', 'امضای مشتری', signatureData, font, fontBold),
+                    if (customerSignature.isNotEmpty && _showElectronicSignature)
+                      pw.SizedBox(width: 8),
+                    if (_showElectronicSignature)
+                      _signaturePdfBox(
+                          'expert', 'امضای کارشناس', signatureData, font, fontBold),
+                  ],
                 ),
 
               pw.SizedBox(height: 6),
