@@ -1,5 +1,7 @@
 import 'dart:convert';
+import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'driving_license_exam_screen.dart';
 import 'package:shamsi_date/shamsi_date.dart';
 import 'package:url_launcher/url_launcher.dart';
@@ -65,6 +67,73 @@ class _InquiriesScreenState extends State<InquiriesScreen>{
   return bankBins[digits.substring(0,6)];
  }
  String money(int n)=>n.toString().replaceAllMapped(RegExp(r'\B(?=(\d{3})+(?!\d))'),(m)=>',');
+
+ bool _isBankField(String key) => const {'card_number','iban','sayad_id','account_number','depositNumber','shaba','card'}.contains(key);
+
+ Future<void> _copyValue(String value) async {
+  await Clipboard.setData(ClipboardData(text: value));
+  if (mounted) toast('اطلاعات کپی شد');
+ }
+
+ Future<void> _pickJalaliBirthDate(String key) async {
+  final controller = fields.putIfAbsent(key, () => TextEditingController());
+  final parts = _englishDigits(controller.text).split(RegExp(r'[/\\-]'));
+  final now = Jalali.now();
+  var year = parts.length == 3 ? int.tryParse(parts[0]) ?? now.year - 25 : now.year - 25;
+  var month = parts.length == 3 ? int.tryParse(parts[1]) ?? 1 : 1;
+  var day = parts.length == 3 ? int.tryParse(parts[2]) ?? 1 : 1;
+  year = year.clamp(1300, now.year);
+  month = month.clamp(1, 12);
+  day = day.clamp(1, Jalali(year, month, 1).monthLength);
+  final years = List<int>.generate(now.year - 1300 + 1, (i) => now.year - i);
+  await showModalBottomSheet<void>(
+    context: context,
+    backgroundColor: Colors.transparent,
+    builder: (sheetContext) => StatefulBuilder(
+      builder: (ctx, setSheetState) {
+        final dayCount = Jalali(year, month, 1).monthLength;
+        if (day > dayCount) day = dayCount;
+        final dark = Theme.of(ctx).brightness == Brightness.dark;
+        final surface = dark ? const Color(0xFF17263A) : Colors.white;
+        final muted = dark ? Colors.white70 : const Color(0xFF64748B);
+        Widget wheel({required List<int> values, required int selectedValue, required ValueChanged<int> onChanged}) {
+          final selectedIndex = values.indexOf(selectedValue).clamp(0, values.length - 1);
+          return Expanded(child: CupertinoPicker(
+            scrollController: FixedExtentScrollController(initialItem: selectedIndex),
+            itemExtent: 42, diameterRatio: 1.25, squeeze: 1.1,
+            useMagnifier: true, magnification: 1.06,
+            onSelectedItemChanged: (index) => onChanged(values[index]),
+            children: values.map((value) => Center(child: Text(value.toString().padLeft(2, '0'), style: TextStyle(fontFamily: 'Peyda', fontSize: 17, color: dark ? Colors.white : ink, fontWeight: FontWeight.w700)))).toList(),
+          ));
+        }
+        return Container(
+          height: 310, padding: const EdgeInsets.fromLTRB(18, 12, 18, 20),
+          decoration: BoxDecoration(color: surface, borderRadius: const BorderRadius.vertical(top: Radius.circular(24))),
+          child: Column(children: [
+            Container(width: 38, height: 4, decoration: BoxDecoration(color: muted.withOpacity(.35), borderRadius: BorderRadius.circular(8))),
+            const SizedBox(height: 13),
+            Row(children: [
+              const Expanded(child: Text('انتخاب تاریخ تولد', style: TextStyle(fontFamily: 'Peyda', fontSize: 14, fontWeight: FontWeight.w900))),
+              TextButton(onPressed: () => Navigator.pop(sheetContext), child: const Text('انصراف', style: TextStyle(fontFamily: 'Peyda'))),
+              const SizedBox(width: 5),
+              FilledButton(onPressed: () {
+                controller.text = '${year.toString().padLeft(4, '0')}/${month.toString().padLeft(2, '0')}/${day.toString().padLeft(2, '0')}';
+                if (mounted) setState(() {});
+                Navigator.pop(sheetContext);
+              }, style: FilledButton.styleFrom(backgroundColor: teal, foregroundColor: Colors.white), child: const Text('تأیید', style: TextStyle(fontFamily: 'Peyda'))),
+            ]),
+            const SizedBox(height: 6),
+            Row(children: [
+              wheel(values: List<int>.generate(dayCount, (i) => i + 1), selectedValue: day, onChanged: (v) => setSheetState(() => day = v)),
+              wheel(values: List<int>.generate(12, (i) => i + 1), selectedValue: month, onChanged: (v) => setSheetState(() { month = v; day = day.clamp(1, Jalali(year, month, 1).monthLength); })),
+              wheel(values: years, selectedValue: year, onChanged: (v) => setSheetState(() { year = v; day = day.clamp(1, Jalali(year, month, 1).monthLength); })),
+            ]),
+          ]),
+        );
+      },
+    ),
+  );
+ }
  Future<void> load()async{setState(()=>loading=true);try{final r=await Future.wait([authService.authenticatedGet('$api?action=get_inquiry_catalog'),authService.authenticatedGet('$api?action=get_wallet'),authService.authenticatedGet('$api?action=get_inquiry_archive')]);final a=jsonDecode(r[0].body),w=jsonDecode(r[1].body),h=jsonDecode(r[2].body);if(a['success']==true){services=List<Map<String,dynamic>>.from(a['services']);providerMock=a['provider_mode']!='live';providerMessage=(a['provider_message']??'').toString();}if(w['success']==true)balance=int.tryParse('${w['balance']}')??0;if(h['success']==true)archive=List<Map<String,dynamic>>.from(h['data']);error=null;}catch(_){error='دریافت اطلاعات از سرور انجام نشد.';}if(mounted)setState(()=>loading=false);}
  List<Map<String,dynamic>> get visible=>[...services.where((e)=>e['category']==category), if(category=='رایگان') {'id':'__driving_license_exam__','title':'آزمون آیین نامه رانندگی','price':0,'fields':<String>[],'category':'رایگان'}];
  void openService(Map<String,dynamic> s)async{if(s['id']=='__driving_license_exam__'){await Navigator.push(context,MaterialPageRoute(fullscreenDialog:true,builder:(_)=>const DrivingLicenseExamScreen()));return;}if((s['url']??'').toString().isNotEmpty){final u=Uri.parse(s['url']);if(await canLaunchUrl(u))await launchUrl(u,mode:LaunchMode.externalApplication);return;}if(s['provider_available']==false){toast('این استعلام هنوز به سرویس‌دهنده رسمی متصل نشده است؛ پرداخت غیرفعال است.');return;}for(final f in List<String>.from(s['fields']??[])){fields.putIfAbsent(f,()=>TextEditingController());}setState(() { selected=s; providerMock=s['provider_available']!=true; result=null; selectedParts.clear(); });}
@@ -424,13 +493,18 @@ class _InquiriesScreenState extends State<InquiriesScreen>{
         children: [
           TextField(
             controller: fields.putIfAbsent(f, () => TextEditingController()),
-            keyboardType: ['national_code','mobile','card_number','iban','sayad_id','license_number','current_km','next_km','birth_date'].contains(f) ? TextInputType.number : TextInputType.text,
+            readOnly: f == 'birth_date',
+            onTap: f == 'birth_date' ? () => _pickJalaliBirthDate(f) : null,
+            keyboardType: ['national_code','mobile','card_number','iban','sayad_id','license_number','current_km','next_km'].contains(f) ? TextInputType.number : TextInputType.text,
             textDirection: TextDirection.ltr,
-            onChanged: f == 'card_number' ? (_) => setState(() {}) : null,
+            onChanged: _isBankField(f) ? (_) => setState(() {}) : null,
             decoration: InputDecoration(
               labelText: labels[f] ?? f,
               labelStyle: const TextStyle(fontFamily: 'Peyda', fontSize: 12),
-              prefixIcon: Icon(f == 'national_code' ? Icons.badge_outlined : f == 'mobile' ? Icons.phone_iphone_rounded : Icons.edit_note_rounded, color: teal),
+              prefixIcon: Icon(f == 'national_code' ? Icons.badge_outlined : f == 'mobile' ? Icons.phone_iphone_rounded : f == 'birth_date' ? Icons.calendar_month_rounded : Icons.edit_note_rounded, color: teal),
+              suffixIcon: _isBankField(f) && (fields[f]?.text ?? '').isNotEmpty
+                  ? IconButton(tooltip: 'کپی', onPressed: () => _copyValue(fields[f]!.text), icon: const Icon(Icons.copy_rounded, color: teal, size: 18))
+                  : f == 'birth_date' ? const Icon(Icons.keyboard_arrow_down_rounded, color: teal) : null,
               filled: true, fillColor: dark ? const Color(0xFF0F1D2D) : const Color(0xFFF6F8FB),
               border: OutlineInputBorder(borderRadius: BorderRadius.circular(14), borderSide: BorderSide.none),
             ),
@@ -516,7 +590,7 @@ class _InquiriesScreenState extends State<InquiriesScreen>{
           ),
         ]),
       ),
-      if (result != null)
+      if (result != null && _resultEntries(Map<String, dynamic>.from(result!['result'] ?? {}), dark).isNotEmpty)
         Container(
           margin: const EdgeInsets.only(top: 15), padding: const EdgeInsets.all(16),
           decoration: BoxDecoration(color: bgCard, borderRadius: BorderRadius.circular(17)),
@@ -610,15 +684,14 @@ class _InquiriesScreenState extends State<InquiriesScreen>{
               _archiveInfoRow('تاریخ ثبت', _jalaliDate(data['created_at'])),
               _archiveInfoRow('وضعیت', _archiveStatus(data['status'])),
               _archiveInfoRow('هزینه', '${money(int.tryParse('${data['amount']}') ?? 0)} تومان'),
-              if ((data['provider_reference'] ?? '').toString().isNotEmpty)
-                _archiveInfoRow('شناسه پیگیری', data['provider_reference'].toString()),
+
               if (input.isNotEmpty) ...[
                 const SizedBox(height: 18),
                 const Text('اطلاعات ثبت‌شده', style: TextStyle(fontFamily: 'Peyda', fontWeight: FontWeight.w900, fontSize: 13)),
                 const SizedBox(height: 8),
                 ...input.entries.map((e) => e.key == 'plate_number' ? _archivePlateRow(e.value.toString()) : _archiveInfoRow(labels[e.key] ?? e.key, e.value.toString())),
               ],
-              if ((data['service_id'] ?? item['service_id']).toString() != 'periodic_service') ...[
+              if ((data['service_id'] ?? item['service_id']).toString() != 'periodic_service' && resultData.isNotEmpty && _resultEntries(resultData, Theme.of(context).brightness == Brightness.dark).isNotEmpty) ...[
                 const SizedBox(height: 18),
                 const Text('پاسخ سرویس', style: TextStyle(fontFamily: 'Peyda', fontWeight: FontWeight.w900, fontSize: 13)),
                 const SizedBox(height: 8),
@@ -716,6 +789,7 @@ class _InquiriesScreenState extends State<InquiriesScreen>{
  List<Widget> _resultEntries(Map<String, dynamic> values, bool dark, {int depth = 0}) {
   final widgets = <Widget>[];
   for (final entry in values.entries) {
+    if (const {'reference_id','provider','provider_reference','provider_name','service_provider','response','success'}.contains(entry.key)) continue;
     final label = _resultLabels[entry.key] ?? entry.key.replaceAll('_', ' ');
     final value = entry.value;
     if (value is Map) {
@@ -742,11 +816,13 @@ class _InquiriesScreenState extends State<InquiriesScreen>{
     margin: const EdgeInsets.only(bottom: 7),
     padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
     decoration: BoxDecoration(color: Theme.of(context).brightness == Brightness.dark ? const Color(0xFF22344B) : const Color(0xFFF4F7FA), borderRadius: BorderRadius.circular(11)),
-    child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+    child: Row(crossAxisAlignment: CrossAxisAlignment.center, children: [
       Expanded(child: Text(title, textAlign: TextAlign.right, style: TextStyle(fontFamily: 'Peyda', fontSize: 11, color: Theme.of(context).brightness == Brightness.dark ? Colors.white70 : const Color(0xFF68778A)))),
-      const SizedBox(width: 12),
+      const SizedBox(width: 8),
       Flexible(child: Text(value, textAlign: TextAlign.left, textDirection: TextDirection.ltr,
         style: TextStyle(fontFamily: 'Peyda', fontSize: 11, fontWeight: FontWeight.w700, color: Theme.of(context).brightness == Brightness.dark ? Colors.white : const Color(0xFF17263C)))),
+      const SizedBox(width: 4),
+      IconButton(tooltip: 'کپی', visualDensity: VisualDensity.compact, constraints: const BoxConstraints.tightFor(width: 32, height: 32), padding: EdgeInsets.zero, onPressed: value.trim().isEmpty ? null : () => _copyValue(value), icon: const Icon(Icons.copy_rounded, size: 16, color: teal)),
     ]),
   );
  }
