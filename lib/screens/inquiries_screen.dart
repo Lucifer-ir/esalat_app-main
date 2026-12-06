@@ -1,4 +1,7 @@
 import 'dart:convert';
+import 'package:pdf/pdf.dart' as pdf;
+import 'package:pdf/widgets.dart' as pw;
+import 'package:printing/printing.dart';
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -356,7 +359,7 @@ class _InquiriesScreenState extends State<InquiriesScreen>{
               ]),
               const SizedBox(height: 17),
               const Text('استعلامات و خدمات هوشمند',
-                style: TextStyle(color: Colors.white, fontFamily: 'Peyda', fontSize: 19, fontWeight: FontWeight.w900)),
+                style: TextStyle(color: Colors.white, fontFamily: 'Peyda', fontSize: 15, fontWeight: FontWeight.w900)),
               const SizedBox(height: 6),
               const Text('خدمات خودرویی، بانکی و هویتی؛ سریع و یکپارچه',
                 style: TextStyle(color: Colors.white70, fontFamily: 'Peyda', fontSize: 11, height: 1.8)),
@@ -450,7 +453,7 @@ class _InquiriesScreenState extends State<InquiriesScreen>{
     labelText: label, counterText: '', isDense: true,
     labelStyle: TextStyle(fontFamily: 'Peyda', fontSize: 10, color: dark ? Colors.white60 : const Color(0xFF718096)),
     filled: true, fillColor: fieldBg,
-    contentPadding: const EdgeInsets.symmetric(horizontal: 4, vertical: 13),
+    contentPadding: const EdgeInsets.symmetric(horizontal: 2, vertical: 11),
     enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(10), borderSide: BorderSide(color: border)),
     focusedBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(10), borderSide: const BorderSide(color: teal, width: 1.5)),
   );
@@ -503,7 +506,7 @@ class _InquiriesScreenState extends State<InquiriesScreen>{
           numberField('plate_mid', 'سه رقم', 3, 3),
           const SizedBox(width: 6),
           Container(
-            width: 42, height: 57,
+            width: 34, height: 55,
             decoration: BoxDecoration(color: const Color(0xFF174A8B), borderRadius: BorderRadius.circular(9)),
             child: const Column(mainAxisAlignment: MainAxisAlignment.center, children: [
               Text('IR', style: TextStyle(color: Colors.white, fontSize: 9, fontWeight: FontWeight.w900)),
@@ -669,17 +672,185 @@ class _InquiriesScreenState extends State<InquiriesScreen>{
           ),
         ]),
       ),
-      if (result != null && selected!['id'] != 'periodic_service' && _resultEntries(_visibleResultPayload(Map<String, dynamic>.from(result!['result'] ?? {})), dark).isNotEmpty)
+      if (result != null && selected!['id'] != 'periodic_service')
         Container(
           margin: const EdgeInsets.only(top: 15), padding: const EdgeInsets.all(16),
-          decoration: BoxDecoration(color: bgCard, borderRadius: BorderRadius.circular(17)),
+          decoration: BoxDecoration(color: bgCard, borderRadius: BorderRadius.circular(17), border: Border.all(color: dark ? Colors.white10 : const Color(0xFFE7ECF2))),
           child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            const Text('نتیجه استعلام', style: TextStyle(fontFamily: 'Peyda', fontWeight: FontWeight.w900)),
-            ..._resultEntries(_visibleResultPayload(Map<String, dynamic>.from(result!['result'] ?? {})), dark),
+            Row(children: [
+              const Icon(Icons.verified_rounded, color: teal, size: 21),
+              const SizedBox(width: 8),
+              const Expanded(child: Text('گزارش استعلام', style: TextStyle(fontFamily: 'Peyda', fontWeight: FontWeight.w900))),
+              IconButton(tooltip: 'خروجی PDF', onPressed: () => _exportVehiclePdf(Map<String, dynamic>.from(result!['result'] ?? {}), selected!['id'].toString(), selected!['title'].toString()), icon: const Icon(Icons.picture_as_pdf_rounded, color: teal)),
+            ]),
+            const SizedBox(height: 8),
+            ..._vehicleResultEntries(Map<String, dynamic>.from(result!['result'] ?? {}), selected!['id'].toString(), dark),
           ]),
         ),
     ],
   );
+ }
+
+
+ Map<String, dynamic> _vehiclePayload(Map<String, dynamic> raw) {
+  dynamic p = raw['response'] is Map ? raw['response'] : raw;
+  if (p is Map && p['data'] is Map) p = p['data'];
+  return p is Map ? Map<String, dynamic>.from(p) : <String, dynamic>{};
+ }
+
+ Map<String, dynamic> _vehicleBody(Map<String, dynamic> raw) {
+  final p = _vehiclePayload(raw);
+  if (p['body'] is Map) return Map<String, dynamic>.from(p['body']);
+  if (p['Result'] is Map) return Map<String, dynamic>.from(p['Result']);
+  return p;
+ }
+
+ List<Widget> _vehicleResultEntries(Map<String, dynamic> raw, String serviceId, bool dark) {
+  final p = _vehiclePayload(raw), body = _vehicleBody(raw);
+  final bg = dark ? const Color(0xFF22344B) : const Color(0xFFF4F7FA);
+  final fg = dark ? Colors.white : ink;
+  Widget row(String label, String value) => Container(
+    margin: const EdgeInsets.only(bottom: 7), padding: const EdgeInsets.all(11),
+    decoration: BoxDecoration(color: bg, borderRadius: BorderRadius.circular(11)),
+    child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+      Expanded(child: Text(label, style: TextStyle(fontFamily: 'Peyda', fontSize: 11, color: dark ? Colors.white60 : Colors.blueGrey))),
+      const SizedBox(width: 8),
+      Flexible(child: Text(value, textAlign: TextAlign.left, style: TextStyle(fontFamily: 'Peyda', fontSize: 11, fontWeight: FontWeight.w800, color: fg))),
+    ]),
+  );
+  if (serviceId == 'vehicle_fines') {
+    final list = body['warningDTOs'] is List ? (body['warningDTOs'] as List).whereType<Map>().toList() : <Map>[];
+    final total = list.fold<int>(0, (v, e) => v + (int.tryParse('${e['finalPrice'] ?? 0}') ?? 0));
+    return [
+      Container(padding: const EdgeInsets.all(14), margin: const EdgeInsets.only(bottom: 12),
+        decoration: BoxDecoration(color: teal.withOpacity(.10), borderRadius: BorderRadius.circular(13)),
+        child: Row(children: [
+          const Icon(Icons.receipt_long_rounded, color: teal, size: 24), const SizedBox(width: 10),
+          Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            const Text('مجموع خلافی', style: TextStyle(fontFamily: 'Peyda', color: teal, fontSize: 11)),
+            Text('${money(total)} ریال', style: const TextStyle(fontFamily: 'Peyda', color: teal, fontWeight: FontWeight.w900, fontSize: 18)),
+          ])),
+          Text('${list.length} جریمه', style: const TextStyle(fontFamily: 'Peyda', color: teal, fontWeight: FontWeight.w800, fontSize: 11)),
+        ])),
+      if (list.isEmpty) const Text('برای این پلاک خلافی ثبت‌شده‌ای گزارش نشده است.', style: TextStyle(fontFamily: 'Peyda', fontSize: 12))
+      else ...list.asMap().entries.map((entry) {
+        final e = entry.value;
+        final type = e['violationTypeDTO'] is Map ? (e['violationTypeDTO']['violationType'] ?? 'عنوان نامشخص').toString().trim() : 'عنوان تخلف نامشخص';
+        final delivery = e['violationDeliveryType'] is Map ? (e['violationDeliveryType']['violationDeliveryType'] ?? '—').toString() : '—';
+        return Container(margin: const EdgeInsets.only(bottom: 9), padding: const EdgeInsets.all(12),
+          decoration: BoxDecoration(color: bg, borderRadius: BorderRadius.circular(12), border: Border.all(color: dark ? Colors.white10 : const Color(0xFFE5EAF0))),
+          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Row(children: [
+              Container(width: 25, height: 25, alignment: Alignment.center, decoration: BoxDecoration(color: teal.withOpacity(.12), borderRadius: BorderRadius.circular(7)),
+                child: Text('${entry.key + 1}', style: const TextStyle(fontFamily: 'Peyda', color: teal, fontWeight: FontWeight.w900, fontSize: 10))),
+              const SizedBox(width: 7),
+              Expanded(child: Text(type, style: TextStyle(fontFamily: 'Peyda', color: fg, fontWeight: FontWeight.w900, fontSize: 11))),
+              Text('${money(int.tryParse('${e['finalPrice'] ?? 0}') ?? 0)} ریال', style: const TextStyle(fontFamily: 'Peyda', color: Colors.redAccent, fontWeight: FontWeight.w900, fontSize: 10)),
+            ]),
+            const SizedBox(height: 8),
+            row('تاریخ و ساعت', (e['violationOccureDate'] ?? '—').toString()),
+            row('محل تخلف', (e['violatoinAddress'] ?? '—').toString()),
+            row('روش ثبت', delivery),
+            row('شناسه قبض', (e['paperId'] ?? '—').toString()),
+            row('شناسه پرداخت', (e['paymentId'] ?? '—').toString()),
+            if ('${e['hasImage']}' == '1') const Text('تصویر تخلف موجود است', style: TextStyle(fontFamily: 'Peyda', color: teal, fontSize: 10)),
+          ]));
+      }),
+    ];
+  }
+  if (serviceId == 'active_plate') {
+    final list = p['data'] is List ? (p['data'] as List).whereType<Map>().toList() : <Map>[];
+    return [
+      Container(padding: const EdgeInsets.all(12), margin: const EdgeInsets.only(bottom: 10),
+        decoration: BoxDecoration(color: teal.withOpacity(.10), borderRadius: BorderRadius.circular(12)),
+        child: Text('${list.length} پلاک فعال به نام شما ثبت شده', style: const TextStyle(fontFamily: 'Peyda', color: teal, fontWeight: FontWeight.w900, fontSize: 12))),
+      if (list.isEmpty) const Text('پلاک فعالی گزارش نشد.', style: TextStyle(fontFamily: 'Peyda', fontSize: 12))
+      else ...list.map((e) => Container(margin: const EdgeInsets.only(bottom: 8), padding: const EdgeInsets.all(13),
+        decoration: BoxDecoration(color: bg, borderRadius: BorderRadius.circular(12)),
+        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Text((e['convertedPlateNum'] ?? 'پلاک نامشخص').toString(), style: TextStyle(fontFamily: 'Peyda', color: fg, fontSize: 16, fontWeight: FontWeight.w900)),
+          const SizedBox(height: 7),
+          row('وضعیت پلاک', (e['plateStatus'] is Map ? e['plateStatus']['description'] : 'نامشخص').toString()),
+        ]))),
+    ];
+  }
+  if (serviceId == 'license_negative_score') {
+    return [
+      Container(padding: const EdgeInsets.all(14), margin: const EdgeInsets.only(bottom: 12),
+        decoration: BoxDecoration(color: teal.withOpacity(.10), borderRadius: BorderRadius.circular(13)),
+        child: Row(children: [
+          const Icon(Icons.speed_rounded, color: teal, size: 25), const SizedBox(width: 10),
+          Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            const Text('نمره منفی گواهینامه', style: TextStyle(fontFamily: 'Peyda', color: teal, fontSize: 11)),
+            Text('${body['negativePoint'] ?? '—'} امتیاز', style: const TextStyle(fontFamily: 'Peyda', color: teal, fontWeight: FontWeight.w900, fontSize: 19)),
+          ])),
+        ])),
+      row('نام و نام خانوادگی', (body['fullName'] ?? '—').toString()),
+      row('شماره گواهینامه', (body['licenseNumber'] ?? '—').toString()),
+      row('وضعیت گواهینامه', (body['status'] ?? '—').toString()),
+    ];
+  }
+  if (serviceId == 'third_party_history') {
+    final d = body['Result'] is Map ? Map<String, dynamic>.from(body['Result']) : body;
+    const labels = {'companyName':'شرکت بیمه‌گر','issueDate':'تاریخ شروع بیمه‌نامه','endDate':'تاریخ پایان بیمه‌نامه','mapUsageName':'کاربری خودرو','mapVehicleSystemName':'مدل خودرو','modelCii':'سال ساخت','countLossAmount':'تعداد خسارت','disFnYrPrcnt':'درصد تخفیف','thirdPolicyCode':'شناسه بیمه‌نامه'};
+    return labels.entries.where((e) => d[e.key] != null).map((e) => row(e.value, d[e.key].toString())).toList();
+  }
+  return _resultEntries(_visibleResultPayload(raw), dark);
+ }
+
+ Future<void> _exportVehiclePdf(Map<String, dynamic> raw, String serviceId, String title) async {
+  try {
+    final font = pw.Font.ttf(await rootBundle.load('assets/fonts/Peyda-Regular.ttf'));
+    final bold = pw.Font.ttf(await rootBundle.load('assets/fonts/Peyda-Bold.ttf'));
+    final p = _vehiclePayload(raw), body = _vehicleBody(raw);
+    final rows = <List<String>>[];
+    if (serviceId == 'vehicle_fines') {
+      final list = body['warningDTOs'] is List ? (body['warningDTOs'] as List).whereType<Map>().toList() : <Map>[];
+      final total = list.fold<int>(0, (v,e) => v + (int.tryParse('${e['finalPrice'] ?? 0}') ?? 0));
+      rows.add(['مجموع خلافی', '${money(total)} ریال']);
+      rows.add(['تعداد جرایم', '${list.length}']);
+      for (var i=0; i<list.length; i++) {
+        final e = list[i];
+        final type = e['violationTypeDTO'] is Map ? e['violationTypeDTO']['violationType'] : '—';
+        rows.add(['جریمه ${i+1}', '$type | ${e['violationOccureDate'] ?? '—'} | ${e['violatoinAddress'] ?? '—'} | ${money(int.tryParse('${e['finalPrice'] ?? 0}') ?? 0)} ریال']);
+      }
+    } else if (serviceId == 'active_plate') {
+      final list = p['data'] is List ? p['data'] as List : <dynamic>[];
+      rows.add(['تعداد پلاک فعال', '${list.length}']);
+      for (var i=0; i<list.length; i++) {
+        final e = list[i] is Map ? list[i] as Map : {};
+        rows.add(['پلاک ${i+1}', '${e['convertedPlateNum'] ?? '—'} | ${e['plateStatus'] is Map ? e['plateStatus']['description'] : '—'}']);
+      }
+    } else if (serviceId == 'license_negative_score') {
+      const labels = {'licenseNumber':'شماره گواهینامه','fullName':'نام و نام خانوادگی','negativePoint':'نمره منفی','status':'وضعیت گواهینامه'};
+      for (final e in labels.entries) { if (body[e.key] != null) rows.add([e.value, body[e.key].toString()]); }
+    } else {
+      final d = body['Result'] is Map ? body['Result'] as Map : body;
+      const labels = {'companyName':'شرکت بیمه‌گر','issueDate':'تاریخ شروع بیمه‌نامه','endDate':'تاریخ پایان بیمه‌نامه','mapUsageName':'کاربری خودرو','mapVehicleSystemName':'مدل خودرو','modelCii':'سال ساخت','countLossAmount':'تعداد خسارت','disFnYrPrcnt':'درصد تخفیف','thirdPolicyCode':'شناسه بیمه‌نامه'};
+      for (final e in labels.entries) { if (d[e.key] != null) rows.add([e.value, d[e.key].toString()]); }
+      if (rows.isEmpty) { for (final e in body.entries) { if (e.value is! Map && e.value is! List) rows.add([_resultLabels[e.key] ?? e.key, _resultScalar(e.value)]); } }
+    }
+    final doc = pw.Document();
+    doc.addPage(pw.MultiPage(
+      pageFormat: pdf.PdfPageFormat.a4, theme: pw.ThemeData.withFont(base: font, bold: bold), textDirection: pw.TextDirection.rtl,
+      build: (_) => [
+        pw.Container(padding: const pw.EdgeInsets.all(14), decoration: pw.BoxDecoration(color: const pdf.PdfColor(.07,.42,.40), borderRadius: pw.BorderRadius.circular(9)),
+          child: pw.Column(crossAxisAlignment: pw.CrossAxisAlignment.start, children: [
+            pw.Text('گزارش استعلام خودرو', style: pw.TextStyle(font: bold, fontSize: 18, color: pdf.PdfColors.white)),
+            pw.SizedBox(height: 5), pw.Text(title, style: pw.TextStyle(font: font, fontSize: 12, color: pdf.PdfColors.white)),
+          ])),
+        pw.SizedBox(height: 14),
+        pw.TableHelper.fromTextArray(headers: ['عنوان','جزئیات'], data: rows,
+          headerStyle: pw.TextStyle(font: bold, fontSize: 10, color: pdf.PdfColors.white),
+          headerDecoration: const pw.BoxDecoration(color: pdf.PdfColor(.07,.42,.40)),
+          cellStyle: pw.TextStyle(font: font, fontSize: 9), cellAlignment: pw.Alignment.centerRight,
+          cellPadding: const pw.EdgeInsets.all(7), border: pw.TableBorder.all(color: pdf.PdfColors.grey300, width: .5)),
+        pw.SizedBox(height: 12),
+        pw.Text('این گزارش بر اساس پاسخ دریافتی از سرویس استعلام تهیه شده است.', style: pw.TextStyle(font: font, fontSize: 8)),
+      ],
+    ));
+    await Printing.layoutPdf(onLayout: (_) async => doc.save(), name: 'vehicle-inquiry.pdf');
+  } catch (_) { toast('ساخت فایل PDF انجام نشد.'); }
  }
 
  String _jalaliDate(dynamic raw) {
@@ -758,6 +929,9 @@ class _InquiriesScreenState extends State<InquiriesScreen>{
                 const SizedBox(width: 9),
                 Expanded(child: Text(data['service_title'] ?? item['service_title'] ?? 'جزئیات استعلام',
                   style: const TextStyle(fontFamily: 'Peyda', fontSize: 16, fontWeight: FontWeight.w900))),
+                if ((data['service_id'] ?? item['service_id']).toString().startsWith('vehicle_') ||
+                    const {'active_plate','license_negative_score','third_party_history'}.contains((data['service_id'] ?? item['service_id']).toString()))
+                  IconButton(tooltip: 'خروجی PDF', onPressed: () => _exportVehiclePdf(resultData, (data['service_id'] ?? item['service_id']).toString(), (data['service_title'] ?? item['service_title'] ?? 'استعلام خودرو').toString()), icon: const Icon(Icons.picture_as_pdf_rounded, color: teal)),
               ]),
               const SizedBox(height: 10),
               _archiveInfoRow('تاریخ ثبت', _jalaliDate(data['created_at'])),
@@ -777,7 +951,7 @@ class _InquiriesScreenState extends State<InquiriesScreen>{
                 if (resultData.isEmpty)
                   const Text('پاسخی برای این درخواست ذخیره نشده است.', style: TextStyle(fontFamily: 'Peyda', color: Colors.black54, fontSize: 12))
                 else
-                  ..._resultEntries(_visibleResultPayload(resultData), Theme.of(context).brightness == Brightness.dark),
+                  ..._vehicleResultEntries(resultData, (data['service_id'] ?? item['service_id'] ?? '').toString(), Theme.of(context).brightness == Brightness.dark),
               ],
             ],
           ),
