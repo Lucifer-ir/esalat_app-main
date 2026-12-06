@@ -191,15 +191,18 @@ class ExpertLetterheadPreferences {
     Uint8List? electronicSignatureBytes,
     bool showElectronicSignature = false,
   }) async {
-    final hasSignature = showElectronicSignature &&
-        electronicSignatureBytes != null &&
+    if (!showElectronicSignature) {
+      return pw.SizedBox();
+    }
+
+    final hasSignature = electronicSignatureBytes != null &&
         electronicSignatureBytes.isNotEmpty;
 
     return pw.Align(
       alignment: pw.Alignment.centerLeft,
       child: pw.Container(
-        width: 190,
-        padding: const pw.EdgeInsets.all(6),
+        width: 160,
+        padding: const pw.EdgeInsets.all(5),
         decoration: pw.BoxDecoration(
           border: pw.Border.all(color: PdfColors.grey500, width: .8),
           borderRadius: pw.BorderRadius.circular(4),
@@ -208,41 +211,26 @@ class ExpertLetterheadPreferences {
           crossAxisAlignment: pw.CrossAxisAlignment.start,
           mainAxisSize: pw.MainAxisSize.min,
           children: [
-            pw.Text('امضای کارشناس',
-                style: pw.TextStyle(font: titleFont, fontSize: 10)),
-            pw.SizedBox(height: 4),
-            pw.Container(
-              width: 140,
-              height: 62,
-              padding: const pw.EdgeInsets.all(4),
-              alignment: pw.Alignment.center,
-              decoration: pw.BoxDecoration(
-                border: pw.Border.all(color: PdfColors.grey500, width: .8),
-              ),
+            pw.Text(
+              'امضای کارشناس',
+              style: pw.TextStyle(font: titleFont, fontSize: 9),
+            ),
+            pw.SizedBox(height: 3),
+            pw.SizedBox(
+              width: 148,
+              height: 42,
               child: hasSignature
                   ? pw.Image(
-                      pw.MemoryImage(electronicSignatureBytes!),
+                      pw.MemoryImage(electronicSignatureBytes),
                       fit: pw.BoxFit.contain,
                     )
-                  : pw.Text('محل امضا',
-                      style: pw.TextStyle(font: textFont, fontSize: 8, color: PdfColors.grey500)),
+                  : pw.SizedBox(),
             ),
-            if (typedSignature != null && typedSignature.trim().isNotEmpty) ...[
-              pw.SizedBox(height: 3),
-              pw.Text('نام کارشناس: ${typedSignature.trim()}',
-                  style: pw.TextStyle(font: textFont, fontSize: 9)),
-            ],
-            if (expertField != null && expertField.trim().isNotEmpty) ...[
-              pw.SizedBox(height: 2),
-              pw.Text('رشته: ${expertField.trim()}',
-                  style: pw.TextStyle(font: textFont, fontSize: 9)),
-            ],
           ],
         ),
       ),
     );
-  }
-}
+  }}
 
 class ExpertElectronicSignatureField extends StatelessWidget {
   final SignatureController controller;
