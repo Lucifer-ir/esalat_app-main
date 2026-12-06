@@ -217,7 +217,7 @@ class _InquiriesScreenState extends State<InquiriesScreen>{
   if(selected==null||busy)return;
   final serviceId = selected!['id'].toString();
   final keys=List<String>.from(selected!['fields']??[]);
-  final input={for(final k in keys)k:(k=='replaced_parts'?selectedParts.toList():fields[k]!.text.trim())};
+  final input={for(final k in keys)k:(k=='replaced_parts'?selectedParts.toList():k=='birth_date'?_englishDigits(fields[k]!.text.trim()).replaceAll('/', ''):fields[k]!.text.trim())};
   if(keys.contains('plate_number')){
     final left=fields['plate_left']?.text.trim()??'';
     final mid=fields['plate_mid']?.text.trim()??'';
