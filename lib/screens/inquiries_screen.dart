@@ -142,7 +142,7 @@ class _InquiriesScreenState extends State<InquiriesScreen>{
           const SizedBox(height: 14),
           SizedBox(width: double.infinity, child: FilledButton(
             onPressed: () {
-              controller.text = '\${year.toString().padLeft(4, '0')}/\${month.toString().padLeft(2, '0')}/\${day.toString().padLeft(2, '0')}';
+              controller.text = '${year.toString().padLeft(4, '0')}/${month.toString().padLeft(2, '0')}/${day.toString().padLeft(2, '0')}';
               if (mounted) setState(() {});
               Navigator.pop(sheetContext);
             },
