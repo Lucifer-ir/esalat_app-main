@@ -121,7 +121,7 @@ class _InquiriesScreenState extends State<InquiriesScreen>{
         return Align(
           alignment: Alignment.bottomCenter,
           child: Container(
-            height: 360,
+            height: 320,
             padding: const EdgeInsets.fromLTRB(18, 12, 18, 18),
             decoration: BoxDecoration(color: surface, borderRadius: const BorderRadius.vertical(top: Radius.circular(25))),
             child: Column(children: [
@@ -870,12 +870,15 @@ class _InquiriesScreenState extends State<InquiriesScreen>{
   if (payload['response'] is Map) payload = payload['response'];
   if (payload is Map && payload['data'] is Map) payload = payload['data'];
   if (payload is Map && payload['result'] is Map) payload = payload['result'];
+  if (payload is Map && payload['data'] is List) return {'items': payload['data']};
+  if (payload is List) return {'items': payload};
   return payload is Map ? Map<String, dynamic>.from(payload) : <String, dynamic>{};
  }
  List<Widget> _resultEntries(Map<String, dynamic> values, bool dark, {int depth = 0}) {
   final widgets = <Widget>[];
   for (final entry in values.entries) {
-    if (const {'reference_id','provider','provider_reference','provider_name','service_provider','response','success'}.contains(entry.key)) continue;
+    if (const {'reference_id','reference','trackId','track_id','provider','provider_reference','provider_name','service_provider','response','success','code'}.contains(entry.key)) continue;
+    if (entry.key == 'message' && const {'success','yes','ok','true','1'}.contains((entry.value ?? '').toString().trim().toLowerCase())) continue;
     final label = _resultLabels[entry.key] ?? entry.key.replaceAll('_', ' ');
     final value = entry.value;
     if (value is Map) {
