@@ -68,6 +68,61 @@ class _InquiriesScreenState extends State<InquiriesScreen>{
  Future<void> load()async{setState(()=>loading=true);try{final r=await Future.wait([authService.authenticatedGet('$api?action=get_inquiry_catalog'),authService.authenticatedGet('$api?action=get_wallet'),authService.authenticatedGet('$api?action=get_inquiry_archive')]);final a=jsonDecode(r[0].body),w=jsonDecode(r[1].body),h=jsonDecode(r[2].body);if(a['success']==true){services=List<Map<String,dynamic>>.from(a['services']);providerMock=a['provider_mode']!='live';providerMessage=(a['provider_message']??'').toString();}if(w['success']==true)balance=int.tryParse('${w['balance']}')??0;if(h['success']==true)archive=List<Map<String,dynamic>>.from(h['data']);error=null;}catch(_){error='دریافت اطلاعات از سرور انجام نشد.';}if(mounted)setState(()=>loading=false);}
  List<Map<String,dynamic>> get visible=>[...services.where((e)=>e['category']==category), if(category=='رایگان') {'id':'__driving_license_exam__','title':'آزمون آیین نامه رانندگی','price':0,'fields':<String>[],'category':'رایگان'}];
  void openService(Map<String,dynamic> s)async{if(s['id']=='__driving_license_exam__'){await Navigator.push(context,MaterialPageRoute(fullscreenDialog:true,builder:(_)=>const DrivingLicenseExamScreen()));return;}if((s['url']??'').toString().isNotEmpty){final u=Uri.parse(s['url']);if(await canLaunchUrl(u))await launchUrl(u,mode:LaunchMode.externalApplication);return;}if(s['provider_available']==false){toast('این استعلام هنوز به سرویس‌دهنده رسمی متصل نشده است؛ پرداخت غیرفعال است.');return;}for(final f in List<String>.from(s['fields']??[])){fields.putIfAbsent(f,()=>TextEditingController());}setState(() { selected=s; providerMock=s['provider_available']!=true; result=null; selectedParts.clear(); });}
+ static const Map<String, String> _serviceGuides = {
+  'چک صیادی': 'استعلام چک صیادی یعنی وارد کردن شناسه ۱۶ رقمی صیاد و دیدن اطلاعات ثبت‌شده چک در سامانه صیاد بانک مرکزی. با این استعلام پیش از پذیرش چک، مشخصات برگه، نام دارنده دسته‌چک، شماره شبا و وضعیت چک‌های برگشتی را می‌بینید. فقط شناسه صیاد لازم است و کد ملی نمی‌خواهد.',
+  'چک برگشتی': 'برای بررسی سابقه چک برگشتی، کد ملی شخص موردنظر را وارد کنید. در این آیتم تعداد و جزئیات مبلغی چک‌های برگشتی ثبت‌شده برای کد ملی واردشده نمایش داده می‌شود. برای این بررسی به شماره چک، شناسه صیادی یا کد رهگیری نیاز ندارید.',
+  'جامع وضعیت خودرو': 'استعلام جامع وضعیت خودرو، چهار بررسی کاربردی پیش از خرید و فروش را در یک گزارش جمع می‌کند: خلافی با جزئیات، بدهی عوارض آزادراهی، بیمه شخص ثالث و وضعیت کارت و سند. با پلاک و کد ملی مالک، مبلغ بدهی‌های گزارش‌شده و اعتبار باقی‌مانده بیمه را بررسی کنید. مشخصات خودرو مانند مدل نیز در صورت وجود در پاسخ نمایش داده می‌شود.',
+  'سوابق بیمه شخص ثالث': 'با سرویس استعلام بیمه شخص ثالث می‌توانید تنها با وارد کردن کد ملی مالک خودرو و شماره پلاک، اطلاعات بیمه‌نامه را بررسی کنید. نتیجه استعلام شامل اطلاعاتی مانند نام شرکت بیمه‌گر، تاریخ صدور و پایان بیمه‌نامه، کد یکتا، تعداد خسارت‌های ثبت‌شده، VIN و برخی مشخصات خودرو است.',
+  'پلاک فعال': 'امکان استعلام پلاک فعال خودرو را به‌صورت آنلاین و با استفاده از کد ملی فراهم می‌کند. این سرویس به شما کمک می‌کند تا از پلاک‌های ثبت‌شده به نام خود مطلع شوید و از مشکلات قانونی مانند جریمه‌های ناخواسته جلوگیری کنید. با وارد کردن کد ملی و شماره موبایل می‌توانید به‌سرعت اطلاعات پلاک‌های فعال خود را دریافت کنید.',
+  'نمره منفی گواهینامه': 'کافی است شماره گواهینامه و کد ملی خود را وارد کنید تا در چند دقیقه گزارش کامل تخلفات را دریافت کنید. با رعایت نکات ایمنی رانندگی و بررسی منظم نمره منفی، از مشکلات قانونی دور بمانید.',
+  'خلافی خودرو': 'بدون نیاز به مراجعه حضوری به پلیس +۱۰ انجام می‌شود. با دریافت گزارش خلافی، مبلغ کل بدهی و ریز جرایم رانندگی شامل نوع تخلف، تاریخ و محل ثبت جریمه را مشاهده کنید. همچنین می‌توانید هر جریمه را جداگانه یا تمام خلافی خودرو را یکجا از طریق درگاه بانکی سداد پرداخت کنید.',
+  'هویت ثبت احوال': 'این سرویس اطلاعات دقیقی مانند نام، نام خانوادگی، نام پدر، جنسیت، سریال شناسنامه، محل و تاریخ تولد و وضعیت حیات فرد را در اختیار قرار می‌دهد. با استفاده از این ابزار، می‌توانید برای امور بانکی، حقوقی، دولتی و حتی استعلام خودروها از صحت اطلاعات اطمینان حاصل کنید.',
+  'کارت به حساب': 'چنانچه نیازمند تبدیل شماره کارت به حساب هستید و از شماره حساب بانکی خود اطلاعی ندارید، کافی است با وارد نمودن شماره کارت خود در این صفحه اقدام به استعلام و دریافت شماره حساب خود نمایید.',
+  'کارت به شبا': 'با وارد کردن شماره ۱۶ رقمی کارت بانکی، شماره شبای متصل به آن را آنلاین دریافت کنید. نتیجه سرویس علاوه بر شماره شبا، نام صاحب حساب و وضعیت قابل‌استعلام حساب را نیز نمایش می‌دهد.',
+  'شماره شبا': 'استعلام شماره شبا زمانی کاربرد دارد که شماره شبای یک حساب را در اختیار دارید و می‌خواهید پیش از انتقال وجه، اطلاعات مرتبط با آن را بررسی کنید. با وارد کردن شماره شبا می‌توانید اطلاعاتی مانند نام صاحب حساب، بانک مربوطه و وضعیت حساب را مشاهده کنید.',
+  'کارت بانکی': 'این سرویس امکان استعلام وضعیت‌های مختلف حساب از جمله فعال یا غیرفعال بودن، مسدودی احتمالی، اطلاع از منقضی شدن کارت و اعتبارسنجی صحت کارت را فراهم می‌کند. بدون نیاز به مراجعه حضوری به شعب بانک و در کمتر از چند ثانیه، می‌توانید از وضعیت دقیق کارت بانکی خود مطلع شوید.',
+ };
+
+ String? _guideForService(Map<String, dynamic> service) {
+  final title = (service['title'] ?? '').toString().trim();
+  for (final entry in _serviceGuides.entries) {
+    if (title.contains(entry.key)) return entry.value;
+  }
+  return null;
+ }
+
+ Widget _serviceGuideCard(String guide, bool dark) {
+  return Container(
+    margin: const EdgeInsets.only(bottom: 15),
+    padding: const EdgeInsets.all(13),
+    decoration: BoxDecoration(
+      color: dark ? const Color(0xFF1B3448) : const Color(0xFFEFF8F7),
+      borderRadius: BorderRadius.circular(14),
+      border: Border.all(color: dark ? const Color(0xFF285A58) : const Color(0xFFCDE7E3)),
+    ),
+    child: Row(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        const Icon(Icons.info_outline_rounded, color: teal, size: 19),
+        const SizedBox(width: 9),
+        Expanded(
+          child: Text(
+            guide,
+            textDirection: TextDirection.rtl,
+            textAlign: TextAlign.justify,
+            style: TextStyle(
+              fontFamily: 'Peyda',
+              fontSize: 11,
+              height: 1.9,
+              color: dark ? Colors.white70 : const Color(0xFF36545A),
+            ),
+          ),
+        ),
+      ],
+    ),
+  );
+ }
+
  void toast(String s)=>ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text(s,style:const TextStyle(fontFamily:'Peyda')),behavior:SnackBarBehavior.floating));
  Future<void> runInquiry()async{if(selected==null||busy)return;final keys=List<String>.from(selected!['fields']??[]);final input={for(final k in keys)k:(k=='replaced_parts'?selectedParts.toList():fields[k]!.text.trim())};if(keys.contains('plate_number')){final left=fields['plate_left']?.text.trim()??'';final mid=fields['plate_mid']?.text.trim()??'';final iran=fields['plate_iran']?.text.trim()??'';if(left.length!=2||mid.length!=3||iran.length!=2){toast('شماره پلاک را کامل و صحیح وارد کنید');return;}input['plate_number']='$left-$plateLetter-$mid-$iran';}if(input.values.any((v)=>v is List ? v.isEmpty : v.toString().trim().isEmpty)){toast('همه فیلدها را تکمیل کنید و حداقل یک قطعه تعویض‌شده را انتخاب کنید');return;}setState(()=>busy=true);try{final r=await authService.authenticatedPostJson('$api?action=run_inquiry',body:{'service_id':selected!['id'],'input':input,'request_key':'inq-${DateTime.now().microsecondsSinceEpoch}',});final d=jsonDecode(r.body);if(d['success']==true){setState(()=>result=Map<String,dynamic>.from(d));await load();}else{toast(d['message']??'استعلام ناموفق بود');if(d['refunded']==true)await load();}}catch(_){toast('خطا در ارتباط با سرور');}finally{if(mounted)setState(()=>busy=false);}}
  @override Widget build(BuildContext context){final dark=Theme.of(context).brightness==Brightness.dark;return Scaffold(backgroundColor:dark?const Color(0xFF0D1726):const Color(0xFFF4F7FA),appBar:AppBar(backgroundColor:dark?const Color(0xFF111E30):Colors.white,foregroundColor:dark?Colors.white:ink,elevation:0,title:const Text('استعلامات رسمی',style:TextStyle(fontFamily:'Peyda',fontWeight:FontWeight.w800)),actions:[IconButton(onPressed:showArchive,icon:const Icon(Icons.history_rounded)),IconButton(onPressed:load,icon:const Icon(Icons.refresh))]),body:loading?const Center(child:CircularProgressIndicator(color:teal)):error!=null?Center(child:Text(error!,style:const TextStyle(fontFamily:'Peyda'))):selected==null?catalog(dark):formView(dark));}
@@ -420,7 +475,9 @@ class _InquiriesScreenState extends State<InquiriesScreen>{
           ]),
           const SizedBox(height: 17),
           Text('اطلاعات موردنیاز را وارد کنید', style: TextStyle(fontFamily: 'Peyda', color: dark ? Colors.white70 : const Color(0xFF66758A), fontSize: 11)),
-          const SizedBox(height: 14),
+          const SizedBox(height: 12),
+          if (_guideForService(s) case final guide?)
+            _serviceGuideCard(guide, dark),
           ...formFields,
           if ((int.tryParse('${s['price']}') ?? 0) > 0)
             Container(
