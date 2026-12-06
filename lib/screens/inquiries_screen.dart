@@ -86,8 +86,14 @@ class _InquiriesScreenState extends State<InquiriesScreen>{
   month = month.clamp(1, 12).toInt();
   day = day.clamp(1, Jalali(year, month, 1).monthLength).toInt();
   final years = List<int>.generate(now.year - 1300 + 1, (i) => now.year - i);
+  final dayController = FixedExtentScrollController(initialItem: day - 1);
+  final monthController = FixedExtentScrollController(initialItem: month - 1);
+  final yearController = FixedExtentScrollController(initialItem: years.indexOf(year));
+  const monthNames = ['فروردین','اردیبهشت','خرداد','تیر','مرداد','شهریور','مهر','آبان','آذر','دی','بهمن','اسفند'];
   await showModalBottomSheet<void>(
     context: context,
+    isScrollControlled: true,
+    useSafeArea: true,
     backgroundColor: Colors.transparent,
     builder: (sheetContext) => StatefulBuilder(
       builder: (ctx, setSheetState) {
@@ -96,43 +102,59 @@ class _InquiriesScreenState extends State<InquiriesScreen>{
         final dark = Theme.of(ctx).brightness == Brightness.dark;
         final surface = dark ? const Color(0xFF17263A) : Colors.white;
         final muted = dark ? Colors.white70 : const Color(0xFF64748B);
-        Widget wheel({required List<int> values, required int selectedValue, required ValueChanged<int> onChanged}) {
-          final selectedIndex = values.indexOf(selectedValue).clamp(0, values.length - 1).toInt();
+        Widget wheel({required FixedExtentScrollController controller, required int count, required int selectedIndex, required Widget Function(int) label}) {
           return Expanded(child: CupertinoPicker(
-            scrollController: FixedExtentScrollController(initialItem: selectedIndex),
-            itemExtent: 42, diameterRatio: 1.25, squeeze: 1.1,
-            useMagnifier: true, magnification: 1.06,
-            onSelectedItemChanged: (index) => onChanged(values[index]),
-            children: values.map((value) => Center(child: Text(value.toString().padLeft(2, '0'), style: TextStyle(fontFamily: 'Peyda', fontSize: 17, color: dark ? Colors.white : ink, fontWeight: FontWeight.w700)))).toList(),
+            scrollController: controller,
+            itemExtent: 44,
+            diameterRatio: 1.65,
+            squeeze: 1.08,
+            useMagnifier: true,
+            magnification: 1.08,
+            selectionOverlay: CupertinoPickerDefaultSelectionOverlay(
+              background: teal.withOpacity(dark ? .20 : .09),
+            ),
+            onSelectedItemChanged: (index) => setSheetState(() {}),
+            children: List<Widget>.generate(count, (i) => Center(child: label(i))),
           ));
         }
-        return Container(
-          height: 310, padding: const EdgeInsets.fromLTRB(18, 12, 18, 20),
-          decoration: BoxDecoration(color: surface, borderRadius: const BorderRadius.vertical(top: Radius.circular(24))),
-          child: Column(children: [
-            Container(width: 38, height: 4, decoration: BoxDecoration(color: muted.withOpacity(.35), borderRadius: BorderRadius.circular(8))),
-            const SizedBox(height: 13),
-            Row(children: [
-              const Expanded(child: Text('انتخاب تاریخ تولد', style: TextStyle(fontFamily: 'Peyda', fontSize: 14, fontWeight: FontWeight.w900))),
-              TextButton(onPressed: () => Navigator.pop(sheetContext), child: const Text('انصراف', style: TextStyle(fontFamily: 'Peyda'))),
-              const SizedBox(width: 5),
-              FilledButton(onPressed: () {
-                controller.text = '${year.toString().padLeft(4, '0')}/${month.toString().padLeft(2, '0')}/${day.toString().padLeft(2, '0')}';
-                if (mounted) setState(() {});
-                Navigator.pop(sheetContext);
-              }, style: FilledButton.styleFrom(backgroundColor: teal, foregroundColor: Colors.white), child: const Text('تأیید', style: TextStyle(fontFamily: 'Peyda'))),
+        final wheelStyle = TextStyle(fontFamily: 'Peyda', fontSize: 15, color: dark ? Colors.white : ink, fontWeight: FontWeight.w700);
+        return Align(
+          alignment: Alignment.bottomCenter,
+          child: Container(
+            height: 360,
+            padding: const EdgeInsets.fromLTRB(18, 12, 18, 18),
+            decoration: BoxDecoration(color: surface, borderRadius: const BorderRadius.vertical(top: Radius.circular(25))),
+            child: Column(children: [
+              Container(width: 38, height: 4, decoration: BoxDecoration(color: muted.withOpacity(.4), borderRadius: BorderRadius.circular(8))),
+              const SizedBox(height: 13),
+              Row(children: [
+                const Expanded(child: Text('انتخاب تاریخ تولد', style: TextStyle(fontFamily: 'Peyda', fontSize: 15, fontWeight: FontWeight.w900))),
+                TextButton(onPressed: () => Navigator.pop(sheetContext), child: const Text('انصراف', style: TextStyle(fontFamily: 'Peyda'))),
+                const SizedBox(width: 5),
+                FilledButton(onPressed: () {
+                  controller.text = '${year.toString().padLeft(4, '0')}/${month.toString().padLeft(2, '0')}/${day.toString().padLeft(2, '0')}';
+                  if (mounted) setState(() {});
+                  Navigator.pop(sheetContext);
+                }, style: FilledButton.styleFrom(backgroundColor: teal, foregroundColor: Colors.white), child: const Text('تأیید', style: TextStyle(fontFamily: 'Peyda'))),
+              ]),
+              const SizedBox(height: 5),
+              Row(children: [
+                wheel(controller: dayController, count: dayCount, selectedIndex: day - 1,
+                  label: (i) => Text('${(i + 1).toString().padLeft(2, '0')}', style: wheelStyle)),
+                wheel(controller: monthController, count: 12, selectedIndex: month - 1,
+                  label: (i) => Text(monthNames[i], style: wheelStyle.copyWith(fontSize: 12))),
+                wheel(controller: yearController, count: years.length, selectedIndex: years.indexOf(year),
+                  label: (i) => Text(years[i].toString(), style: wheelStyle)),
+              ]),
             ]),
-            const SizedBox(height: 6),
-            Row(children: [
-              wheel(values: List<int>.generate(dayCount, (i) => i + 1), selectedValue: day, onChanged: (v) => setSheetState(() => day = v)),
-              wheel(values: List<int>.generate(12, (i) => i + 1), selectedValue: month, onChanged: (v) => setSheetState(() { month = v; day = day.clamp(1, Jalali(year, month, 1).monthLength).toInt(); })),
-              wheel(values: years, selectedValue: year, onChanged: (v) => setSheetState(() { year = v; day = day.clamp(1, Jalali(year, month, 1).monthLength).toInt(); })),
-            ]),
-          ]),
+          ),
         );
       },
     ),
   );
+  dayController.dispose();
+  monthController.dispose();
+  yearController.dispose();
  }
  Future<void> load()async{setState(()=>loading=true);try{final r=await Future.wait([authService.authenticatedGet('$api?action=get_inquiry_catalog'),authService.authenticatedGet('$api?action=get_wallet'),authService.authenticatedGet('$api?action=get_inquiry_archive')]);final a=jsonDecode(r[0].body),w=jsonDecode(r[1].body),h=jsonDecode(r[2].body);if(a['success']==true){services=List<Map<String,dynamic>>.from(a['services']);providerMock=a['provider_mode']!='live';providerMessage=(a['provider_message']??'').toString();}if(w['success']==true)balance=int.tryParse('${w['balance']}')??0;if(h['success']==true)archive=List<Map<String,dynamic>>.from(h['data']);error=null;}catch(_){error='دریافت اطلاعات از سرور انجام نشد.';}if(mounted)setState(()=>loading=false);}
  List<Map<String,dynamic>> get visible=>[...services.where((e)=>e['category']==category), if(category=='رایگان') {'id':'__driving_license_exam__','title':'آزمون آیین نامه رانندگی','price':0,'fields':<String>[],'category':'رایگان'}];
@@ -193,7 +215,38 @@ class _InquiriesScreenState extends State<InquiriesScreen>{
  }
 
  void toast(String s)=>ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text(s,style:const TextStyle(fontFamily:'Peyda')),behavior:SnackBarBehavior.floating));
- Future<void> runInquiry()async{if(selected==null||busy)return;final keys=List<String>.from(selected!['fields']??[]);final input={for(final k in keys)k:(k=='replaced_parts'?selectedParts.toList():fields[k]!.text.trim())};if(keys.contains('plate_number')){final left=fields['plate_left']?.text.trim()??'';final mid=fields['plate_mid']?.text.trim()??'';final iran=fields['plate_iran']?.text.trim()??'';if(left.length!=2||mid.length!=3||iran.length!=2){toast('شماره پلاک را کامل و صحیح وارد کنید');return;}input['plate_number']='$left-$plateLetter-$mid-$iran';}if(input.values.any((v)=>v is List ? v.isEmpty : v.toString().trim().isEmpty)){toast('همه فیلدها را تکمیل کنید و حداقل یک قطعه تعویض‌شده را انتخاب کنید');return;}setState(()=>busy=true);try{final r=await authService.authenticatedPostJson('$api?action=run_inquiry',body:{'service_id':selected!['id'],'input':input,'request_key':'inq-${DateTime.now().microsecondsSinceEpoch}',});final d=jsonDecode(r.body);if(d['success']==true){setState(()=>result=Map<String,dynamic>.from(d));await load();}else{toast(d['message']??'استعلام ناموفق بود');if(d['refunded']==true)await load();}}catch(_){toast('خطا در ارتباط با سرور');}finally{if(mounted)setState(()=>busy=false);}}
+ Future<void> runInquiry()async{
+  if(selected==null||busy)return;
+  final serviceId = selected!['id'].toString();
+  final keys=List<String>.from(selected!['fields']??[]);
+  final input={for(final k in keys)k:(k=='replaced_parts'?selectedParts.toList():fields[k]!.text.trim())};
+  if(keys.contains('plate_number')){
+    final left=fields['plate_left']?.text.trim()??'';
+    final mid=fields['plate_mid']?.text.trim()??'';
+    final iran=fields['plate_iran']?.text.trim()??'';
+    if(left.length!=2||mid.length!=3||iran.length!=2){toast('شماره پلاک را کامل و صحیح وارد کنید');return;}
+    input['plate_number']='$left-$plateLetter-$mid-$iran';
+  }
+  if(input.values.any((v)=>v is List ? v.isEmpty : v.toString().trim().isEmpty)){toast('همه فیلدها را تکمیل کنید و حداقل یک قطعه تعویض‌شده را انتخاب کنید');return;}
+  setState(()=>busy=true);
+  try{
+    final r=await authService.authenticatedPostJson('$api?action=run_inquiry',body:{'service_id':serviceId,'input':input,'request_key':'inq-${DateTime.now().microsecondsSinceEpoch}'});
+    final d=jsonDecode(r.body);
+    if(d['success']==true){
+      if(serviceId=='periodic_service'){
+        setState(()=>result=null);
+        toast('اطلاعات سرویس دوره‌ای با موفقیت در بایگانی ثبت شد');
+      }else{
+        setState(()=>result=Map<String,dynamic>.from(d));
+      }
+      await load();
+    }else{
+      toast(d['message']??'استعلام ناموفق بود');
+      if(d['refunded']==true)await load();
+    }
+  }catch(_){toast('خطا در ارتباط با سرور');}
+  finally{if(mounted)setState(()=>busy=false);}
+ }
  @override Widget build(BuildContext context){final dark=Theme.of(context).brightness==Brightness.dark;return Scaffold(backgroundColor:dark?const Color(0xFF0D1726):const Color(0xFFF4F7FA),appBar:AppBar(backgroundColor:dark?const Color(0xFF111E30):Colors.white,foregroundColor:dark?Colors.white:ink,elevation:0,title:const Text('استعلامات رسمی',style:TextStyle(fontFamily:'Peyda',fontWeight:FontWeight.w800)),actions:[IconButton(onPressed:showArchive,icon:const Icon(Icons.history_rounded)),IconButton(onPressed:load,icon:const Icon(Icons.refresh))]),body:loading?const Center(child:CircularProgressIndicator(color:teal)):error!=null?Center(child:Text(error!,style:const TextStyle(fontFamily:'Peyda'))):selected==null?catalog(dark):formView(dark));}
  Widget catalog(bool dark) {
   final bg = dark ? const Color(0xFF0D1726) : const Color(0xFFF3F6FA);
@@ -379,67 +432,82 @@ class _InquiriesScreenState extends State<InquiriesScreen>{
  }
 
  Widget plateNumberField(bool dark) {
-  final fieldBg = dark ? const Color(0xFF0F1D2D) : Colors.white;
+  final fieldBg = dark ? const Color(0xFF0F1D2D) : const Color(0xFFF8FAFC);
   final fieldText = dark ? Colors.white : ink;
-  final fieldBorder = dark ? Colors.white24 : const Color(0xFFD8DEE5);
+  final border = dark ? Colors.white24 : const Color(0xFFDCE4EC);
   InputDecoration dec(String label) => InputDecoration(
     labelText: label, counterText: '', isDense: true,
-    labelStyle: TextStyle(fontFamily: 'Peyda', fontSize: 10, color: dark ? Colors.white70 : Colors.blueGrey),
+    labelStyle: TextStyle(fontFamily: 'Peyda', fontSize: 10, color: dark ? Colors.white60 : const Color(0xFF718096)),
     filled: true, fillColor: fieldBg,
-    contentPadding: const EdgeInsets.symmetric(horizontal: 7, vertical: 13),
-    enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(8), borderSide: BorderSide(color: fieldBorder)),
-    focusedBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(8), borderSide: const BorderSide(color: teal, width: 1.4)),
+    contentPadding: const EdgeInsets.symmetric(horizontal: 4, vertical: 13),
+    enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(10), borderSide: BorderSide(color: border)),
+    focusedBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(10), borderSide: const BorderSide(color: teal, width: 1.5)),
+  );
+  Widget numberField(String key, String label, int length, int flex) => Expanded(
+    flex: flex,
+    child: TextField(
+      controller: fields.putIfAbsent(key, () => TextEditingController()),
+      keyboardType: TextInputType.number,
+      maxLength: length,
+      textAlign: TextAlign.center,
+      textDirection: TextDirection.ltr,
+      style: TextStyle(fontFamily: 'Peyda', fontSize: 19, fontWeight: FontWeight.w900, color: fieldText),
+      decoration: dec(label),
+    ),
   );
   return Container(
-    margin: const EdgeInsets.only(bottom: 14),
-    padding: const EdgeInsets.all(10),
-    decoration: BoxDecoration(color: dark ? const Color(0xFF17263A) : const Color(0xFFFDFDFD),
-      borderRadius: BorderRadius.circular(13), border: Border.all(color: fieldBorder, width: 1.2),
-      boxShadow: dark ? const [] : const [BoxShadow(color: Color(0x10000000), blurRadius: 8, offset: Offset(0, 3))]),
-    child: Row(
-      textDirection: TextDirection.ltr,
-      children: [
-        Expanded(flex: 2, child: TextField(
-          controller: fields.putIfAbsent('plate_left', () => TextEditingController()),
-          keyboardType: TextInputType.number, maxLength: 2, textAlign: TextAlign.center,
-          style: TextStyle(fontSize: 19, fontWeight: FontWeight.w900, color: fieldText),
-          decoration: dec('دو رقم'),
-        )),
-        const SizedBox(width: 5),
-        Expanded(flex: 2, child: DropdownButtonFormField<String>(
-          value: plateLetter, isExpanded: true,
-          decoration: dec('حرف'),
-          style: TextStyle(fontFamily: 'Peyda', color: fieldText, fontWeight: FontWeight.w900, fontSize: 16),
-          items: const ['الف','ب','پ','ت','ث','ج','د','ر','ز','س','ش','ص','ط','ع','ف','ق','ک','گ','ل','م','ن','و','ه','ی','ژ']
-              .map((v) => DropdownMenuItem(value: v, child: Text(v))).toList(),
-          onChanged: (v) => setState(() => plateLetter = v ?? 'الف'),
-        )),
-        const SizedBox(width: 5),
-        Expanded(flex: 3, child: TextField(
-          controller: fields.putIfAbsent('plate_mid', () => TextEditingController()),
-          keyboardType: TextInputType.number, maxLength: 3, textAlign: TextAlign.center,
-          style: TextStyle(fontSize: 19, fontWeight: FontWeight.w900, color: fieldText),
-          decoration: dec('سه رقم'),
-        )),
-        const SizedBox(width: 5),
-        Container(
-          width: 43, height: 62,
-          decoration: BoxDecoration(color: const Color(0xFF174A8B), borderRadius: BorderRadius.circular(8)),
-          child: const Column(mainAxisAlignment: MainAxisAlignment.center, children: [
-            Text('IR', style: TextStyle(color: Colors.white, fontSize: 9, fontWeight: FontWeight.w900)),
-            Text('ایران', style: TextStyle(color: Colors.white, fontFamily: 'Peyda', fontSize: 9, fontWeight: FontWeight.w800)),
-            Text('ایران', style: TextStyle(color: Colors.white70, fontFamily: 'Peyda', fontSize: 7)),
-          ]),
-        ),
-        const SizedBox(width: 5),
-        SizedBox(width: 42, child: TextField(
-          controller: fields.putIfAbsent('plate_iran', () => TextEditingController()),
-          keyboardType: TextInputType.number, maxLength: 2, textAlign: TextAlign.center,
-          style: TextStyle(fontSize: 18, fontWeight: FontWeight.w900, color: fieldText),
-          decoration: dec('ایران'),
-        )),
-      ],
+    margin: const EdgeInsets.only(bottom: 16),
+    padding: const EdgeInsets.fromLTRB(12, 12, 12, 13),
+    decoration: BoxDecoration(
+      color: dark ? const Color(0xFF17263A) : Colors.white,
+      borderRadius: BorderRadius.circular(17),
+      border: Border.all(color: border),
+      boxShadow: dark ? const [] : [BoxShadow(color: Colors.black.withOpacity(.035), blurRadius: 13, offset: const Offset(0, 4))],
     ),
+    child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+      Row(children: [
+        const Icon(Icons.directions_car_filled_rounded, color: teal, size: 18),
+        const SizedBox(width: 7),
+        Text('پلاک خودرو', style: TextStyle(fontFamily: 'Peyda', fontSize: 12, fontWeight: FontWeight.w900, color: dark ? Colors.white : ink)),
+        const Spacer(),
+        Text('ایران', style: TextStyle(fontFamily: 'Peyda', fontSize: 10, color: dark ? Colors.white60 : const Color(0xFF718096))),
+      ]),
+      const SizedBox(height: 11),
+      Row(
+        textDirection: TextDirection.ltr,
+        crossAxisAlignment: CrossAxisAlignment.center,
+        children: [
+          numberField('plate_left', 'دو رقم', 2, 2),
+          const SizedBox(width: 6),
+          Expanded(flex: 2, child: DropdownButtonFormField<String>(
+            value: plateLetter,
+            isExpanded: true,
+            decoration: dec('حرف'),
+            style: TextStyle(fontFamily: 'Peyda', color: fieldText, fontWeight: FontWeight.w900, fontSize: 16),
+            items: const ['الف','ب','پ','ت','ث','ج','د','ر','ز','س','ش','ص','ط','ع','ف','ق','ک','گ','ل','م','ن','و','ه','ی','ژ']
+              .map((v) => DropdownMenuItem(value: v, child: Center(child: Text(v)))).toList(),
+            onChanged: (v) => setState(() => plateLetter = v ?? 'الف'),
+          )),
+          const SizedBox(width: 6),
+          numberField('plate_mid', 'سه رقم', 3, 3),
+          const SizedBox(width: 6),
+          Container(
+            width: 42, height: 57,
+            decoration: BoxDecoration(color: const Color(0xFF174A8B), borderRadius: BorderRadius.circular(9)),
+            child: const Column(mainAxisAlignment: MainAxisAlignment.center, children: [
+              Text('IR', style: TextStyle(color: Colors.white, fontSize: 9, fontWeight: FontWeight.w900)),
+              Text('ایران', style: TextStyle(color: Colors.white, fontFamily: 'Peyda', fontSize: 9, fontWeight: FontWeight.w800)),
+              Text('ایران', style: TextStyle(color: Colors.white70, fontFamily: 'Peyda', fontSize: 7)),
+            ]),
+          ),
+          const SizedBox(width: 6),
+          numberField('plate_iran', 'ایران', 2, 2),
+        ],
+      ),
+      const SizedBox(height: 7),
+      Text('شماره پلاک را مطابق کارت خودرو وارد کنید', textAlign: TextAlign.center,
+        style: TextStyle(fontFamily: 'Peyda', fontSize: 9, color: dark ? Colors.white54 : const Color(0xFF8290A2))),
+    ]),
   );
  }
 
@@ -590,13 +658,13 @@ class _InquiriesScreenState extends State<InquiriesScreen>{
           ),
         ]),
       ),
-      if (result != null && _resultEntries(Map<String, dynamic>.from(result!['result'] ?? {}), dark).isNotEmpty)
+      if (result != null && selected!['id'] != 'periodic_service' && _resultEntries(_visibleResultPayload(Map<String, dynamic>.from(result!['result'] ?? {})), dark).isNotEmpty)
         Container(
           margin: const EdgeInsets.only(top: 15), padding: const EdgeInsets.all(16),
           decoration: BoxDecoration(color: bgCard, borderRadius: BorderRadius.circular(17)),
           child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
             const Text('نتیجه استعلام', style: TextStyle(fontFamily: 'Peyda', fontWeight: FontWeight.w900)),
-            ..._resultEntries(Map<String, dynamic>.from(result!['result'] ?? {}), dark),
+            ..._resultEntries(_visibleResultPayload(Map<String, dynamic>.from(result!['result'] ?? {})), dark),
           ]),
         ),
     ],
@@ -691,14 +759,14 @@ class _InquiriesScreenState extends State<InquiriesScreen>{
                 const SizedBox(height: 8),
                 ...input.entries.map((e) => e.key == 'plate_number' ? _archivePlateRow(e.value.toString()) : _archiveInfoRow(labels[e.key] ?? e.key, e.value.toString())),
               ],
-              if ((data['service_id'] ?? item['service_id']).toString() != 'periodic_service' && resultData.isNotEmpty && _resultEntries(resultData, Theme.of(context).brightness == Brightness.dark).isNotEmpty) ...[
+              if ((data['service_id'] ?? item['service_id']).toString() != 'periodic_service' && resultData.isNotEmpty && _resultEntries(_visibleResultPayload(resultData), Theme.of(context).brightness == Brightness.dark).isNotEmpty) ...[
                 const SizedBox(height: 18),
                 const Text('پاسخ سرویس', style: TextStyle(fontFamily: 'Peyda', fontWeight: FontWeight.w900, fontSize: 13)),
                 const SizedBox(height: 8),
                 if (resultData.isEmpty)
                   const Text('پاسخی برای این درخواست ذخیره نشده است.', style: TextStyle(fontFamily: 'Peyda', color: Colors.black54, fontSize: 12))
                 else
-                  ..._resultEntries(resultData, Theme.of(context).brightness == Brightness.dark),
+                  ..._resultEntries(_visibleResultPayload(resultData), Theme.of(context).brightness == Brightness.dark),
               ],
             ],
           ),
@@ -785,6 +853,13 @@ class _InquiriesScreenState extends State<InquiriesScreen>{
   const map = {'active':'فعال','Active':'فعال','inactive':'غیرفعال','valid':'معتبر','invalid':'نامعتبر','success':'موفق','failed':'ناموفق','local':'ثبت داخلی','NovinOne':'نوین‌وان','external_link':'پیوند خارجی','DEBIT':'نقدی','CREDIT':'اعتباری','UNKNOWN':'نامشخص','MALE':'مرد','FEMALE':'زن'};
   final raw = value.toString();
   return map[raw] ?? raw;
+ }
+ Map<String, dynamic> _visibleResultPayload(Map<String, dynamic> raw) {
+  dynamic payload = raw;
+  if (payload['response'] is Map) payload = payload['response'];
+  if (payload is Map && payload['data'] is Map) payload = payload['data'];
+  if (payload is Map && payload['result'] is Map) payload = payload['result'];
+  return payload is Map ? Map<String, dynamic>.from(payload) : <String, dynamic>{};
  }
  List<Widget> _resultEntries(Map<String, dynamic> values, bool dark, {int depth = 0}) {
   final widgets = <Widget>[];
