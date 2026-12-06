@@ -230,7 +230,8 @@ class ExpertLetterheadPreferences {
         ),
       ),
     );
-  }}
+  }
+}
 
 class ExpertElectronicSignatureField extends StatelessWidget {
   final SignatureController controller;
