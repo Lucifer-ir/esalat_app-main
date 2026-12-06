@@ -273,24 +273,9 @@ class _ColorInspectionScreenState extends State<ColorInspectionScreen> {
                                 style: pw.TextStyle(font: fontBold, fontSize: 14, color: PdfColors.white),
                                 textAlign: pw.TextAlign.center),
                               pw.SizedBox(height: 6),
-                              pw.Container(
-                                padding: const pw.EdgeInsets.symmetric(horizontal: 10, vertical: 3),
-                                decoration: pw.BoxDecoration(
-                                  borderRadius: pw.BorderRadius.circular(12),
-                                  border: pw.Border.all(color: PdfColor.fromInt(0x80FFFFFF), width: 0.6)),
-                                child: pw.Row(mainAxisSize: pw.MainAxisSize.min, children: [
-                                  pw.Text('نام کارشناس: ', style: pw.TextStyle(font: font, fontSize: 9, color: PdfColors.white)),
-                                  pw.Text(record['expertName']?.toString() ?? '', style: pw.TextStyle(font: fontBold, fontSize: 10, color: PdfColors.white)),
-                                ]),
-                              ),
-                              pw.SizedBox(height: 4),
-                              pw.Wrap(
-                                spacing: 10,
-                                runSpacing: 3,
-                                children: [
-                                  pw.Text('رشته: ${record['expertField']?.toString() ?? ''}', style: pw.TextStyle(font: font, fontSize: 8.5, color: PdfColors.white)),
-                                  pw.Text('شماره پرونده: ${record['caseNumber']?.toString() ?? '---'}', style: pw.TextStyle(font: font, fontSize: 8.5, color: PdfColors.white)),
-                                ],
+                              pw.Text(
+                                'شماره پرونده: ${record['caseNumber']?.toString() ?? '---'}',
+                                style: pw.TextStyle(font: font, fontSize: 8.5, color: PdfColors.white),
                               ),
                             ],
                           ),
