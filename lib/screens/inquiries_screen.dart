@@ -765,13 +765,18 @@ class _InquiriesScreenState extends State<InquiriesScreen>{
         decoration: BoxDecoration(color: teal.withOpacity(.10), borderRadius: BorderRadius.circular(12)),
         child: Text('${list.length} پلاک فعال به نام شما ثبت شده', style: const TextStyle(fontFamily: 'Peyda', color: teal, fontWeight: FontWeight.w900, fontSize: 12))),
       if (list.isEmpty) const Text('پلاک فعالی گزارش نشد.', style: TextStyle(fontFamily: 'Peyda', fontSize: 12))
-      else ...list.map((e) => Container(margin: const EdgeInsets.only(bottom: 8), padding: const EdgeInsets.all(13),
-        decoration: BoxDecoration(color: bg, borderRadius: BorderRadius.circular(12)),
-        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Text((e['convertedPlateNum'] ?? 'پلاک نامشخص').toString(), style: TextStyle(fontFamily: 'Peyda', color: fg, fontSize: 16, fontWeight: FontWeight.w900)),
-          const SizedBox(height: 7),
-          row('وضعیت پلاک', (e['plateStatus'] is Map ? e['plateStatus']['description'] : 'نامشخص').toString()),
-        ]))),
+      else ...list.map((e) => Container(
+        margin: const EdgeInsets.only(bottom: 10),
+        padding: const EdgeInsets.all(12),
+        decoration: BoxDecoration(color: bg, borderRadius: BorderRadius.circular(13)),
+        child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          _activeIranianPlateCard(
+            (e['convertedPlateNum'] ?? '').toString(),
+            (e['plateStatus'] is Map ? e['plateStatus']['description'] : 'نامشخص').toString(),
+            dark,
+          ),
+        ]),
+      )),
     ];
   }
   if (serviceId == 'license_negative_score') {
@@ -851,6 +856,83 @@ class _InquiriesScreenState extends State<InquiriesScreen>{
     ));
     await Printing.layoutPdf(onLayout: (_) async => doc.save(), name: 'vehicle-inquiry.pdf');
   } catch (_) { toast('ساخت فایل PDF انجام نشد.'); }
+ }
+
+ Widget _activeIranianPlateCard(String raw, String status, bool dark) {
+  final normalized = _englishDigits(raw);
+  final letterMatch = RegExp(r'[آ-ی]').firstMatch(normalized);
+  final digitGroups = RegExp(r'\d+').allMatches(normalized).map((m) => m.group(0)!).toList();
+  final valid = letterMatch != null && digitGroups.length >= 3;
+  final left = valid ? digitGroups[0] : '—';
+  final middle = valid ? digitGroups[1] : '—';
+  final region = valid ? digitGroups[2] : '—';
+  final letter = valid ? letterMatch.group(0)! : '—';
+  String persianDigits(String value) {
+    const latin = '0123456789', persian = '۰۱۲۳۴۵۶۷۸۹';
+    for (var i = 0; i < 10; i++) {
+      value = value.replaceAll(latin[i], persian[i]);
+    }
+    return value;
+  }
+
+  final plateText = dark ? Colors.black87 : const Color(0xFF17263C);
+  Widget numberCell(String value, {double width = 43}) => SizedBox(
+    width: width,
+    child: Center(child: Text(persianDigits(value),
+      maxLines: 1, style: TextStyle(fontFamily: 'Peyda', fontSize: 17,
+        fontWeight: FontWeight.w900, color: plateText))),
+  );
+
+  return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+    Container(
+      height: 76,
+      decoration: BoxDecoration(
+        color: const Color(0xFFFDFDFB),
+        border: Border.all(color: const Color(0xFFCBD2D8), width: 1.2),
+        borderRadius: BorderRadius.circular(10),
+        boxShadow: const [BoxShadow(color: Color(0x12000000), blurRadius: 5, offset: Offset(0, 2))],
+      ),
+      clipBehavior: Clip.antiAlias,
+      child: Row(textDirection: TextDirection.ltr, children: [
+        Expanded(child: numberCell(left)),
+        Container(width: 1, height: 48, color: const Color(0xFFE2E5E8)),
+        Expanded(child: Center(child: Text(letter,
+          style: const TextStyle(fontFamily: 'Peyda', fontSize: 20,
+            fontWeight: FontWeight.w900, color: Color(0xFF17263C))))),
+        Container(width: 1, height: 48, color: const Color(0xFFE2E5E8)),
+        Expanded(child: numberCell(middle)),
+        Container(
+          width: 48,
+          height: double.infinity,
+          color: const Color(0xFF174A8B),
+          padding: const EdgeInsets.symmetric(vertical: 5),
+          child: Column(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
+            const Text('IR', style: TextStyle(color: Colors.white, fontSize: 10, fontWeight: FontWeight.w900)),
+            Container(width: 18, height: 12, decoration: BoxDecoration(
+              border: Border.all(color: Colors.white70, width: .7),
+              borderRadius: BorderRadius.circular(2)),
+              child: const Column(children: [
+                Expanded(child: ColoredBox(color: Color(0xFF239B56))),
+                Expanded(child: ColoredBox(color: Colors.white)),
+                Expanded(child: ColoredBox(color: Color(0xFFDA3333))),
+              ]),
+            ),
+            const Text('IRAN', style: TextStyle(color: Colors.white, fontSize: 7, fontWeight: FontWeight.w800)),
+          ]),
+        ),
+        numberCell(region, width: 39),
+      ]),
+    ),
+    const SizedBox(height: 9),
+    Row(children: [
+      const Icon(Icons.verified_rounded, color: teal, size: 16),
+      const SizedBox(width: 6),
+      Expanded(child: Text('وضعیت پلاک: $status',
+        style: TextStyle(fontFamily: 'Peyda', fontSize: 11,
+          fontWeight: FontWeight.w700,
+          color: dark ? Colors.white70 : const Color(0xFF526174)))),
+    ]),
+  ]);
  }
 
  String _jalaliDate(dynamic raw) {
