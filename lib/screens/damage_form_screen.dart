@@ -190,6 +190,22 @@ class _DamageFormScreenState extends State<DamageFormScreen> {
         margin: const pw.EdgeInsets.fromLTRB(34, 30, 34, 30),
         textDirection: pw.TextDirection.rtl,
         crossAxisAlignment: pw.CrossAxisAlignment.stretch,
+        footer: (pw.Context context) => pw.Container(
+          width: double.infinity,
+          alignment: pw.Alignment.centerRight,
+          padding: const pw.EdgeInsets.only(bottom: 2),
+          child: pw.Directionality(
+            textDirection: pw.TextDirection.rtl,
+            child: pw.Text(
+              'تاریخ چاپ: $dateStr',
+              style: pw.TextStyle(
+                font: peydaFont,
+                fontSize: 8,
+                color: PdfColors.grey600,
+              ),
+            ),
+          ),
+        ),
         pageTheme: pw.PageTheme(
           // حاشیه محتوای صفحه و قاب بیرونی از یک مبنا محاسبه می‌شوند.
           margin: const pw.EdgeInsets.all(56.7),
@@ -377,29 +393,12 @@ class _DamageFormScreenState extends State<DamageFormScreen> {
                   pw.SizedBox(height: 16),
                   
                   signatureWidget,
-                  pw.Divider(color: PdfColors.black, thickness: 0.5, height: 6),
                   pw.SizedBox(height: 8),
                   
-                  // خط جداکننده پایین
+                  // جداکننده انتهای محتوای گزارش
                   pw.Divider(
                     color: PdfColors.grey400,
                     thickness: 0.5,
-                  ),
-                  pw.SizedBox(height: 4),
-                  
-                  // فوتر
-                  pw.Row(
-                    mainAxisAlignment: pw.MainAxisAlignment.spaceBetween,
-                    children: [
-                      pw.Text(
-                        'تاریخ چاپ: $dateStr',
-                        style: pw.TextStyle(
-                          font: peydaFont,
-                          fontSize: 8,
-                          color: PdfColors.grey600,
-                        )
-                      ),
-                    ]
                   ),
         ].map((widget) => pw.Container(
           width: double.infinity,
