@@ -57,6 +57,7 @@ class _DamageFormScreenState extends State<DamageFormScreen> {
   final SignatureController _electronicSignatureController = SignatureController(penStrokeWidth: 2, penColor: Colors.black, exportBackgroundColor: Colors.white);
   final TextEditingController _expertSignature = TextEditingController();
   final TextEditingController _expertField = TextEditingController();
+  final TextEditingController _expertLicense = TextEditingController();
 
   int? _year, _month, _day;
   String _expertTitle = 'کارشناس رسمی دادگستری';
@@ -110,6 +111,7 @@ class _DamageFormScreenState extends State<DamageFormScreen> {
         _showElectronicSignature = ['1', 'true', 'yes'].contains((widget.editData!['expert_electronic_signature'] ?? '').toString().toLowerCase());
         _expertSignature.text = widget.editData!['expert_signature'] ?? '';
         _expertField.text = widget.editData!['expert_field'] ?? '';
+        _expertLicense.text = widget.editData!['expert_license'] ?? '';
         _expertTitle = widget.editData!['expert_title'] == 'کارشناس عالی تصادفات و امور فنی' ? 'کارشناس رسمی قوه قضائیه' : (widget.editData!['expert_title'] ?? 'کارشناس رسمی دادگستری');
 
         if (widget.editData!['report_date'] != null) {
@@ -126,7 +128,9 @@ class _DamageFormScreenState extends State<DamageFormScreen> {
 
   @override
   void dispose() {
+    _expertSignature.dispose();
     _expertField.dispose();
+    _expertLicense.dispose();
     _electronicSignatureController.dispose();
     super.dispose();
   }
@@ -164,6 +168,9 @@ class _DamageFormScreenState extends State<DamageFormScreen> {
       reportTitle: widget.reportTitle,
       logoSelection: _selectedLogo,
       expertTitle: _expertTitle,
+      expertName: _expertSignature.text,
+      expertField: _expertField.text,
+      expertLicense: _expertLicense.text,
       textFont: peydaFont,
       titleFont: titrFont,
     );
@@ -219,9 +226,7 @@ class _DamageFormScreenState extends State<DamageFormScreen> {
         build: (pw.Context context) => [
                   ...letterheadWidgets,
 
-                  pw.SizedBox(height: 16),
-                  
-                  pw.SizedBox(height: 12),
+                  pw.SizedBox(height: 4),
                   
                   // بخش گزارش
                   pw.Text(
@@ -234,7 +239,7 @@ class _DamageFormScreenState extends State<DamageFormScreen> {
                       fontWeight: pw.FontWeight.bold,
                     )
                   ),
-                  pw.SizedBox(height: 4),
+                  pw.SizedBox(height: 2),
                   pw.Container(
                     padding: const pw.EdgeInsets.all(8),
                     decoration: pw.BoxDecoration(
@@ -431,6 +436,7 @@ class _DamageFormScreenState extends State<DamageFormScreen> {
       'opinion_text': _opinion.text,
       'expert_signature': _expertSignature.text,
       'expert_field': _expertField.text,
+      'expert_license': _expertLicense.text,
       'expert_title': _expertTitle,
       'letterhead_logo': _selectedLogo,
       'vehicle_type': _vehicleType.text,
@@ -636,6 +642,10 @@ class _DamageFormScreenState extends State<DamageFormScreen> {
                   ),
                   _buildCard('اطلاعات پرونده', [
                     _buildFormField(controller: _caseNumber, label: 'شماره پرونده'),
+                    const SizedBox(height: 8),
+                    _buildFormField(controller: _expertSignature, label: 'نام کارشناس'),
+                    _buildFormField(controller: _expertField, label: 'رشته کارشناس'),
+                    _buildFormField(controller: _expertLicense, label: 'شماره پروانه'),
                     const SizedBox(height: 10),
                     Row(
                       textDirection: TextDirection.rtl,
@@ -782,8 +792,6 @@ class _DamageFormScreenState extends State<DamageFormScreen> {
                       ),
                     ),
                     const SizedBox(height: 10),
-                    _buildFormField(controller: _expertSignature, label: 'نام کارشناس'),
-                    _buildFormField(controller: _expertField, label: 'رشته کارشناسی'),
                     const SizedBox(height: 8),
                     ExpertElectronicSignatureField(
                       controller: _electronicSignatureController,
