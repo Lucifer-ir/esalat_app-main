@@ -126,7 +126,7 @@ class _InquiriesScreenState extends State<InquiriesScreen>{
             Row(children: [
               wheel(values: List<int>.generate(dayCount, (i) => i + 1), selectedValue: day, onChanged: (v) => setSheetState(() => day = v)),
               wheel(values: List<int>.generate(12, (i) => i + 1), selectedValue: month, onChanged: (v) => setSheetState(() { month = v; day = day.clamp(1, Jalali(year, month, 1).monthLength).toInt(); })),
-              wheel(values: years, selectedValue: year, onChanged: (v) => setSheetState(() { year = v; day = day.clamp(1, Jalali(year, month, 1).monthLength); })),
+              wheel(values: years, selectedValue: year, onChanged: (v) => setSheetState(() { year = v; day = day.clamp(1, Jalali(year, month, 1).monthLength).toInt(); })),
             ]),
           ]),
         );
