@@ -56,6 +56,7 @@ class _DamageFormScreenState extends State<DamageFormScreen> {
   bool _showElectronicSignature = false;
   final SignatureController _electronicSignatureController = SignatureController(penStrokeWidth: 2, penColor: Colors.black, exportBackgroundColor: Colors.white);
   final TextEditingController _expertSignature = TextEditingController();
+  final TextEditingController _expertField = TextEditingController();
 
   int? _year, _month, _day;
   String _expertTitle = 'کارشناس رسمی دادگستری';
@@ -108,6 +109,7 @@ class _DamageFormScreenState extends State<DamageFormScreen> {
         _marketValue.text = widget.editData!['market_value'] ?? '';
         _showElectronicSignature = ['1', 'true', 'yes'].contains((widget.editData!['expert_electronic_signature'] ?? '').toString().toLowerCase());
         _expertSignature.text = widget.editData!['expert_signature'] ?? '';
+        _expertField.text = widget.editData!['expert_field'] ?? '';
         _expertTitle = widget.editData!['expert_title'] == 'کارشناس عالی تصادفات و امور فنی' ? 'کارشناس رسمی قوه قضائیه' : (widget.editData!['expert_title'] ?? 'کارشناس رسمی دادگستری');
 
         if (widget.editData!['report_date'] != null) {
@@ -124,6 +126,7 @@ class _DamageFormScreenState extends State<DamageFormScreen> {
 
   @override
   void dispose() {
+    _expertField.dispose();
     _electronicSignatureController.dispose();
     super.dispose();
   }
@@ -171,6 +174,7 @@ class _DamageFormScreenState extends State<DamageFormScreen> {
       textFont: peydaFont,
       titleFont: titrFont,
       typedSignature: _expertSignature.text,
+      expertField: _expertField.text,
       electronicSignatureBytes: electronicSignatureBytes,
       showElectronicSignature: _showElectronicSignature,
     );
@@ -372,11 +376,9 @@ class _DamageFormScreenState extends State<DamageFormScreen> {
                   ),
                   pw.SizedBox(height: 16),
                   
-                  if (electronicSignatureBytes != null && electronicSignatureBytes.isNotEmpty) ...[
-                    signatureWidget,
-                    pw.Divider(color: PdfColors.black, thickness: 0.5, height: 6),
-                    pw.SizedBox(height: 8),
-                  ],
+                  signatureWidget,
+                  pw.Divider(color: PdfColors.black, thickness: 0.5, height: 6),
+                  pw.SizedBox(height: 8),
                   
                   // خط جداکننده پایین
                   pw.Divider(
@@ -437,6 +439,7 @@ class _DamageFormScreenState extends State<DamageFormScreen> {
       'report_text': _reportText.text,
       'opinion_text': _opinion.text,
       'expert_signature': _expertSignature.text,
+      'expert_field': _expertField.text,
       'expert_title': _expertTitle,
       'letterhead_logo': _selectedLogo,
       'vehicle_type': _vehicleType.text,
@@ -789,6 +792,7 @@ class _DamageFormScreenState extends State<DamageFormScreen> {
                     ),
                     const SizedBox(height: 10),
                     _buildFormField(controller: _expertSignature, label: 'نام کارشناس'),
+                    _buildFormField(controller: _expertField, label: 'رشته کارشناسی'),
                     const SizedBox(height: 8),
                     ExpertElectronicSignatureField(
                       controller: _electronicSignatureController,

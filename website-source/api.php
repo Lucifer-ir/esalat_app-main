@@ -2157,6 +2157,7 @@ if ($action === 'save_damage') {
             $stmt = $db->prepare("UPDATE {$reportTable} SET 
                 case_number = :case_number, report_date = :report_date, attachment = :attachment,
                 report_text = :report_text, opinion_text = :opinion_text, expert_signature = :expert_signature,
+                expert_field = :expert_field,
                 expert_electronic_signature = :expert_electronic_signature,
                 expert_title = :expert_title,
                 vehicle_type = :vehicle_type, vehicle_system = :vehicle_system, vehicle_tip = :vehicle_tip,
@@ -2169,7 +2170,7 @@ if ($action === 'save_damage') {
             $stmt->execute([
                 ':case_number' => $data['case_number'], ':report_date' => $data['report_date'],
                 ':attachment' => $data['attachment'], ':report_text' => $data['report_text'],
-                ':opinion_text' => $data['opinion_text'], ':expert_signature' => $data['expert_signature'],
+                ':opinion_text' => $data['opinion_text'], ':expert_signature' => $data['expert_signature'], ':expert_field' => $data['expert_field'] ?? '',
                 ':expert_electronic_signature' => $data['expert_electronic_signature'] ?? '0',
                 ':expert_title' => $data['expert_title'],
                 ':vehicle_type' => $data['vehicle_type'], ':vehicle_system' => $data['vehicle_system'],
@@ -2186,11 +2187,11 @@ if ($action === 'save_damage') {
         } else {
             $stmt = $db->prepare("INSERT INTO {$reportTable} (
                 user_id, case_number, report_date, attachment, report_text, opinion_text,
-                expert_signature, expert_electronic_signature, expert_title, vehicle_type, vehicle_system, vehicle_tip, police_number,
+                expert_signature, expert_field, expert_electronic_signature, expert_title, vehicle_type, vehicle_system, vehicle_tip, police_number,
                 engine_no, chassis_no, color, axles, model, damage_parts, price_drop, market_value, letterhead_logo, pdf_base64
             ) VALUES (
                 :user_id, :case_number, :report_date, :attachment, :report_text, :opinion_text,
-                :expert_signature, :expert_electronic_signature, :expert_title, :vehicle_type, :vehicle_system, :vehicle_tip, :police_number,
+                :expert_signature, :expert_field, :expert_electronic_signature, :expert_title, :vehicle_type, :vehicle_system, :vehicle_tip, :police_number,
                 :engine_no, :chassis_no, :color, :axles, :model, :damage_parts, :price_drop, :market_value, :letterhead_logo, :pdf_base64
             )");
             
@@ -2198,7 +2199,7 @@ if ($action === 'save_damage') {
                 ':user_id' => $userId, ':case_number' => $data['case_number'],
                 ':report_date' => $data['report_date'], ':attachment' => $data['attachment'],
                 ':report_text' => $data['report_text'], ':opinion_text' => $data['opinion_text'],
-                ':expert_signature' => $data['expert_signature'], ':expert_electronic_signature' => $data['expert_electronic_signature'] ?? '0', ':expert_title' => $data['expert_title'],
+                ':expert_signature' => $data['expert_signature'], ':expert_field' => $data['expert_field'] ?? '', ':expert_electronic_signature' => $data['expert_electronic_signature'] ?? '0', ':expert_title' => $data['expert_title'],
                 ':vehicle_type' => $data['vehicle_type'], ':vehicle_system' => $data['vehicle_system'],
                 ':vehicle_tip' => $data['vehicle_tip'], ':police_number' => $data['police_number'],
                 ':engine_no' => $data['engine_no'], ':chassis_no' => $data['chassis_no'],
@@ -2529,6 +2530,7 @@ if ($action === 'save_accident') {
                 analysis = :analysis,
                 theory = :theory,
                 expert_signature = :expert_signature,
+                expert_field = :expert_field,
                 expert_electronic_signature = :expert_electronic_signature,
                 expert_title = :expert_title,
                 letterhead_logo = :letterhead_logo,
@@ -2551,7 +2553,7 @@ if ($action === 'save_accident') {
                 ':victim3_data' => $victim3,
                 ':analysis' => $data['analysis'],
                 ':theory' => $data['theory'],
-                ':expert_signature' => $data['expert_signature'],
+                ':expert_signature' => $data['expert_signature'], ':expert_field' => $data['expert_field'] ?? '',
                 ':expert_electronic_signature' => $data['expert_electronic_signature'] ?? '0',
                 ':expert_title' => $data['expert_title'],
                 ':letterhead_logo' => (($data['letterhead_logo'] ?? 'vokala') === 'kj' ? 'kj' : 'vokala'),
@@ -2579,6 +2581,7 @@ if ($action === 'save_accident') {
                 analysis,
                 theory,
                 expert_signature,
+                expert_field,
                 expert_electronic_signature,
                 expert_title,
                 letterhead_logo,
@@ -2601,6 +2604,7 @@ if ($action === 'save_accident') {
                 :analysis,
                 :theory,
                 :expert_signature,
+                :expert_field,
                 :expert_electronic_signature,
                 :expert_title,
                 :letterhead_logo,
@@ -2624,7 +2628,7 @@ if ($action === 'save_accident') {
                 ':victim3_data' => $victim3,
                 ':analysis' => $data['analysis'],
                 ':theory' => $data['theory'],
-                ':expert_signature' => $data['expert_signature'],
+                ':expert_signature' => $data['expert_signature'], ':expert_field' => $data['expert_field'] ?? '',
                 ':expert_electronic_signature' => $data['expert_electronic_signature'] ?? '0',
                 ':expert_title' => $data['expert_title'],
                 ':letterhead_logo' => (($data['letterhead_logo'] ?? 'vokala') === 'kj' ? 'kj' : 'vokala'),
@@ -2723,7 +2727,8 @@ if ($action === 'save_expertise') {
             $stmt = $db->prepare("UPDATE expertise_reports SET 
                 report_title = :report_title, case_number = :case_number, report_date = :report_date, 
                 attachment = :attachment, report_text = :report_text, opinion_text = :opinion_text, 
-                expert_signature = :expert_signature, expert_electronic_signature = :expert_electronic_signature, expert_title = :expert_title,
+                expert_signature = :expert_signature,
+                expert_field = :expert_field, expert_electronic_signature = :expert_electronic_signature, expert_title = :expert_title,
                 vehicle_type = :vehicle_type, vehicle_system = :vehicle_system, 
                 vehicle_tip = :vehicle_tip, police_number = :police_number, engine_no = :engine_no, 
                 chassis_no = :chassis_no, color = :color, axles = :axles, model = :model,
@@ -2734,7 +2739,7 @@ if ($action === 'save_expertise') {
                 ':report_title' => $data['report_title'], ':case_number' => $data['case_number'], 
                 ':report_date' => $data['report_date'], ':attachment' => $data['attachment'], 
                 ':report_text' => $data['report_text'], ':opinion_text' => $data['opinion_text'], 
-                ':expert_signature' => $data['expert_signature'], ':expert_electronic_signature' => $data['expert_electronic_signature'] ?? '0', ':expert_title' => $data['expert_title'],
+                ':expert_signature' => $data['expert_signature'], ':expert_field' => $data['expert_field'] ?? '', ':expert_electronic_signature' => $data['expert_electronic_signature'] ?? '0', ':expert_title' => $data['expert_title'],
                 ':vehicle_type' => $data['vehicle_type'], ':vehicle_system' => $data['vehicle_system'], 
                 ':vehicle_tip' => $data['vehicle_tip'], ':police_number' => $data['police_number'], 
                 ':engine_no' => $data['engine_no'], ':chassis_no' => $data['chassis_no'], 
@@ -2747,11 +2752,11 @@ if ($action === 'save_expertise') {
         } else {
             $stmt = $db->prepare("INSERT INTO expertise_reports (
                 user_id, report_title, case_number, report_date, attachment, report_text, opinion_text,
-                expert_signature, expert_electronic_signature, expert_title, vehicle_type, vehicle_system, vehicle_tip, police_number,
+                expert_signature, expert_field, expert_electronic_signature, expert_title, vehicle_type, vehicle_system, vehicle_tip, police_number,
                 engine_no, chassis_no, color, axles, model, letterhead_logo, pdf_base64
             ) VALUES (
                 :user_id, :report_title, :case_number, :report_date, :attachment, :report_text, :opinion_text,
-                :expert_signature, :expert_electronic_signature, :expert_title, :vehicle_type, :vehicle_system, :vehicle_tip, :police_number,
+                :expert_signature, :expert_field, :expert_electronic_signature, :expert_title, :vehicle_type, :vehicle_system, :vehicle_tip, :police_number,
                 :engine_no, :chassis_no, :color, :axles, :model, :letterhead_logo, :pdf_base64
             )");
             
@@ -2759,7 +2764,7 @@ if ($action === 'save_expertise') {
                 ':user_id' => $userId, ':report_title' => $data['report_title'], 
                 ':case_number' => $data['case_number'], ':report_date' => $data['report_date'], 
                 ':attachment' => $data['attachment'], ':report_text' => $data['report_text'], 
-                ':opinion_text' => $data['opinion_text'], ':expert_signature' => $data['expert_signature'], 
+                ':opinion_text' => $data['opinion_text'], ':expert_signature' => $data['expert_signature'], ':expert_field' => $data['expert_field'] ?? '', 
                 ':expert_electronic_signature' => $data['expert_electronic_signature'] ?? '0',
                 ':expert_title' => $data['expert_title'],
                 ':vehicle_type' => $data['vehicle_type'], ':vehicle_system' => $data['vehicle_system'], 

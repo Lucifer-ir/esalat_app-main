@@ -79,6 +79,7 @@ class _AccidentFormScreenState extends State<AccidentFormScreen> {
   final TextEditingController _analysis = TextEditingController();
   final TextEditingController _theory = TextEditingController();
   final TextEditingController _expertSignature = TextEditingController();
+  final TextEditingController _expertField = TextEditingController();
   bool _showElectronicSignature = false;
   final SignatureController _electronicSignatureController = SignatureController(penStrokeWidth: 2, penColor: Colors.black, exportBackgroundColor: Colors.white);
 
@@ -130,6 +131,7 @@ class _AccidentFormScreenState extends State<AccidentFormScreen> {
         _analysis.text = widget.editData!['analysis'] ?? '';
         _theory.text = widget.editData!['theory'] ?? '';
         _expertSignature.text = widget.editData!['expert_signature'] ?? '';
+        _expertField.text = widget.editData!['expert_field'] ?? '';
         _showElectronicSignature = ['1', 'true', 'yes'].contains((widget.editData!['expert_electronic_signature'] ?? '').toString().toLowerCase());
         
         // ============================================================
@@ -210,6 +212,7 @@ class _AccidentFormScreenState extends State<AccidentFormScreen> {
     _analysis.dispose();
     _theory.dispose();
     _expertSignature.dispose();
+    _expertField.dispose();
     _electronicSignatureController.dispose();
     super.dispose();
   }
@@ -261,6 +264,7 @@ class _AccidentFormScreenState extends State<AccidentFormScreen> {
       textFont: peydaFont,
       titleFont: titrFont,
       typedSignature: _expertSignature.text,
+      expertField: _expertField.text,
       electronicSignatureBytes: electronicSignatureBytes,
       showElectronicSignature: _showElectronicSignature,
     );
@@ -595,11 +599,9 @@ class _AccidentFormScreenState extends State<AccidentFormScreen> {
                   ),
                   pw.SizedBox(height: 16),
                   
-                  if (electronicSignatureBytes != null && electronicSignatureBytes.isNotEmpty) ...[
-                    signatureWidget,
-                    pw.Divider(color: PdfColors.black, thickness: 1, height: 20),
-                    pw.SizedBox(height: 8),
-                  ],
+                  signatureWidget,
+                  pw.Divider(color: PdfColors.black, thickness: 1, height: 20),
+                  pw.SizedBox(height: 8),
                   
                   pw.SizedBox(height: 8),
                   
@@ -705,6 +707,7 @@ class _AccidentFormScreenState extends State<AccidentFormScreen> {
       'analysis': _analysis.text,
       'theory': _theory.text,
       'expert_signature': _expertSignature.text,
+      'expert_field': _expertField.text,
       'expert_electronic_signature': electronicSignatureBytes != null && electronicSignatureBytes.isNotEmpty ? '1' : '0',
       // ============================================================
       // اضافه شدن expert_title به داده‌های ارسالی
@@ -965,6 +968,7 @@ class _AccidentFormScreenState extends State<AccidentFormScreen> {
                     ),
                     const SizedBox(height: 10),
                     _buildFormField(controller: _expertSignature, label: 'نام کارشناس'),
+                    _buildFormField(controller: _expertField, label: 'رشته کارشناسی'),
                     const SizedBox(height: 8),
                     ExpertElectronicSignatureField(
                       controller: _electronicSignatureController,

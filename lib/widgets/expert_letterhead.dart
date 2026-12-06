@@ -186,6 +186,7 @@ class ExpertLetterheadPreferences {
     required pw.Font textFont,
     required pw.Font titleFont,
     String? typedSignature,
+    String? expertField,
     String? electronicSignature,
     Uint8List? electronicSignatureBytes,
     bool showElectronicSignature = false,
@@ -193,35 +194,51 @@ class ExpertLetterheadPreferences {
     final hasSignature = showElectronicSignature &&
         electronicSignatureBytes != null &&
         electronicSignatureBytes.isNotEmpty;
-    if (!hasSignature) return pw.SizedBox();
 
     return pw.Align(
       alignment: pw.Alignment.centerLeft,
-      child: pw.Column(
-        crossAxisAlignment: pw.CrossAxisAlignment.start,
-        mainAxisSize: pw.MainAxisSize.min,
-        children: [
-          pw.Text('امضای الکترونیکی کارشناس',
-              style: pw.TextStyle(font: titleFont, fontSize: 10)),
-          pw.SizedBox(height: 4),
-          pw.Container(
-            width: 140,
-            height: 62,
-            padding: const pw.EdgeInsets.all(4),
-            decoration: pw.BoxDecoration(
-              border: pw.Border.all(color: PdfColors.grey500, width: .8),
+      child: pw.Container(
+        width: 190,
+        padding: const pw.EdgeInsets.all(6),
+        decoration: pw.BoxDecoration(
+          border: pw.Border.all(color: PdfColors.grey500, width: .8),
+          borderRadius: pw.BorderRadius.circular(4),
+        ),
+        child: pw.Column(
+          crossAxisAlignment: pw.CrossAxisAlignment.start,
+          mainAxisSize: pw.MainAxisSize.min,
+          children: [
+            pw.Text('امضای کارشناس',
+                style: pw.TextStyle(font: titleFont, fontSize: 10)),
+            pw.SizedBox(height: 4),
+            pw.Container(
+              width: 140,
+              height: 62,
+              padding: const pw.EdgeInsets.all(4),
+              alignment: pw.Alignment.center,
+              decoration: pw.BoxDecoration(
+                border: pw.Border.all(color: PdfColors.grey500, width: .8),
+              ),
+              child: hasSignature
+                  ? pw.Image(
+                      pw.MemoryImage(electronicSignatureBytes!),
+                      fit: pw.BoxFit.contain,
+                    )
+                  : pw.Text('محل امضا',
+                      style: pw.TextStyle(font: textFont, fontSize: 8, color: PdfColors.grey500)),
             ),
-            child: pw.Image(
-              pw.MemoryImage(electronicSignatureBytes!),
-              fit: pw.BoxFit.contain,
-            ),
-          ),
-          if (typedSignature != null && typedSignature.trim().isNotEmpty) ...[
-            pw.SizedBox(height: 3),
-            pw.Text(typedSignature.trim(),
-                style: pw.TextStyle(font: textFont, fontSize: 9)),
+            if (typedSignature != null && typedSignature.trim().isNotEmpty) ...[
+              pw.SizedBox(height: 3),
+              pw.Text('نام کارشناس: ${typedSignature.trim()}',
+                  style: pw.TextStyle(font: textFont, fontSize: 9)),
+            ],
+            if (expertField != null && expertField.trim().isNotEmpty) ...[
+              pw.SizedBox(height: 2),
+              pw.Text('رشته: ${expertField.trim()}',
+                  style: pw.TextStyle(font: textFont, fontSize: 9)),
+            ],
           ],
-        ],
+        ),
       ),
     );
   }

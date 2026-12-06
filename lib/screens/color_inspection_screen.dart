@@ -60,6 +60,8 @@ class _ColorInspectionScreenState extends State<ColorInspectionScreen> {
     _selectedLogo = widget.initialData?['letterhead_logo']?.toString() == 'kj' ? 'kj' : 'vokala';
     for (final id in [
       'expertName',
+      'expertField',
+      'caseNumber',
       'tarikh',
       'visitTime',
       'kilometer',
@@ -280,6 +282,15 @@ class _ColorInspectionScreenState extends State<ColorInspectionScreen> {
                                   pw.Text('نام کارشناس: ', style: pw.TextStyle(font: font, fontSize: 9, color: PdfColors.white)),
                                   pw.Text(record['expertName']?.toString() ?? '', style: pw.TextStyle(font: fontBold, fontSize: 10, color: PdfColors.white)),
                                 ]),
+                              ),
+                              pw.SizedBox(height: 4),
+                              pw.Wrap(
+                                spacing: 10,
+                                runSpacing: 3,
+                                children: [
+                                  pw.Text('رشته: ${record['expertField']?.toString() ?? ''}', style: pw.TextStyle(font: font, fontSize: 8.5, color: PdfColors.white)),
+                                  pw.Text('شماره پرونده: ${record['caseNumber']?.toString() ?? '---'}', style: pw.TextStyle(font: font, fontSize: 8.5, color: PdfColors.white)),
+                                ],
                               ),
                             ],
                           ),
@@ -541,44 +552,6 @@ class _ColorInspectionScreenState extends State<ColorInspectionScreen> {
 
               pw.SizedBox(height: 6),
 
-              // بخش امضا فقط در صورت وجود حداقل یک امضای ثبت‌شده وارد PDF می‌شود.
-              if (customerSignature.isNotEmpty || expertSignature.isNotEmpty)
-                pw.Container(
-                  padding: const pw.EdgeInsets.all(6),
-                  decoration: pw.BoxDecoration(
-                    border: pw.Border.all(color: PdfColors.grey400, width: 0.5),
-                    borderRadius: pw.BorderRadius.circular(5),
-                  ),
-                  child: pw.Column(
-                    crossAxisAlignment: pw.CrossAxisAlignment.start,
-                    children: [
-                      pw.Text('امضاها',
-                          style: pw.TextStyle(
-                              font: fontBold, fontSize: 9.5, color: PdfColors.grey800)),
-                      pw.Divider(color: PdfColors.grey400, height: 6),
-                      pw.Row(
-                        children: [
-                          if (customerSignature.isNotEmpty)
-                            pw.Expanded(
-                              child: _signaturePdfBox(
-                                  'customer', 'امضای مشتری', signatureData, font, fontBold),
-                            ),
-                          if (customerSignature.isNotEmpty && expertSignature.isNotEmpty)
-                            pw.SizedBox(width: 8),
-                          if (expertSignature.isNotEmpty)
-                            pw.Expanded(
-                              child: _signaturePdfBox(
-                                  'expert', 'امضای الکترونیکی کارشناس', signatureData, font, fontBold),
-                            ),
-                        ],
-                      ),
-                    ],
-                  ),
-                ),
-
-              if (customerSignature.isNotEmpty || expertSignature.isNotEmpty)
-                pw.SizedBox(height: 6),
-
               // ==================== آدرس و تلفن کارشناسی (بدون ایموجی) ====================
               pw.Container(
                 padding: const pw.EdgeInsets.all(6),
@@ -609,6 +582,42 @@ class _ColorInspectionScreenState extends State<ColorInspectionScreen> {
                   ],
                 ),
               ),
+
+              // امضای مشتری در صورت ثبت نمایش داده می‌شود؛ محل امضای کارشناس همیشه چاپ می‌شود.
+              pw.Container(
+                  padding: const pw.EdgeInsets.all(6),
+                  decoration: pw.BoxDecoration(
+                    border: pw.Border.all(color: PdfColors.grey400, width: 0.5),
+                    borderRadius: pw.BorderRadius.circular(5),
+                  ),
+                  child: pw.Column(
+                    crossAxisAlignment: pw.CrossAxisAlignment.start,
+                    children: [
+                      pw.Text('امضاها',
+                          style: pw.TextStyle(
+                              font: fontBold, fontSize: 9.5, color: PdfColors.grey800)),
+                      pw.Divider(color: PdfColors.grey400, height: 6),
+                      pw.Row(
+                        children: [
+                          if (customerSignature.isNotEmpty)
+                            pw.Expanded(
+                              child: _signaturePdfBox(
+                                  'customer', 'امضای مشتری', signatureData, font, fontBold),
+                            ),
+                          if (customerSignature.isNotEmpty)
+                            pw.SizedBox(width: 8),
+                          pw.Expanded(
+                            child: _signaturePdfBox(
+                                'expert', 'امضای کارشناس', signatureData, font, fontBold),
+                          ),
+                        ],
+                      ),
+                    ],
+                  ),
+                ),
+
+              pw.SizedBox(height: 6),
+
 
               pw.SizedBox(height: 10),
             ],
@@ -753,6 +762,8 @@ class _ColorInspectionScreenState extends State<ColorInspectionScreen> {
                 ),
                 _card('مشخصات بازدید و خودرو', [
                   _field('expertName', 'نام کارشناس', required: true),
+                  _field('expertField', 'رشته کارشناسی'),
+                  _field('caseNumber', 'شماره پرونده'),
                   _field('tarikh', 'تاریخ مراجعه'),
                   _field('visitTime', 'ساعت بازدید'),
                   _field('kilometer', 'کیلومتر', keyboard: TextInputType.number),
