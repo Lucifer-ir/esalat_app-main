@@ -583,35 +583,24 @@ class _ColorInspectionScreenState extends State<ColorInspectionScreen> {
                 ),
               ),
 
-              // امضای مشتری در صورت ثبت نمایش داده می‌شود؛ محل امضای کارشناس همیشه چاپ می‌شود.
-              pw.Container(
+              if (customerSignature.isNotEmpty || _showElectronicSignature)
+                pw.Container(
                   padding: const pw.EdgeInsets.all(6),
                   decoration: pw.BoxDecoration(
                     border: pw.Border.all(color: PdfColors.grey400, width: 0.5),
                     borderRadius: pw.BorderRadius.circular(5),
                   ),
-                  child: pw.Column(
-                    crossAxisAlignment: pw.CrossAxisAlignment.start,
+                  child: pw.Row(
+                    mainAxisSize: pw.MainAxisSize.min,
                     children: [
-                      pw.Text('امضاها',
-                          style: pw.TextStyle(
-                              font: fontBold, fontSize: 9.5, color: PdfColors.grey800)),
-                      pw.Divider(color: PdfColors.grey400, height: 6),
-                      pw.Row(
-                        children: [
-                          if (customerSignature.isNotEmpty)
-                            pw.Expanded(
-                              child: _signaturePdfBox(
-                                  'customer', 'امضای مشتری', signatureData, font, fontBold),
-                            ),
-                          if (customerSignature.isNotEmpty)
-                            pw.SizedBox(width: 8),
-                          pw.Expanded(
-                            child: _signaturePdfBox(
-                                'expert', 'امضای کارشناس', signatureData, font, fontBold),
-                          ),
-                        ],
-                      ),
+                      if (customerSignature.isNotEmpty)
+                        _signaturePdfBox(
+                            'customer', 'امضای مشتری', signatureData, font, fontBold),
+                      if (customerSignature.isNotEmpty && _showElectronicSignature)
+                        pw.SizedBox(width: 8),
+                      if (_showElectronicSignature)
+                        _signaturePdfBox(
+                            'expert', 'امضای کارشناس', signatureData, font, fontBold),
                     ],
                   ),
                 ),
