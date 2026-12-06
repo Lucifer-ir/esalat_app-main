@@ -192,7 +192,13 @@ class ExpertLetterheadPreferences {
     bool showElectronicSignature = false,
   }) async {
     if (!showElectronicSignature) {
-      return pw.SizedBox();
+      return pw.Align(
+        alignment: pw.Alignment.centerLeft,
+        child: pw.Text(
+          'امضای کارشناس',
+          style: pw.TextStyle(font: titleFont, fontSize: 9),
+        ),
+      );
     }
 
     final hasSignature = electronicSignatureBytes != null &&
