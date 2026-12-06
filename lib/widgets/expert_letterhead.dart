@@ -58,12 +58,22 @@ class ExpertLetterheadPreferences {
     required String reportTitle,
     String? logoSelection,
     String expertTitle = 'کارشناس رسمی قوه قضائیه',
+    String? expertName,
+    String? expertField,
+    String? expertLicense,
     required pw.Font textFont,
     required pw.Font titleFont,
   }) async {
     final settings = await load();
     final logo = await pdfLogo(selection: logoSelection);
     final j = Jalali.now();
+    final headerName = (expertName ?? '').trim().isNotEmpty
+        ? expertName!.trim()
+        : settings['name']!.trim();
+    final headerLicense = (expertLicense ?? '').trim().isNotEmpty
+        ? expertLicense!.trim()
+        : settings['license']!.trim();
+    final headerField = (expertField ?? '').trim();
 
     return [
       pw.Directionality(
@@ -109,23 +119,29 @@ class ExpertLetterheadPreferences {
                 crossAxisAlignment: pw.CrossAxisAlignment.end,
                 mainAxisSize: pw.MainAxisSize.min,
                 children: [
-                  if (settings['name']!.trim().isNotEmpty)
+                  if (headerName.isNotEmpty)
                     pw.Text(
-                      settings['name']!.trim(),
-                      style: pw.TextStyle(font: textFont, fontSize: 10),
+                      'نام کارشناس: ' + headerName,
+                      style: pw.TextStyle(font: textFont, fontSize: 9),
                       textDirection: pw.TextDirection.rtl,
                       textAlign: pw.TextAlign.right,
                       maxLines: 2,
                     ),
-                  if (settings['name']!.trim().isNotEmpty)
-                    pw.SizedBox(height: 3),
+                  if (headerField.isNotEmpty)
+                    pw.Text(
+                      'رشته کارشناس: ' + headerField,
+                      style: pw.TextStyle(font: textFont, fontSize: 9),
+                      textDirection: pw.TextDirection.rtl,
+                      textAlign: pw.TextAlign.right,
+                      maxLines: 2,
+                    ),
                   pw.Text(expertTitle,
                       textDirection: pw.TextDirection.rtl,
                       textAlign: pw.TextAlign.right,
-                      style: pw.TextStyle(font: textFont, fontSize: 9)),
-                  if (settings['license']!.trim().isNotEmpty)
+                      style: pw.TextStyle(font: textFont, fontSize: 8.5)),
+                  if (headerLicense.isNotEmpty)
                     pw.Text(
-                      'شماره پروانه: ' + settings['license']!.trim(),
+                      'شماره پروانه: ' + headerLicense,
                       textDirection: pw.TextDirection.rtl,
                       textAlign: pw.TextAlign.right,
                       style: pw.TextStyle(font: textFont, fontSize: 9),
