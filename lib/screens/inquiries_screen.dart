@@ -102,7 +102,7 @@ class _InquiriesScreenState extends State<InquiriesScreen>{
         final dark = Theme.of(ctx).brightness == Brightness.dark;
         final surface = dark ? const Color(0xFF17263A) : Colors.white;
         final muted = dark ? Colors.white70 : const Color(0xFF64748B);
-        Widget wheel({required FixedExtentScrollController controller, required int count, required int selectedIndex, required Widget Function(int) label}) {
+        Widget wheel({required FixedExtentScrollController controller, required int count, required int selectedIndex, required Widget Function(int) label, required ValueChanged<int> onChanged}) {
           return Expanded(child: CupertinoPicker(
             scrollController: controller,
             itemExtent: 44,
@@ -113,7 +113,7 @@ class _InquiriesScreenState extends State<InquiriesScreen>{
             selectionOverlay: CupertinoPickerDefaultSelectionOverlay(
               background: teal.withOpacity(dark ? .20 : .09),
             ),
-            onSelectedItemChanged: (index) => setSheetState(() {}),
+            onSelectedItemChanged: onChanged,
             children: List<Widget>.generate(count, (i) => Center(child: label(i))),
           ));
         }
@@ -140,10 +140,21 @@ class _InquiriesScreenState extends State<InquiriesScreen>{
               const SizedBox(height: 5),
               Row(children: [
                 wheel(controller: dayController, count: dayCount, selectedIndex: day - 1,
+                  onChanged: (i) => setSheetState(() => day = i + 1),
                   label: (i) => Text('${(i + 1).toString().padLeft(2, '0')}', style: wheelStyle)),
                 wheel(controller: monthController, count: 12, selectedIndex: month - 1,
+                  onChanged: (i) => setSheetState(() {
+                    month = i + 1;
+                    day = day.clamp(1, Jalali(year, month, 1).monthLength).toInt();
+                    dayController.jumpToItem(day - 1);
+                  }),
                   label: (i) => Text(monthNames[i], style: wheelStyle.copyWith(fontSize: 12))),
                 wheel(controller: yearController, count: years.length, selectedIndex: years.indexOf(year),
+                  onChanged: (i) => setSheetState(() {
+                    year = years[i];
+                    day = day.clamp(1, Jalali(year, month, 1).monthLength).toInt();
+                    dayController.jumpToItem(day - 1);
+                  }),
                   label: (i) => Text(years[i].toString(), style: wheelStyle)),
               ]),
             ]),
