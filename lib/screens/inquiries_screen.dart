@@ -89,86 +89,70 @@ class _InquiriesScreenState extends State<InquiriesScreen>{
   month = month.clamp(1, 12).toInt();
   day = day.clamp(1, Jalali(year, month, 1).monthLength).toInt();
   final years = List<int>.generate(now.year - 1300 + 1, (i) => now.year - i);
-  final dayController = FixedExtentScrollController(initialItem: day - 1);
-  final monthController = FixedExtentScrollController(initialItem: month - 1);
-  final yearController = FixedExtentScrollController(initialItem: years.indexOf(year));
   const monthNames = ['فروردین','اردیبهشت','خرداد','تیر','مرداد','شهریور','مهر','آبان','آذر','دی','بهمن','اسفند'];
   await showModalBottomSheet<void>(
-    context: context,
-    isScrollControlled: true,
-    useSafeArea: true,
-    backgroundColor: Colors.transparent,
-    builder: (sheetContext) => StatefulBuilder(
-      builder: (ctx, setSheetState) {
-        final dayCount = Jalali(year, month, 1).monthLength;
-        if (day > dayCount) day = dayCount;
-        final dark = Theme.of(ctx).brightness == Brightness.dark;
-        final surface = dark ? const Color(0xFF17263A) : Colors.white;
-        final muted = dark ? Colors.white70 : const Color(0xFF64748B);
-        Widget wheel({required FixedExtentScrollController controller, required int count, required int selectedIndex, required Widget Function(int) label, required ValueChanged<int> onChanged}) {
-          return Expanded(child: CupertinoPicker(
-            scrollController: controller,
-            itemExtent: 44,
-            diameterRatio: 1.65,
-            squeeze: 1.08,
-            useMagnifier: true,
-            magnification: 1.08,
-            selectionOverlay: CupertinoPickerDefaultSelectionOverlay(
-              background: teal.withOpacity(dark ? .20 : .09),
-            ),
-            onSelectedItemChanged: onChanged,
-            children: List<Widget>.generate(count, (i) => Center(child: label(i))),
-          ));
-        }
-        final wheelStyle = TextStyle(fontFamily: 'Peyda', fontSize: 15, color: dark ? Colors.white : ink, fontWeight: FontWeight.w700);
-        return Align(
-          alignment: Alignment.bottomCenter,
-          child: Container(
-            height: 320,
-            padding: const EdgeInsets.fromLTRB(18, 12, 18, 18),
-            decoration: BoxDecoration(color: surface, borderRadius: const BorderRadius.vertical(top: Radius.circular(25))),
-            child: Column(children: [
-              Container(width: 38, height: 4, decoration: BoxDecoration(color: muted.withOpacity(.4), borderRadius: BorderRadius.circular(8))),
-              const SizedBox(height: 13),
-              Row(children: [
-                const Expanded(child: Text('انتخاب تاریخ تولد', style: TextStyle(fontFamily: 'Peyda', fontSize: 15, fontWeight: FontWeight.w900))),
-                TextButton(onPressed: () => Navigator.pop(sheetContext), child: const Text('انصراف', style: TextStyle(fontFamily: 'Peyda'))),
-                const SizedBox(width: 5),
-                FilledButton(onPressed: () {
-                  controller.text = '${year.toString().padLeft(4, '0')}/${month.toString().padLeft(2, '0')}/${day.toString().padLeft(2, '0')}';
-                  if (mounted) setState(() {});
-                  Navigator.pop(sheetContext);
-                }, style: FilledButton.styleFrom(backgroundColor: teal, foregroundColor: Colors.white), child: const Text('تأیید', style: TextStyle(fontFamily: 'Peyda'))),
-              ]),
-              const SizedBox(height: 5),
-              Row(children: [
-                wheel(controller: dayController, count: dayCount, selectedIndex: day - 1,
-                  onChanged: (i) => setSheetState(() => day = i + 1),
-                  label: (i) => Text('${(i + 1).toString().padLeft(2, '0')}', style: wheelStyle)),
-                wheel(controller: monthController, count: 12, selectedIndex: month - 1,
-                  onChanged: (i) => setSheetState(() {
-                    month = i + 1;
-                    day = day.clamp(1, Jalali(year, month, 1).monthLength).toInt();
-                    dayController.jumpToItem(day - 1);
-                  }),
-                  label: (i) => Text(monthNames[i], style: wheelStyle.copyWith(fontSize: 12))),
-                wheel(controller: yearController, count: years.length, selectedIndex: years.indexOf(year),
-                  onChanged: (i) => setSheetState(() {
-                    year = years[i];
-                    day = day.clamp(1, Jalali(year, month, 1).monthLength).toInt();
-                    dayController.jumpToItem(day - 1);
-                  }),
-                  label: (i) => Text(years[i].toString(), style: wheelStyle)),
-              ]),
-            ]),
-          ),
-        );
-      },
-    ),
+    context: context, isScrollControlled: false, useSafeArea: true, backgroundColor: Colors.transparent,
+    builder: (sheetContext) => StatefulBuilder(builder: (ctx, setSheetState) {
+      final dayCount = Jalali(year, month, 1).monthLength;
+      if (day > dayCount) day = dayCount;
+      final dark = Theme.of(ctx).brightness == Brightness.dark;
+      final surface = dark ? const Color(0xFF17263A) : Colors.white;
+      final textColor = dark ? Colors.white : ink;
+      final fieldFill = dark ? const Color(0xFF0F1D2D) : const Color(0xFFF6F8FB);
+      InputDecoration selectorDecoration(String label) => InputDecoration(
+        labelText: label, labelStyle: TextStyle(fontFamily: 'Peyda', fontSize: 11, color: dark ? Colors.white60 : const Color(0xFF64748B)),
+        filled: true, fillColor: fieldFill, contentPadding: const EdgeInsets.symmetric(horizontal: 10, vertical: 9),
+        border: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: BorderSide(color: dark ? Colors.white12 : const Color(0xFFE2E8F0))),
+        enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: BorderSide(color: dark ? Colors.white12 : const Color(0xFFE2E8F0))),
+      );
+      Widget selector<T>({required String label, required T value, required List<DropdownMenuItem<T>> items, required ValueChanged<T?> onChanged}) => DropdownButtonFormField<T>(
+        value: value, isExpanded: true, menuMaxHeight: 260, decoration: selectorDecoration(label), dropdownColor: surface,
+        style: TextStyle(fontFamily: 'Peyda', color: textColor, fontSize: 13, fontWeight: FontWeight.w800),
+        icon: const Icon(Icons.keyboard_arrow_down_rounded, color: teal), items: items, onChanged: onChanged,
+      );
+      return Container(
+        padding: const EdgeInsets.fromLTRB(16, 12, 16, 16),
+        decoration: BoxDecoration(color: surface, borderRadius: const BorderRadius.vertical(top: Radius.circular(22))),
+        child: Column(mainAxisSize: MainAxisSize.min, children: [
+          Center(child: Container(width: 38, height: 4, decoration: BoxDecoration(color: dark ? Colors.white24 : Colors.black12, borderRadius: BorderRadius.circular(8)))),
+          const SizedBox(height: 12),
+          Row(children: [
+            const Icon(Icons.calendar_month_rounded, color: teal, size: 20), const SizedBox(width: 8),
+            const Expanded(child: Text('انتخاب تاریخ تولد', style: TextStyle(fontFamily: 'Peyda', fontSize: 14, fontWeight: FontWeight.w900))),
+            TextButton(onPressed: () => Navigator.pop(sheetContext), child: const Text('انصراف', style: TextStyle(fontFamily: 'Peyda'))),
+          ]),
+          const SizedBox(height: 10),
+          Row(children: [
+            Expanded(child: selector<int>(label: 'روز', value: day,
+              items: List.generate(dayCount, (i) => DropdownMenuItem(value: i + 1, child: Text((i + 1).toString().padLeft(2, '0')))),
+              onChanged: (v) { if (v != null) setSheetState(() => day = v); })),
+            const SizedBox(width: 8),
+            Expanded(flex: 2, child: selector<int>(label: 'ماه', value: month,
+              items: List.generate(12, (i) => DropdownMenuItem(value: i + 1, child: Text(monthNames[i], overflow: TextOverflow.ellipsis))),
+              onChanged: (v) { if (v != null) setSheetState(() {
+                month = v; day = day.clamp(1, Jalali(year, month, 1).monthLength).toInt();
+              }); })),
+            const SizedBox(width: 8),
+            Expanded(flex: 2, child: selector<int>(label: 'سال', value: year,
+              items: years.map((v) => DropdownMenuItem(value: v, child: Text(v.toString()))).toList(),
+              onChanged: (v) { if (v != null) setSheetState(() {
+                year = v; day = day.clamp(1, Jalali(year, month, 1).monthLength).toInt();
+              }); })),
+          ]),
+          const SizedBox(height: 14),
+          SizedBox(width: double.infinity, child: FilledButton(
+            onPressed: () {
+              controller.text = '\${year.toString().padLeft(4, '0')}/\${month.toString().padLeft(2, '0')}/\${day.toString().padLeft(2, '0')}';
+              if (mounted) setState(() {});
+              Navigator.pop(sheetContext);
+            },
+            style: FilledButton.styleFrom(backgroundColor: teal, foregroundColor: Colors.white, padding: const EdgeInsets.symmetric(vertical: 12)),
+            child: const Text('ثبت تاریخ', style: TextStyle(fontFamily: 'Peyda', fontWeight: FontWeight.w800)),
+          )),
+        ]),
+      );
+    }),
   );
-  dayController.dispose();
-  monthController.dispose();
-  yearController.dispose();
  }
  Future<void> load()async{setState(()=>loading=true);try{final r=await Future.wait([authService.authenticatedGet('$api?action=get_inquiry_catalog'),authService.authenticatedGet('$api?action=get_wallet'),authService.authenticatedGet('$api?action=get_inquiry_archive')]);final a=jsonDecode(r[0].body),w=jsonDecode(r[1].body),h=jsonDecode(r[2].body);if(a['success']==true){services=List<Map<String,dynamic>>.from(a['services']);providerMock=a['provider_mode']!='live';providerMessage=(a['provider_message']??'').toString();}if(w['success']==true)balance=int.tryParse('${w['balance']}')??0;if(h['success']==true)archive=List<Map<String,dynamic>>.from(h['data']);error=null;}catch(_){error='دریافت اطلاعات از سرور انجام نشد.';}if(mounted)setState(()=>loading=false);}
  List<Map<String,dynamic>> get visible=>[...services.where((e)=>e['category']==category), if(category=='رایگان') {'id':'__driving_license_exam__','title':'آزمون آیین نامه رانندگی','price':0,'fields':<String>[],'category':'رایگان'}];
@@ -446,12 +430,12 @@ class _InquiriesScreenState extends State<InquiriesScreen>{
  }
 
  Widget plateNumberField(bool dark) {
-  final fieldBg = dark ? const Color(0xFF0F1D2D) : const Color(0xFFF8FAFC);
-  final fieldText = dark ? Colors.white : ink;
-  final border = dark ? Colors.white24 : const Color(0xFFDCE4EC);
+  const fieldBg = Color(0xFFFDFDFB);
+  const fieldText = Color(0xFF17263C);
+  const border = Color(0xFFCBD2D8);
   InputDecoration dec(String label) => InputDecoration(
     labelText: label, counterText: '', isDense: true,
-    labelStyle: TextStyle(fontFamily: 'Peyda', fontSize: 10, color: dark ? Colors.white60 : const Color(0xFF718096)),
+    labelStyle: const TextStyle(fontFamily: 'Peyda', fontSize: 10, color: Color(0xFF718096)),
     filled: true, fillColor: fieldBg,
     contentPadding: const EdgeInsets.symmetric(horizontal: 2, vertical: 11),
     enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(10), borderSide: BorderSide(color: border)),
@@ -509,9 +493,8 @@ class _InquiriesScreenState extends State<InquiriesScreen>{
             width: 34, height: 55,
             decoration: BoxDecoration(color: const Color(0xFF174A8B), borderRadius: BorderRadius.circular(9)),
             child: const Column(mainAxisAlignment: MainAxisAlignment.center, children: [
-              Text('IR', style: TextStyle(color: Colors.white, fontSize: 9, fontWeight: FontWeight.w900)),
-              Text('ایران', style: TextStyle(color: Colors.white, fontFamily: 'Peyda', fontSize: 9, fontWeight: FontWeight.w800)),
-              Text('ایران', style: TextStyle(color: Colors.white70, fontFamily: 'Peyda', fontSize: 7)),
+              Text('IR', style: TextStyle(color: Colors.white, fontSize: 10, fontWeight: FontWeight.w900)),
+              SizedBox(height: 3), Text('IRAN', style: TextStyle(color: Colors.white70, fontSize: 7, fontWeight: FontWeight.w800)),
             ]),
           ),
           const SizedBox(width: 6),
@@ -869,70 +852,46 @@ class _InquiriesScreenState extends State<InquiriesScreen>{
   final letter = valid ? letterMatch.group(0)! : '—';
   String persianDigits(String value) {
     const latin = '0123456789', persian = '۰۱۲۳۴۵۶۷۸۹';
-    for (var i = 0; i < 10; i++) {
-      value = value.replaceAll(latin[i], persian[i]);
-    }
+    for (var i = 0; i < 10; i++) { value = value.replaceAll(latin[i], persian[i]); }
     return value;
   }
-
-  final plateText = dark ? Colors.black87 : const Color(0xFF17263C);
-  Widget numberCell(String value, {double width = 43}) => SizedBox(
-    width: width,
-    child: Center(child: Text(persianDigits(value),
-      maxLines: 1, style: TextStyle(fontFamily: 'Peyda', fontSize: 17,
-        fontWeight: FontWeight.w900, color: plateText))),
-  );
-
-  return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-    Container(
-      height: 76,
-      decoration: BoxDecoration(
-        color: const Color(0xFFFDFDFB),
-        border: Border.all(color: const Color(0xFFCBD2D8), width: 1.2),
-        borderRadius: BorderRadius.circular(10),
-        boxShadow: const [BoxShadow(color: Color(0x12000000), blurRadius: 5, offset: Offset(0, 2))],
+  const plateText = Color(0xFF17263C);
+  Widget numberCell(String value) => Expanded(child: Center(child: Text(persianDigits(value), maxLines: 1,
+    style: const TextStyle(fontFamily: 'Peyda', fontSize: 17, fontWeight: FontWeight.w900, color: plateText))));
+  return Container(
+    margin: const EdgeInsets.only(bottom: 7), padding: const EdgeInsets.all(9),
+    decoration: BoxDecoration(color: dark ? const Color(0xFF22344B) : const Color(0xFFF4F7FA), borderRadius: BorderRadius.circular(12)),
+    child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+      Container(
+        height: 76,
+        decoration: BoxDecoration(color: const Color(0xFFFDFDFB), border: Border.all(color: const Color(0xFFCBD2D8), width: 1.2),
+          borderRadius: BorderRadius.circular(10), boxShadow: const [BoxShadow(color: Color(0x12000000), blurRadius: 5, offset: Offset(0, 2))]),
+        clipBehavior: Clip.antiAlias,
+        child: Row(textDirection: TextDirection.ltr, children: [
+          numberCell(left),
+          Container(width: 1, height: 48, color: const Color(0xFFE2E5E8)),
+          Expanded(child: Center(child: Text(letter, style: const TextStyle(fontFamily: 'Peyda', fontSize: 20, fontWeight: FontWeight.w900, color: plateText)))),
+          Container(width: 1, height: 48, color: const Color(0xFFE2E5E8)),
+          numberCell(middle),
+          Container(width: 48, height: double.infinity, color: const Color(0xFF174A8B), padding: const EdgeInsets.symmetric(vertical: 7),
+            child: const Column(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
+              Text('IR', style: TextStyle(color: Colors.white, fontSize: 10, fontWeight: FontWeight.w900)),
+              Text('IRAN', style: TextStyle(color: Colors.white70, fontSize: 7, fontWeight: FontWeight.w800)),
+            ])),
+          SizedBox(width: 42, child: Center(child: Text(persianDigits(region), maxLines: 1,
+            style: const TextStyle(fontFamily: 'Peyda', fontSize: 15, fontWeight: FontWeight.w900, color: plateText)))),
+        ]),
       ),
-      clipBehavior: Clip.antiAlias,
-      child: Row(textDirection: TextDirection.ltr, children: [
-        Expanded(child: numberCell(left)),
-        Container(width: 1, height: 48, color: const Color(0xFFE2E5E8)),
-        Expanded(child: Center(child: Text(letter,
-          style: const TextStyle(fontFamily: 'Peyda', fontSize: 20,
-            fontWeight: FontWeight.w900, color: Color(0xFF17263C))))),
-        Container(width: 1, height: 48, color: const Color(0xFFE2E5E8)),
-        Expanded(child: numberCell(middle)),
-        Container(
-          width: 48,
-          height: double.infinity,
-          color: const Color(0xFF174A8B),
-          padding: const EdgeInsets.symmetric(vertical: 5),
-          child: Column(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
-            const Text('IR', style: TextStyle(color: Colors.white, fontSize: 10, fontWeight: FontWeight.w900)),
-            Container(width: 18, height: 12, decoration: BoxDecoration(
-              border: Border.all(color: Colors.white70, width: .7),
-              borderRadius: BorderRadius.circular(2)),
-              child: const Column(children: [
-                Expanded(child: ColoredBox(color: Color(0xFF239B56))),
-                Expanded(child: ColoredBox(color: Colors.white)),
-                Expanded(child: ColoredBox(color: Color(0xFFDA3333))),
-              ]),
-            ),
-            const Text('IRAN', style: TextStyle(color: Colors.white, fontSize: 7, fontWeight: FontWeight.w800)),
-          ]),
-        ),
-        numberCell(region, width: 39),
-      ]),
-    ),
-    const SizedBox(height: 9),
-    Row(children: [
-      const Icon(Icons.verified_rounded, color: teal, size: 16),
-      const SizedBox(width: 6),
-      Expanded(child: Text('وضعیت پلاک: $status',
-        style: TextStyle(fontFamily: 'Peyda', fontSize: 11,
-          fontWeight: FontWeight.w700,
-          color: dark ? Colors.white70 : const Color(0xFF526174)))),
+      if (status.trim().isNotEmpty) ...[
+        const SizedBox(height: 9),
+        Row(children: [
+          const Icon(Icons.verified_rounded, color: teal, size: 16), const SizedBox(width: 6),
+          Expanded(child: Text('وضعیت پلاک: $status', style: TextStyle(fontFamily: 'Peyda', fontSize: 11,
+            fontWeight: FontWeight.w700, color: dark ? Colors.white70 : const Color(0xFF526174)))),
+        ]),
+      ],
     ]),
-  ]);
+  );
  }
 
  String _jalaliDate(dynamic raw) {
@@ -1072,31 +1031,7 @@ class _InquiriesScreenState extends State<InquiriesScreen>{
  }
 
  Widget _archivePlateRow(String raw) {
-  final parts = _englishDigits(raw.trim()).split(RegExp(r'[-\s]+')).where((e) => e.isNotEmpty).toList();
-  final letterIndex = parts.indexWhere((p) => RegExp(r'[آ-ی]').hasMatch(p));
-  if (parts.length < 4 || letterIndex < 0) return _archiveInfoRow('شماره انتظامی', raw);
-  final letter = parts[letterIndex], nums = parts.where((p) => p != letter).toList();
-  if (nums.length < 3) return _archiveInfoRow('شماره انتظامی', raw);
-  final left = nums.first;
-  final middle = letterIndex == parts.length - 1 ? nums.last : nums[1];
-  final iran = letterIndex == parts.length - 1 ? nums[1] : nums.last;
-  final dark = Theme.of(context).brightness == Brightness.dark;
-  Widget segment(String value) => Expanded(child: Container(alignment: Alignment.center, padding: const EdgeInsets.symmetric(vertical: 10, horizontal: 3),
-    decoration: BoxDecoration(color: dark ? const Color(0xFF17263A) : Colors.white, borderRadius: BorderRadius.circular(7)),
-    child: Text(value, style: TextStyle(fontFamily: 'Peyda', fontWeight: FontWeight.w900, fontSize: 14, color: dark ? Colors.white : ink))));
-  return Container(margin: const EdgeInsets.only(bottom: 7), padding: const EdgeInsets.all(10),
-    decoration: BoxDecoration(color: dark ? const Color(0xFF22344B) : const Color(0xFFF4F7FA), borderRadius: BorderRadius.circular(11)),
-    child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-      Text('شماره انتظامی', style: TextStyle(fontFamily: 'Peyda', fontSize: 11, color: dark ? Colors.white70 : const Color(0xFF68778A))),
-      const SizedBox(height: 8),
-      Row(textDirection: TextDirection.ltr, children: [
-        segment(left), const SizedBox(width: 4), segment(letter), const SizedBox(width: 4), segment(middle), const SizedBox(width: 4),
-        Container(width: 40, padding: const EdgeInsets.symmetric(vertical: 7), decoration: BoxDecoration(color: const Color(0xFF174A8B), borderRadius: BorderRadius.circular(7)),
-          child: const Column(children: [Text('IR', style: TextStyle(color: Colors.white, fontSize: 8, fontWeight: FontWeight.w900)), Text('ایران', style: TextStyle(color: Colors.white, fontFamily: 'Peyda', fontSize: 8)), Text('ایران', style: TextStyle(color: Colors.white70, fontFamily: 'Peyda', fontSize: 7))])),
-        const SizedBox(width: 4),
-        SizedBox(width: 36, child: Container(alignment: Alignment.center, padding: const EdgeInsets.symmetric(vertical: 10), decoration: BoxDecoration(color: dark ? const Color(0xFF17263A) : Colors.white, borderRadius: BorderRadius.circular(7)), child: Text(iran, style: TextStyle(fontFamily: 'Peyda', fontWeight: FontWeight.w900, fontSize: 14, color: dark ? Colors.white : ink)))),
-      ]),
-    ]));
+  return _activeIranianPlateCard(raw, '', Theme.of(context).brightness == Brightness.dark);
  }
 
  static const Map<String, String> _resultLabels = {
@@ -1137,6 +1072,10 @@ class _InquiriesScreenState extends State<InquiriesScreen>{
     if (entry.key == 'message' && const {'success','yes','ok','true','1'}.contains((entry.value ?? '').toString().trim().toLowerCase())) continue;
     final label = _resultLabels[entry.key] ?? entry.key.replaceAll('_', ' ');
     final value = entry.value;
+    if (const {'plate','plate_number','plateNumber','convertedPlateNum','licensePlate','plateNo'}.contains(entry.key) && value != null && value.toString().trim().isNotEmpty) {
+      widgets.add(_activeIranianPlateCard(value.toString(), '', dark));
+      continue;
+    }
     if (value is Map) {
       final nested = Map<String, dynamic>.from(value);
       if (nested.isNotEmpty) {
