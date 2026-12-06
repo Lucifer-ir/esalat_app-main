@@ -61,6 +61,7 @@ class _ColorInspectionScreenState extends State<ColorInspectionScreen> {
     for (final id in [
       'expertName',
       'expertField',
+      'expertLicense',
       'caseNumber',
       'tarikh',
       'visitTime',
@@ -273,6 +274,18 @@ class _ColorInspectionScreenState extends State<ColorInspectionScreen> {
                                 style: pw.TextStyle(font: fontBold, fontSize: 14, color: PdfColors.white),
                                 textAlign: pw.TextAlign.center),
                               pw.SizedBox(height: 6),
+                              pw.Text(
+                                'نام کارشناس: ${record['expertName']?.toString() ?? '---'}',
+                                style: pw.TextStyle(font: font, fontSize: 8.5, color: PdfColors.white),
+                              ),
+                              pw.Text(
+                                'رشته کارشناس: ${record['expertField']?.toString() ?? '---'}',
+                                style: pw.TextStyle(font: font, fontSize: 8.5, color: PdfColors.white),
+                              ),
+                              pw.Text(
+                                'شماره پروانه: ${record['expertLicense']?.toString() ?? '---'}',
+                                style: pw.TextStyle(font: font, fontSize: 8.5, color: PdfColors.white),
+                              ),
                               pw.Text(
                                 'شماره پرونده: ${record['caseNumber']?.toString() ?? '---'}',
                                 style: pw.TextStyle(font: font, fontSize: 8.5, color: PdfColors.white),
@@ -731,9 +744,12 @@ class _ColorInspectionScreenState extends State<ColorInspectionScreen> {
                   value: _selectedLogo,
                   onChanged: widget.viewOnly ? null : (value) => setState(() => _selectedLogo = value),
                 ),
-                _card('مشخصات بازدید و خودرو', [
+                _card('مشخصات کارشناس', [
                   _field('expertName', 'نام کارشناس', required: true),
-                  _field('expertField', 'رشته کارشناسی'),
+                  _field('expertField', 'رشته کارشناس'),
+                  _field('expertLicense', 'شماره پروانه'),
+                ]),
+                _card('مشخصات بازدید و خودرو', [
                   _field('caseNumber', 'شماره پرونده'),
                   _field('tarikh', 'تاریخ مراجعه'),
                   _field('visitTime', 'ساعت بازدید'),
