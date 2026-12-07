@@ -77,7 +77,53 @@ class _ExpertCalculationsScreenState extends State<ExpertCalculationsScreen> {
   }
   void calcDep() { final c=val(price), f=double.tryParse(age ?? '') ?? 0, s=int.tryParse(severity ?? '') ?? -1, p=factors[part]; if (c <= 0 || f <= 0) { depreciation = 0; return; } if (roomReplacement) { depreciation = math.min(c * .20 * (f / 3), c * .20).toDouble(); return; } if(s>=0 && p!=null) depreciation=math.min(c*p[s]*f/400,c*.2).toDouble(); else depreciation=0; }
   void calcSpeed() { final mu=double.tryParse(surface ?? '') ?? 0, d=val(skid), sl=val(slope), t=val(reaction), tf=double.tryParse(tire ?? '') ?? 0, ab=abs=='1'?1.1:1.0; if(mu==0 || d<0 || tire==null || abs==null || slopeType==null){speed=0; speedError=''; return;} final percent=slopeType=='flat'?0:(slopeType=='downhill'?-sl.abs():sl.abs()), theta=math.atan(percent/100), effective=9.81*(mu*tf*ab*math.cos(theta)-math.sin(theta)); if(effective<=0){speed=0; speedError='با این شرایط جاده و شیب، خودرو قادر به توقف کامل نیست (اصطکاک کافی نیست).'; return;} speed=math.sqrt(2*effective*d); speedError=''; }
-  void calcFee() { const upper=[50000000.0,100000000.0,500000000.0,3000000000.0,15000000000.0,50000000000.0,100000000000.0,200000000000.0,400000000000.0,double.infinity], rates=[0.0,.0045,.004,.002,.0012,.0009,.00031,.00023,.000185,.00015]; final b=val(baseValue); baseFee=0; var rem=b, prev=0.0; for(var i=0;i<upper.length&&rem>0;i++){if(i==0){baseFee=2000000; rem=math.max(0,b-upper[0]).toDouble();}else{final part=math.min(rem,upper[i]-prev);baseFee+=part*rates[i];rem-=part;}prev=upper[i];} baseFee=math.min(baseFee.roundToDouble(),135000000).toDouble(); final count=[originality,accident,tonnage].where((x)=>x).length; vehicleFee=count==3?3000000:(count>0?2000000:0); final gross=math.min(baseFee+vehicleFee,138000000.0).toDouble(); feeBeforeDiscount=gross; discount=panel&&gross>0?(gross*.3).roundToDouble():0; finalFee=gross-discount; feeStatus=count==3?'سقف موضوعات (۳ میلیون تومان)':count>0?'سقف موضوعات (۲ میلیون تومان)':gross>0?'عادی':'—'; }
+  void calcFee() {
+    // All values are entered and displayed in Toman. The source tariff is in Rial,
+    // so its brackets and fixed amounts are converted to Toman here.
+    const upper = [
+      50000000.0,
+      100000000.0,
+      500000000.0,
+      3000000000.0,
+      15000000000.0,
+      50000000000.0,
+      100000000000.0,
+      200000000000.0,
+      400000000000.0,
+      double.infinity,
+    ];
+    const rates = [0.0, .0045, .004, .002, .0012, .0009, .00031, .00023, .000185, .00015];
+
+    final value = math.max(0, val(baseValue)).toDouble();
+    final count = [originality, accident, tonnage].where((selected) => selected).length;
+
+    // One selected subject: 2,000,000 Toman.
+    // Two or three selected subjects: 3,000,000 Toman.
+    final startingFee = count >= 2 ? 3000000.0 : 2000000.0;
+    var calculatedFee = startingFee;
+
+    // Apply each percentage only to the portion exceeding the previous bracket.
+    if (value > upper.first) {
+      var previousUpper = upper.first;
+      var remaining = value - upper.first;
+      for (var i = 1; i < upper.length && remaining > 0; i++) {
+        final bracketWidth = upper[i] - previousUpper;
+        final portion = math.min(remaining, bracketWidth);
+        calculatedFee += portion * rates[i];
+        remaining -= portion;
+        previousUpper = upper[i];
+      }
+    }
+
+    baseFee = math.min(calculatedFee.roundToDouble(), 135000000.0).toDouble();
+    vehicleFee = 0;
+    feeBeforeDiscount = baseFee;
+    discount = panel ? (feeBeforeDiscount * .30).roundToDouble() : 0;
+    finalFee = feeBeforeDiscount - discount;
+    feeStatus = count >= 2
+        ? 'دو یا سه موضوع (۳ میلیون تومان)'
+        : 'یک موضوع (۲ میلیون تومان)';
+  }
 
   @override Widget build(BuildContext context) {
     if (widget.section != null) {
@@ -148,9 +194,9 @@ class _ExpertCalculationsScreenState extends State<ExpertCalculationsScreen> {
         'ورودی‌های صحنه تصادف و شرایط واقعی خودرو می‌توانند نتیجه را تغییر دهند؛ عدد خروجی به‌تنهایی اثبات قطعی سرعت نیست.',
       ],
       'fee': [
-        'دستمزد پایه به‌صورت پلکانی و بر اساس ارزش موضوع کارشناسی محاسبه می‌شود؛ هر بخش از مبلغ در نرخ همان بازه ضرب می‌شود.',
-        'پس از محاسبه دستمزد پایه، هزینه موضوعات تخصصی خودرو بر اساس گزینه‌های انتخاب‌شده اضافه می‌شود.',
-        'در صورت انتخاب هیأت کارشناسی، تخفیف ۳۰ درصدی روی مبلغ قابل اعمال محاسبه می‌شود. سقف‌های تعرفه مطابق ضرایب و اعداد تعریف‌شده در همین ابزار اعمال می‌شوند.',
+        'مبنای دستمزد تا ارزش موضوع ۵۰ میلیون تومان، برای یک موضوع ۲ میلیون تومان و برای انتخاب دو یا سه موضوع ۳ میلیون تومان است.',
+        'برای ارزش بیش از ۵۰ میلیون تومان، درصد هر بازه فقط روی مازاد همان بازه و به‌صورت پلکانی اعمال می‌شود؛ سقف دستمزد ۱۳۵ میلیون تومان است.',
+        'در صورت انتخاب هیأت کارشناسی، ۳۰ درصد از مبلغ محاسبه‌شده کسر می‌شود.',
       ],
     };
     final lines = guidance[section] ?? const <String>[];
