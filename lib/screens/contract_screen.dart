@@ -413,8 +413,8 @@ class _ContractScreenState extends State<ContractScreen> {
       if (mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('لطفاً فیلدهای الزامی و اطلاعات واردشده را بررسی کنید.')));
       return false;
     }
-    if (!draft && _signatures.values.any((signature) => signature.isEmpty)) {
-      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('امضای فروشنده، خریدار و هر دو شاهد الزامی است.')));
+    if (!draft && ['seller', 'buyer'].any((key) => _signatures[key]?.isEmpty ?? true)) {
+      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('امضای فروشنده و خریدار الزامی است.')));
       return false;
     }
     setState(() => _saving = true);
@@ -983,7 +983,7 @@ class _ContractScreenState extends State<ContractScreen> {
             Padding(
               padding: const EdgeInsets.only(bottom: 14),
               child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-                Text('${const {'seller':'فروشنده','buyer':'خریدار','witness1':'شاهد اول','witness2':'شاهد دوم'}[entry.key]!} *',
+                Text('${const {'seller':'فروشنده *','buyer':'خریدار *','witness1':'شاهد اول','witness2':'شاهد دوم'}[entry.key]!}',
                   style: const TextStyle(fontFamily: 'Peyda', fontWeight: FontWeight.w800)),
                 const SizedBox(height: 7),
                 Container(height: 125, decoration: BoxDecoration(
