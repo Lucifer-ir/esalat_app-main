@@ -268,26 +268,6 @@ class _ColorInspectionScreenState extends State<ColorInspectionScreen> {
                                 style: pw.TextStyle(font: fontBold, fontSize: 14, color: PdfColors.white),
                                 textAlign: pw.TextAlign.center),
                               pw.SizedBox(height: 6),
-                              pw.Text(
-                                record['expertName']?.toString().trim().isNotEmpty == true ? record['expertName'].toString().trim() : '---',
-                                style: pw.TextStyle(font: font, fontSize: 8.5, color: PdfColors.white),
-                              ),
-                              pw.Text(
-                                'کارشناس رسمی دادگستری',
-                                style: pw.TextStyle(font: font, fontSize: 8.5, color: PdfColors.white),
-                              ),
-                              pw.Text(
-                                'رشته: ${record['expertField']?.toString() ?? '---'}',
-                                style: pw.TextStyle(font: font, fontSize: 8.5, color: PdfColors.white),
-                              ),
-                              pw.Text(
-                                'شماره پروانه: ${record['expertLicense']?.toString() ?? '---'}',
-                                style: pw.TextStyle(font: font, fontSize: 8.5, color: PdfColors.white),
-                              ),
-                              pw.Text(
-                                'شماره پرونده: ${record['caseNumber']?.toString() ?? '---'}',
-                                style: pw.TextStyle(font: font, fontSize: 8.5, color: PdfColors.white),
-                              ),
                             ],
                           ),
                         ),
@@ -310,6 +290,7 @@ class _ColorInspectionScreenState extends State<ColorInspectionScreen> {
                   runSpacing: 4,
                   children: [
                     for (final field in [
+                      ['caseNumber', 'شماره پرونده'],
                       ['tarikh', 'تاریخ مراجعه'],
                       ['visitTime', 'ساعت بازدید'],
                       ['kilometer', 'کیلومتر'],
@@ -738,11 +719,6 @@ class _ColorInspectionScreenState extends State<ColorInspectionScreen> {
                   style: TextStyle(
                       fontFamily: 'Peyda', fontWeight: FontWeight.bold, fontSize: 20),
                 ),
-                _card('مشخصات کارشناس', [
-                  _field('expertName', 'نام کارشناس', required: true),
-                  _field('expertField', 'رشته کارشناس'),
-                  _field('expertLicense', 'شماره پروانه'),
-                ]),
                 _card('مشخصات بازدید و خودرو', [
                   _field('caseNumber', 'شماره پرونده'),
                   _field('tarikh', 'تاریخ مراجعه'),
