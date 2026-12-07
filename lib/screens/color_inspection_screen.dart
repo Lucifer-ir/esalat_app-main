@@ -10,6 +10,7 @@ import 'package:printing/printing.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:signature/signature.dart';
 import 'archive_screen.dart';
+import '../widgets/expert_letterhead.dart';
 
 class ColorInspectionScreen extends StatefulWidget {
   final Map<String, dynamic>? initialData;
