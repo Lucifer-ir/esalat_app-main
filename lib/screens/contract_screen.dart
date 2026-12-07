@@ -403,7 +403,7 @@ class _ContractScreenState extends State<ContractScreen> {
   Map<String, dynamic> _record({required String id, required String createdAt}) => {
     'id': id, 'created_at': createdAt,
     for (final entry in _fields.entries) entry.key: entry.value.text.trim(),
-    'signatures': Map<String, dynamic>.from(widget.initialData?['signatures'] as Map? ?? {}),
+    'signatures': _safeSignatures(widget.initialData ?? <String, dynamic>{}),
     'images': _images.map(base64Encode).toList(),
   };
 
@@ -690,9 +690,15 @@ class _ContractScreenState extends State<ContractScreen> {
 
   Map<String, dynamic> _safeSignatures(Map<String, dynamic> row) {
     try {
-      final s = row['signatures'];
-      if (s is Map) return Map<String, dynamic>.from(s);
-    } catch (_) {}
+      final raw = row['signatures'];
+      if (raw is Map) return Map<String, dynamic>.from(raw);
+      if (raw is String && raw.trim().isNotEmpty) {
+        final decoded = jsonDecode(raw);
+        if (decoded is Map) return Map<String, dynamic>.from(decoded);
+      }
+    } catch (e, st) {
+      _logError('Unable to decode saved signatures', e, st);
+    }
     return <String, dynamic>{};
   }
 
@@ -1283,7 +1289,7 @@ class _ContractScreenState extends State<ContractScreen> {
   }
 
   Widget _showSavedSignature(String key) {
-    final raw = (widget.initialData?['signatures'] as Map?)?[key]?.toString() ?? '';
+    final raw = _safeSignatures(widget.initialData ?? <String, dynamic>{})[key]?.toString() ?? '';
     final bytes = _decodeBase64(raw);
     if (!_isValidImage(bytes)) return const Center(child: Text('امضایی ثبت نشده است'));
     return Image.memory(bytes!, fit: BoxFit.contain);
