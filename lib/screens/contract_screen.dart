@@ -1549,7 +1549,7 @@ class _ContractScreenState extends State<ContractScreen> {
         Expanded(child: ListView(
           padding: const EdgeInsets.fromLTRB(16, 8, 16, 20),
           children: [
-            Text(_stepTitles[_currentStep],
+            Text(_stepTitles[visibleStep],
               style: theme.textTheme.titleLarge?.copyWith(fontWeight: FontWeight.w900)),
             const SizedBox(height: 12),
             _stepContent(_currentStep),
