@@ -616,6 +616,7 @@ class _ContractScreenState extends State<ContractScreen> {
       final hasWitness2 = ['witness2Name', 'witness2NationalId', 'witness2Phone']
           .any((id) => (row[id] ?? '').toString().trim().isNotEmpty);
       for (final group in _groups) {
+        if (group.$1 == 'مشخصات قرارداد') continue;
         rows.add([group.$1, '']);
         for (final (id, label, _) in group.$2) {
           if (!hasWitness2 && id.startsWith('witness2')) continue;
@@ -776,7 +777,7 @@ class _ContractScreenState extends State<ContractScreen> {
   String? _walletLoadError;
   static const _stepTitles = <String>[
     'فروشنده','خریدار','وسیله نقلیه','ثمن معامله','اسناد و توافقات',
-    'پیوست تصاویر','قوانین','شهود','توضیحات','پرداخت هزینه','پیش‌نمایش','امضا',
+    'قوانین','شهود','توضیحات','پرداخت هزینه','پیش‌نمایش','امضا',
   ];
 
   List<int> _stepGroups(int step) {
@@ -1354,7 +1355,7 @@ class _ContractScreenState extends State<ContractScreen> {
     if (_currentStep == 11) {
       await _saveAndGeneratePdf();
     } else {
-      final nextStep = _currentStep + 1;
+      final nextStep = _currentStep == 4 ? 6 : _currentStep + 1;
       setState(() => _currentStep = nextStep);
       if (nextStep == 9) {
         await _fetchWalletBalance();
@@ -1416,7 +1417,6 @@ class _ContractScreenState extends State<ContractScreen> {
           const SizedBox(height: 14),
           for (var index = 0; index < _groups.length; index++)
             _groupFields(index),
-          _stepContent(5),
           _stepContent(6),
           _stepContent(11),
           const SizedBox(height: 12),
@@ -1437,7 +1437,8 @@ class _ContractScreenState extends State<ContractScreen> {
     final dark = theme.brightness == Brightness.dark;
     if (widget.viewOnly) return _buildArchivedContractView(theme);
 
-    final progress = (_currentStep + 1) / 12;
+    final visibleStep = _currentStep < 5 ? _currentStep : _currentStep - 1;
+    final progress = (visibleStep + 1) / _stepTitles.length;
     return Scaffold(
       backgroundColor: theme.scaffoldBackgroundColor,
       appBar: AppBar(
@@ -1482,7 +1483,7 @@ class _ContractScreenState extends State<ContractScreen> {
               const SizedBox(width: 12),
               Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                 Text('تنظیم قرارداد خودرو', style: theme.textTheme.titleMedium),
-                Text('مرحله ' + _toPersianDigits((_currentStep + 1).toString()) + ' از ۱۲',
+                Text('مرحله ' + _toPersianDigits((visibleStep + 1).toString()) + ' از ۱۱',
                   style: theme.textTheme.bodySmall),
               ])),
               Text((progress * 100).round().toString() + '٪',
@@ -1502,17 +1503,18 @@ class _ContractScreenState extends State<ContractScreen> {
             itemCount: _stepTitles.length,
             separatorBuilder: (_, __) => const SizedBox(width: 8),
             itemBuilder: (ctx, index) {
-              final active = index == _currentStep;
-              final done = index < _currentStep;
+              final stepIndex = index < 5 ? index : index + 1;
+              final active = stepIndex == _currentStep;
+              final done = stepIndex < _currentStep;
               return InkWell(
                 borderRadius: BorderRadius.circular(13),
                 onTap: () {
-                  if (index > 9 && !_contractPaid) {
+                  if (stepIndex > 9 && !_contractPaid) {
                     ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('ابتدا هزینه ۲۰۰٬۰۰۰ تومانی مبایعه‌نامه را پرداخت کنید.')));
                     return;
                   }
-                  if (index <= _currentStep || _validateStep(_currentStep)) {
-                    setState(() => _currentStep = index);
+                  if (stepIndex <= _currentStep || _validateStep(_currentStep)) {
+                    setState(() => _currentStep = stepIndex);
                   }
                 },
                 child: AnimatedContainer(
