@@ -88,7 +88,7 @@ class _InquiriesScreenState extends State<InquiriesScreen>{
   year = year.clamp(1300, 1425).toInt();
   month = month.clamp(1, 12).toInt();
   day = day.clamp(1, Jalali(year, month, 1).monthLength).toInt();
-  const years = List<int>.generate(1425 - 1300 + 1, (i) => 1425 - i);
+  final years = List<int>.generate(1425 - 1300 + 1, (i) => 1425 - i);
   const monthNames = ['فروردین','اردیبهشت','خرداد','تیر','مرداد','شهریور','مهر','آبان','آذر','دی','بهمن','اسفند'];
   await showModalBottomSheet<void>(
     context: context, isScrollControlled: false, useSafeArea: true, backgroundColor: Colors.transparent,
