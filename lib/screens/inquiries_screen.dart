@@ -430,84 +430,64 @@ class _InquiriesScreenState extends State<InquiriesScreen>{
  }
 
  Widget plateNumberField(bool dark) {
-  const fieldBg = Color(0xFFFDFDFB);
-  const fieldText = Color(0xFF17263C);
-  const border = Color(0xFFCBD2D8);
-  InputDecoration dec(String label) => InputDecoration(
-    labelText: label, counterText: '', isDense: true,
-    labelStyle: const TextStyle(fontFamily: 'Peyda', fontSize: 10, color: Color(0xFF718096)),
-    filled: true, fillColor: fieldBg,
-    contentPadding: const EdgeInsets.symmetric(horizontal: 2, vertical: 11),
-    enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(10), borderSide: BorderSide(color: border)),
-    focusedBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(10), borderSide: const BorderSide(color: teal, width: 1.5)),
+  final surface = dark ? const Color(0xFF17263A) : const Color(0xFFFFFEFA);
+  final border = dark ? const Color(0xFF526477) : const Color(0xFFCBD2D8);
+  const textColor = Color(0xFF17263C);
+  InputDecoration dec(String hint) => InputDecoration(
+    hintText: hint, counterText: '', isDense: true,
+    hintStyle: const TextStyle(fontFamily: 'Peyda', fontSize: 9, color: Color(0xFF718096)),
+    filled: true, fillColor: Colors.white, contentPadding: const EdgeInsets.symmetric(horizontal: 2, vertical: 8),
+    enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(7), borderSide: BorderSide(color: border)),
+    focusedBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(7), borderSide: const BorderSide(color: teal, width: 1.5)),
   );
-  Widget numberField(String key, String label, int length, int flex) => Expanded(
-    flex: flex,
-    child: TextField(
-      controller: fields.putIfAbsent(key, () => TextEditingController()),
-      keyboardType: TextInputType.number,
-      maxLength: length,
-      textAlign: TextAlign.center,
-      textDirection: TextDirection.ltr,
-      style: TextStyle(fontFamily: 'Peyda', fontSize: 19, fontWeight: FontWeight.w900, color: fieldText),
-      decoration: dec(label),
-    ),
-  );
+  Widget numberField(String key, String hint, int length) => Expanded(child: TextField(
+    controller: fields.putIfAbsent(key, () => TextEditingController()), keyboardType: TextInputType.number,
+    maxLength: length, textAlign: TextAlign.center, textDirection: TextDirection.ltr,
+    style: const TextStyle(fontFamily: 'Peyda', fontSize: 18, fontWeight: FontWeight.w900, color: textColor),
+    decoration: dec(hint),
+  ));
   return Container(
-    margin: const EdgeInsets.only(bottom: 16),
-    padding: const EdgeInsets.fromLTRB(12, 12, 12, 13),
-    decoration: BoxDecoration(
-      color: dark ? const Color(0xFF17263A) : Colors.white,
-      borderRadius: BorderRadius.circular(17),
-      border: Border.all(color: border),
-      boxShadow: dark ? const [] : [BoxShadow(color: Colors.black.withOpacity(.035), blurRadius: 13, offset: const Offset(0, 4))],
-    ),
+    margin: const EdgeInsets.only(bottom: 15), padding: const EdgeInsets.all(11),
+    decoration: BoxDecoration(color: surface, borderRadius: BorderRadius.circular(16),
+      border: Border.all(color: dark ? Colors.white12 : const Color(0xFFE0E6EC)),
+      boxShadow: dark ? const [] : [BoxShadow(color: Colors.black.withOpacity(.035), blurRadius: 10, offset: const Offset(0, 3))]),
     child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
       Row(children: [
-        const Icon(Icons.directions_car_filled_rounded, color: teal, size: 18),
+        Icon(Icons.directions_car_filled_rounded, color: dark ? Colors.white70 : teal, size: 17),
         const SizedBox(width: 7),
-        Text('پلاک خودرو', style: TextStyle(fontFamily: 'Peyda', fontSize: 12, fontWeight: FontWeight.w900, color: dark ? Colors.white : ink)),
+        Text('شماره پلاک خودرو', style: TextStyle(fontFamily: 'Peyda', fontSize: 11, fontWeight: FontWeight.w900, color: dark ? Colors.white : ink)),
         const Spacer(),
-        Text('ایران', style: TextStyle(fontFamily: 'Peyda', fontSize: 10, color: dark ? Colors.white60 : const Color(0xFF718096))),
+        Text('پلاک ملی ایران', style: TextStyle(fontFamily: 'Peyda', fontSize: 9, color: dark ? Colors.white54 : const Color(0xFF718096))),
       ]),
-      const SizedBox(height: 11),
-      Row(
-        textDirection: TextDirection.ltr,
-        crossAxisAlignment: CrossAxisAlignment.center,
-        children: [
-          numberField('plate_left', 'دو رقم', 2, 2),
-          const SizedBox(width: 6),
+      const SizedBox(height: 10),
+      Container(padding: const EdgeInsets.all(7),
+        decoration: BoxDecoration(color: const Color(0xFFFDFDFB), borderRadius: BorderRadius.circular(11), border: Border.all(color: border, width: 1.2)),
+        child: SizedBox(height: 56, child: Row(textDirection: TextDirection.ltr, children: [
+          numberField('plate_left', 'دو رقم', 2), const SizedBox(width: 5),
           Expanded(flex: 2, child: DropdownButtonFormField<String>(
-            value: plateLetter,
-            isExpanded: true,
-            decoration: dec('حرف'),
-            style: TextStyle(fontFamily: 'Peyda', color: fieldText, fontWeight: FontWeight.w900, fontSize: 16),
+            value: plateLetter, isExpanded: true, menuMaxHeight: 280, decoration: dec('حرف'),
+            style: const TextStyle(fontFamily: 'Peyda', color: textColor, fontWeight: FontWeight.w900, fontSize: 16),
             items: const ['الف','ب','پ','ت','ث','ج','د','ر','ز','س','ش','ص','ط','ع','ف','ق','ک','گ','ل','م','ن','و','ه','ی','ژ']
               .map((v) => DropdownMenuItem(value: v, child: Center(child: Text(v)))).toList(),
             onChanged: (v) => setState(() => plateLetter = v ?? 'الف'),
           )),
-          const SizedBox(width: 6),
-          numberField('plate_mid', 'سه رقم', 3, 3),
-          const SizedBox(width: 6),
-          Container(
-            width: 34, height: 55,
-            decoration: BoxDecoration(color: const Color(0xFF174A8B), borderRadius: BorderRadius.circular(9)),
+          const SizedBox(width: 5), numberField('plate_mid', 'سه رقم', 3), const SizedBox(width: 5),
+          Container(width: 31, height: 56, decoration: BoxDecoration(color: const Color(0xFF174A8B), borderRadius: BorderRadius.circular(7)),
             child: const Column(mainAxisAlignment: MainAxisAlignment.center, children: [
               Text('IR', style: TextStyle(color: Colors.white, fontSize: 10, fontWeight: FontWeight.w900)),
-              SizedBox(height: 3), Text('IRAN', style: TextStyle(color: Colors.white70, fontSize: 7, fontWeight: FontWeight.w800)),
-            ]),
-          ),
-          const SizedBox(width: 6),
-          numberField('plate_iran', 'ایران', 2, 2),
-        ],
-      ),
+              SizedBox(height: 2), Text('IRAN', style: TextStyle(color: Colors.white70, fontSize: 6, fontWeight: FontWeight.w800)),
+            ])),
+          const SizedBox(width: 5),
+          SizedBox(width: 39, child: TextField(controller: fields.putIfAbsent('plate_iran', () => TextEditingController()),
+            keyboardType: TextInputType.number, maxLength: 2, textAlign: TextAlign.center, textDirection: TextDirection.ltr,
+            style: const TextStyle(fontFamily: 'Peyda', fontSize: 16, fontWeight: FontWeight.w900, color: textColor), decoration: dec('ایران'))),
+        ]))),
       const SizedBox(height: 7),
-      Text('شماره پلاک را مطابق کارت خودرو وارد کنید', textAlign: TextAlign.center,
+      Text('هر بخش را مطابق کارت خودرو وارد کنید', textAlign: TextAlign.center,
         style: TextStyle(fontFamily: 'Peyda', fontSize: 9, color: dark ? Colors.white54 : const Color(0xFF8290A2))),
     ]),
   );
  }
-
  Widget formView(bool dark) {
   final s = selected!;
   final fs = List<String>.from(s['fields'] ?? []);
@@ -701,6 +681,8 @@ class _InquiriesScreenState extends State<InquiriesScreen>{
       Flexible(child: Text(value, textAlign: TextAlign.left, style: TextStyle(fontFamily: 'Peyda', fontSize: 11, fontWeight: FontWeight.w800, color: fg))),
     ]),
   );
+  final structured = _structuredLookupEntries(body, dark);
+  if (structured != null) return structured;
   if (serviceId == 'vehicle_fines') {
     final list = body['warningDTOs'] is List ? (body['warningDTOs'] as List).whereType<Map>().toList() : <Map>[];
     final total = list.fold<int>(0, (v, e) => v + (int.tryParse('${e['finalPrice'] ?? 0}') ?? 0));
@@ -784,6 +766,82 @@ class _InquiriesScreenState extends State<InquiriesScreen>{
     return labels.entries.where((e) => d[e.key] != null).map((e) => row(e.value, d[e.key].toString())).toList();
   }
   return _resultEntries(_visibleResultPayload(raw), dark);
+ }
+
+
+ List<Widget>? _structuredLookupEntries(Map<String, dynamic> data, bool dark) {
+  final identity = data.containsKey('nationalCode') && (data.containsKey('firstName') || data.containsKey('lastName'));
+  final cardToIban = data.containsKey('iban') && data.containsKey('depositNumber');
+  final cardToAccount = data.containsKey('depositNumber') && data.containsKey('bankName') && !data.containsKey('iban');
+  final mobileMatch = data.containsKey('matched') && data.length == 1;
+  final returnedChecks = data.containsKey('count') && data.length == 1;
+  final bankCard = data.containsKey('ownerName') && data.containsKey('bankName');
+  if (!(identity || cardToIban || cardToAccount || mobileMatch || returnedChecks || bankCard)) return null;
+  final fg = dark ? Colors.white : ink, muted = dark ? Colors.white60 : const Color(0xFF718096);
+  final panel = dark ? const Color(0xFF22344B) : const Color(0xFFF4F7FA);
+  final out = <Widget>[];
+  Widget banner(IconData icon, String title, String subtitle, {Color color = teal}) => Container(
+    margin: const EdgeInsets.only(bottom: 12), padding: const EdgeInsets.all(12),
+    decoration: BoxDecoration(color: color.withOpacity(dark ? .17 : .09), borderRadius: BorderRadius.circular(14), border: Border.all(color: color.withOpacity(.2))),
+    child: Row(children: [Container(width: 40, height: 40, decoration: BoxDecoration(color: color.withOpacity(.13), borderRadius: BorderRadius.circular(12)), child: Icon(icon, color: color)),
+      const SizedBox(width: 10), Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Text(title, style: TextStyle(fontFamily: 'Peyda', color: color, fontSize: 13, fontWeight: FontWeight.w900)),
+        const SizedBox(height: 3), Text(subtitle, style: TextStyle(fontFamily: 'Peyda', color: muted, fontSize: 10)),
+      ]))]),
+  );
+  Widget tile(String label, dynamic value, {bool copy = false, Color? color}) {
+    final text = value == null || value.toString().isEmpty ? '—' : _resultScalar(value);
+    return Container(margin: const EdgeInsets.only(bottom: 7), padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 9),
+      decoration: BoxDecoration(color: panel, borderRadius: BorderRadius.circular(11)),
+      child: Row(children: [Expanded(child: Text(label, style: TextStyle(fontFamily: 'Peyda', fontSize: 10, color: muted))),
+        const SizedBox(width: 8), Flexible(child: Text(text, textAlign: TextAlign.left, style: TextStyle(fontFamily: 'Peyda', fontSize: 11, fontWeight: FontWeight.w800, color: color ?? fg))),
+        if (copy && text != '—') IconButton(tooltip: 'کپی', visualDensity: VisualDensity.compact, constraints: const BoxConstraints.tightFor(width: 30, height: 30), padding: EdgeInsets.zero,
+          onPressed: () => _copyValue(text), icon: const Icon(Icons.copy_rounded, size: 15, color: teal)),
+      ]),
+    );
+  }
+  if (identity) {
+    final matched = data['matched'] == true, alive = data['alive'] == true;
+    out.add(banner(Icons.fingerprint_rounded, 'نتیجه استعلام ثبت احوال', '${data['firstName'] ?? ''} ${data['lastName'] ?? ''}'.trim()));
+    out.add(Container(margin: const EdgeInsets.only(bottom: 10), padding: const EdgeInsets.all(11),
+      decoration: BoxDecoration(color: (matched ? Colors.green : Colors.orange).withOpacity(.10), borderRadius: BorderRadius.circular(12)),
+      child: Row(children: [Icon(matched ? Icons.verified_rounded : Icons.warning_amber_rounded, color: matched ? Colors.green : Colors.orange), const SizedBox(width: 8),
+        Expanded(child: Text(matched ? 'اطلاعات هویتی تطابق دارد' : 'اطلاعات هویتی تطابق ندارد', style: TextStyle(fontFamily: 'Peyda', fontSize: 10, fontWeight: FontWeight.w800, color: fg))),
+        Text(alive ? 'در قید حیات' : 'فوت‌شده', style: TextStyle(fontFamily: 'Peyda', fontSize: 9, color: alive ? Colors.green : Colors.orange)),
+      ])));
+    out.addAll([tile('نام',data['firstName']),tile('نام خانوادگی',data['lastName']),tile('نام پدر',data['fatherName']),
+      tile('کد ملی',data['nationalCode'],copy:true),tile('تاریخ تولد',data['birthDate'],copy:true),tile('جنسیت',data['gender']),
+      tile('محل تولد',data['birthPlace']),tile('کد محل تولد',data['birthPlaceCode']),tile('شماره شناسنامه',data['identificationNumber']),
+      tile('سریال شناسنامه',data['identificationSerialCode']),tile('شماره سریال شناسنامه',data['identificationSerialNumber'])]);
+  } else if (cardToIban || cardToAccount) {
+    final bank=(data['bankName'] ?? data['bank'] ?? 'اطلاعات بانکی').toString();
+    out.add(banner(Icons.account_balance_rounded,cardToIban?'تبدیل کارت به شبا':'تبدیل کارت به حساب',bank));
+    if(cardToIban && data['iban']!=null) out.add(Container(margin: const EdgeInsets.only(bottom: 10),padding: const EdgeInsets.all(13),
+      decoration: BoxDecoration(color: teal.withOpacity(.09),borderRadius: BorderRadius.circular(13),border: Border.all(color: teal.withOpacity(.2))),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.start,children:[
+        const Text('شماره شبای بانکی',style:TextStyle(fontFamily:'Peyda',color:teal,fontSize:10,fontWeight:FontWeight.w800)),
+        const SizedBox(height:6),SelectableText(data['iban'].toString(),textDirection:TextDirection.ltr,style:TextStyle(fontFamily:'Peyda',color:fg,fontSize:13,fontWeight:FontWeight.w900)),
+        Align(alignment:Alignment.centerLeft,child:TextButton.icon(onPressed:()=>_copyValue(data['iban'].toString()),icon:const Icon(Icons.copy_rounded,size:15),label:const Text('کپی شبا',style:TextStyle(fontFamily:'Peyda',fontSize:10)))),
+      ])));
+    out.addAll([tile('بانک',bank),tile('شماره حساب',data['depositNumber'],copy:true),
+      if(data['statusName']!=null) tile('وضعیت حساب',data['statusName'],color:Colors.green),if(data['typeName']!=null) tile('نوع حساب',data['typeName'])]);
+    if(data['owners'] is List) for(final owner in data['owners']) { if(owner is Map) out.add(tile('صاحب حساب','${owner['firstName'] ?? ''} ${owner['lastName'] ?? ''}'.trim())); }
+  } else if (bankCard) {
+    out.add(banner(Icons.credit_card_rounded,'استعلام کارت بانکی',data['bankName'].toString()));
+    out.addAll([tile('نام صاحب کارت',data['ownerName']),tile('بانک',data['bankName']),tile('شماره حساب',data['depositNumber'],copy:true),tile('نوع کارت',data['typeName'] ?? data['type'])]);
+  } else if (mobileMatch) {
+    final matched=data['matched']==true;
+    out.add(banner(matched?Icons.verified_user_rounded:Icons.error_outline_rounded,'نتیجه تطابق شماره موبایل',
+      matched?'شماره موبایل و کد ملی متعلق به یک شخص هستند':'تطابقی یافت نشد',color:matched?Colors.green:Colors.orange));
+    out.add(tile('وضعیت تطابق',matched?'تأیید شد':'تأیید نشد',color:matched?Colors.green:Colors.orange));
+  } else if (returnedChecks) {
+    final count=int.tryParse('${data['count']}')??0;
+    out.add(banner(Icons.receipt_long_rounded,'استعلام چک برگشتی',count==0?'چک برگشتی ثبت‌شده‌ای یافت نشد':'$count مورد چک برگشتی گزارش شده',color:count==0?Colors.green:Colors.orange));
+    out.add(Container(padding:const EdgeInsets.all(14),decoration:BoxDecoration(color:panel,borderRadius:BorderRadius.circular(13)),
+      child:Row(children:[Expanded(child:Text('تعداد چک‌های برگشتی',style:TextStyle(fontFamily:'Peyda',color:muted,fontSize:11))),
+        Text('$count',style:TextStyle(fontFamily:'Peyda',color:count==0?Colors.green:Colors.orange,fontSize:22,fontWeight:FontWeight.w900))])));
+  }
+  return out;
  }
 
  Future<void> _exportVehiclePdf(Map<String, dynamic> raw, String serviceId, String title) async {
