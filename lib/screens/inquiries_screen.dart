@@ -85,10 +85,10 @@ class _InquiriesScreenState extends State<InquiriesScreen>{
   var year = parts.length == 3 ? int.tryParse(parts[0]) ?? now.year - 25 : now.year - 25;
   var month = parts.length == 3 ? int.tryParse(parts[1]) ?? 1 : 1;
   var day = parts.length == 3 ? int.tryParse(parts[2]) ?? 1 : 1;
-  year = year.clamp(1300, now.year).toInt();
+  year = year.clamp(1300, 1425).toInt();
   month = month.clamp(1, 12).toInt();
   day = day.clamp(1, Jalali(year, month, 1).monthLength).toInt();
-  final years = List<int>.generate(now.year - 1300 + 1, (i) => now.year - i);
+  const years = List<int>.generate(1425 - 1300 + 1, (i) => 1425 - i);
   const monthNames = ['فروردین','اردیبهشت','خرداد','تیر','مرداد','شهریور','مهر','آبان','آذر','دی','بهمن','اسفند'];
   await showModalBottomSheet<void>(
     context: context, isScrollControlled: false, useSafeArea: true, backgroundColor: Colors.transparent,
