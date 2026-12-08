@@ -148,14 +148,6 @@ jobs:
 
           ls -lh outputs
 
-      - name: Upload outputs as workflow artifact
-        uses: actions/upload-artifact@v4
-        with:
-          name: EsalatCar-outputs-${{ steps.app_version.outputs.name }}-${{ steps.app_version.outputs.build }}
-          path: outputs/
-          if-no-files-found: error
-          retention-days: 30
-
       - name: Generate build archive and downloads README
         env:
           GH_TOKEN: ${{ github.token }}
@@ -175,6 +167,9 @@ jobs:
           # Start from the latest main branch, preserving all changes pushed while the APKs were building.
           git fetch origin main
           git checkout -f -B main origin/main
+
+          # The initial sparse checkout excludes archived downloads; disable it before staging a new archive.
+          git sparse-checkout disable
 
           mkdir -p "$DEST"
           cp release_files/* "$DEST/"
