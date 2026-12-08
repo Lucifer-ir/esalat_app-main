@@ -205,9 +205,9 @@ jobs:
             INFO_CONTENT="$(gh api "repos/${GITHUB_REPOSITORY}/contents/public/downloads/${BUILD_NAME}/BUILD-INFO.txt?ref=main" --jq '.content' 2>/dev/null | base64 --decode 2>/dev/null || true)"
 
             if [[ -n "$INFO_CONTENT" ]]; then
-              ROW_VERSION="$(printf '%s\\n' "$INFO_CONTENT" | sed -n 's/^Version: //p' | head -n1)"
-              ROW_BUILD="$(printf '%s\\n' "$INFO_CONTENT" | sed -n 's/^Build: //p' | head -n1)"
-              RUN_URL="$(printf '%s\\n' "$INFO_CONTENT" | sed -n 's/^Workflow run: //p' | head -n1)"
+              ROW_VERSION="$(printf '%s\n' "$INFO_CONTENT" | sed -n 's/^Version: //p' | head -n1)"
+              ROW_BUILD="$(printf '%s\n' "$INFO_CONTENT" | sed -n 's/^Build: //p' | head -n1)"
+              RUN_URL="$(printf '%s\n' "$INFO_CONTENT" | sed -n 's/^Workflow run: //p' | head -n1)"
             else
               ROW_VERSION="نامشخص"
               ROW_BUILD="$BUILD_ID"
