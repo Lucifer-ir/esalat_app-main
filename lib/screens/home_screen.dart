@@ -700,6 +700,11 @@ class _HomeScreenState extends State<HomeScreen> {
 
   void _handleTopButtonTap(String title) {
     if (title == 'استعلامات رسمی') {
+      if (!_isAppPurchased || !_hasSubscription) {
+        _showForceSubscriptionDialog();
+        return;
+      }
+
       Navigator.push(
         context,
         MaterialPageRoute(builder: (_) => const InquiryScreen()),
