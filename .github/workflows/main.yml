@@ -36,6 +36,11 @@ jobs:
         uses: actions/checkout@v4
         with:
           fetch-depth: 1
+          filter: blob:none
+          sparse-checkout: |
+            /*
+            !/public/downloads/
+          sparse-checkout-cone-mode: false
 
       - name: Set up Java
         uses: actions/setup-java@v4
@@ -189,23 +194,27 @@ jobs:
           |---|---:|---|---|---|---|
           EOF
 
-          mapfile -t BUILD_DIRS < <(find public/downloads -mindepth 1 -maxdepth 1 -type d -name 'build-*' -print | sort -Vr)
+          mapfile -t BUILD_NAMES < <(
+            gh api "repos/${GITHUB_REPOSITORY}/contents/public/downloads?ref=main" \
+              --jq '.[] | select(.type == "dir" and (.name | startswith("build-"))) | .name' \
+              | sort -Vr
+          )
 
-          for DIR in "${BUILD_DIRS[@]}"; do
-            INFO="$DIR/BUILD-INFO.txt"
-            BUILD_ID="${DIR##*build-}"
+          for BUILD_NAME in "${BUILD_NAMES[@]}"; do
+            BUILD_ID="${BUILD_NAME#build-}"
+            INFO_CONTENT="$(gh api "repos/${GITHUB_REPOSITORY}/contents/public/downloads/${BUILD_NAME}/BUILD-INFO.txt?ref=main" --jq '.content' 2>/dev/null | base64 --decode 2>/dev/null || true)"
 
-            if [[ -f "$INFO" ]]; then
-              ROW_VERSION="$(sed -n 's/^Version: //p' "$INFO" | head -n1)"
-              ROW_BUILD="$(sed -n 's/^Build: //p' "$INFO" | head -n1)"
-              RUN_URL="$(sed -n 's/^Workflow run: //p' "$INFO" | head -n1)"
+            if [[ -n "$INFO_CONTENT" ]]; then
+              ROW_VERSION="$(printf '%s\\n' "$INFO_CONTENT" | sed -n 's/^Version: //p' | head -n1)"
+              ROW_BUILD="$(printf '%s\\n' "$INFO_CONTENT" | sed -n 's/^Build: //p' | head -n1)"
+              RUN_URL="$(printf '%s\\n' "$INFO_CONTENT" | sed -n 's/^Workflow run: //p' | head -n1)"
             else
               ROW_VERSION="نامشخص"
               ROW_BUILD="$BUILD_ID"
               RUN_URL="#"
             fi
 
-            ROW_BASE="${RAW_BASE}/${DIR}"
+            ROW_BASE="${RAW_BASE}/public/downloads/${BUILD_NAME}"
             echo "| ${ROW_VERSION} | ${ROW_BUILD} | [دانلود](${ROW_BASE}/EsalatCar-universal.apk) | [دانلود](${ROW_BASE}/EsalatCar-arm64.apk) | [دانلود](${ROW_BASE}/EsalatCar.aab) | [جزئیات](${RUN_URL}) |" >> README.md
           done
 
@@ -219,6 +228,7 @@ jobs:
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
 
-          git add "$DEST" README.md outputs/
+          git add -f "$DEST"
+          git add README.md outputs/
           git commit -m "Publish Android build ${VERSION} (${BUILD})"
           git push origin HEAD:main
