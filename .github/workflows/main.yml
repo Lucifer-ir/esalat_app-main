@@ -28,9 +28,19 @@ jobs:
         run: |
           set -euo pipefail
           df -h
+          # Remove large preinstalled toolchains not used by this Flutter Android build.
           sudo rm -rf /usr/share/dotnet /opt/ghc /usr/local/share/boost
           sudo rm -rf /usr/local/lib/android/sdk/system-images
+          sudo rm -rf /opt/hostedtoolcache/CodeQL
+
+          # Remove package-manager caches and stale temporary files.
+          sudo apt-get clean
+          sudo rm -rf /var/lib/apt/lists/*
+          sudo rm -rf /tmp/* /var/tmp/*
+
+          echo "Disk usage after cleanup:"
           df -h
+          df -i
 
       - name: Checkout source
         uses: actions/checkout@v4
