@@ -218,6 +218,13 @@ class _InquiriesScreenState extends State<InquiriesScreen>{
   final serviceId = selected!['id'].toString();
   final keys=List<String>.from(selected!['fields']??[]);
   final input={for(final k in keys)k:(k=='replaced_parts'?selectedParts.toList():k=='birth_date'?_englishDigits(fields[k]!.text.trim()).replaceAll('/', ''):fields[k]!.text.trim())};
+  // IR is displayed as a fixed prefix, so only the 24 numeric digits are entered.
+  if (keys.contains('iban')) {
+    final ibanDigits = _englishDigits(fields['iban']!.text.trim())
+        .replaceFirst(RegExp(r'^IR', caseSensitive: false), '')
+        .replaceAll(RegExp(r'\D'), '');
+    input['iban'] = 'IR$ibanDigits';
+  }
   if(keys.contains('plate_number')){
     final left=fields['plate_left']?.text.trim()??'';
     final mid=fields['plate_mid']?.text.trim()??'';
@@ -541,10 +548,16 @@ class _InquiriesScreenState extends State<InquiriesScreen>{
             readOnly: f == 'birth_date',
             onTap: f == 'birth_date' ? () => _pickJalaliBirthDate(f) : null,
             keyboardType: ['national_code','mobile','card_number','iban','sayad_id','license_number','current_km','next_km'].contains(f) ? TextInputType.number : TextInputType.text,
+            inputFormatters: f == 'iban'
+                ? [FilteringTextInputFormatter.digitsOnly, LengthLimitingTextInputFormatter(24)]
+                : null,
+            maxLength: f == 'iban' ? 24 : null,
             textDirection: TextDirection.ltr,
             onChanged: _isBankField(f) ? (_) => setState(() {}) : null,
             decoration: InputDecoration(
               labelText: labels[f] ?? f,
+              prefixText: f == 'iban' ? 'IR ' : null,
+              counterText: f == 'iban' ? '' : null,
               labelStyle: const TextStyle(fontFamily: 'Peyda', fontSize: 12),
               prefixIcon: Icon(f == 'national_code' ? Icons.badge_outlined : f == 'mobile' ? Icons.phone_iphone_rounded : f == 'birth_date' ? Icons.calendar_month_rounded : Icons.edit_note_rounded, color: teal),
               suffixIcon: _isBankField(f) && (fields[f]?.text ?? '').isNotEmpty
