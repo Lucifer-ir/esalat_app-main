@@ -217,7 +217,19 @@ class _InquiriesScreenState extends State<InquiriesScreen>{
   if(selected==null||busy)return;
   final serviceId = selected!['id'].toString();
   final keys=List<String>.from(selected!['fields']??[]);
-  final input={for(final k in keys)k:(k=='replaced_parts'?selectedParts.toList():k=='birth_date'?_englishDigits(fields[k]!.text.trim()).replaceAll('/', ''):fields[k]!.text.trim())};
+  final input={for(final k in keys)k:(k=='replaced_parts'
+    ? selectedParts.toList()
+    : k=='birth_date'
+      ? _englishDigits(fields[k]!.text.trim()).replaceAll('/', '')
+      : k=='iban'
+        ? (() {
+            final digits = _englishDigits(fields[k]!.text.trim())
+                .toUpperCase()
+                .replaceFirst(RegExp(r'^IR'), '')
+                .replaceAll(RegExp(r'\D'), '');
+            return digits.isEmpty ? '' : 'IR$digits';
+          })()
+        : fields[k]!.text.trim())};
   if(keys.contains('plate_number')){
     final left=fields['plate_left']?.text.trim()??'';
     final mid=fields['plate_mid']?.text.trim()??'';
@@ -226,6 +238,13 @@ class _InquiriesScreenState extends State<InquiriesScreen>{
     input['plate_number']='$left-$plateLetter-$mid-$iran';
   }
   if(input.values.any((v)=>v is List ? v.isEmpty : v.toString().trim().isEmpty)){toast('همه فیلدها را تکمیل کنید و حداقل یک قطعه تعویض‌شده را انتخاب کنید');return;}
+  if (keys.contains('iban')) {
+    final ibanDigits = _englishDigits(fields['iban']!.text.trim());
+    if (ibanDigits.length != 24 || !RegExp(r'^\d{24}$').hasMatch(ibanDigits)) {
+      toast('شماره شبا باید شامل ۲۴ رقم پس از IR باشد');
+      return;
+    }
+  }
   setState(()=>busy=true);
   try{
     final r=await authService.authenticatedPostJson('$api?action=run_inquiry',body:{'service_id':serviceId,'input':input,'request_key':'inq-${DateTime.now().microsecondsSinceEpoch}'});
@@ -541,14 +560,33 @@ class _InquiriesScreenState extends State<InquiriesScreen>{
             readOnly: f == 'birth_date',
             onTap: f == 'birth_date' ? () => _pickJalaliBirthDate(f) : null,
             keyboardType: ['national_code','mobile','card_number','iban','sayad_id','license_number','current_km','next_km'].contains(f) ? TextInputType.number : TextInputType.text,
+            inputFormatters: f == 'iban'
+                ? [
+                    FilteringTextInputFormatter.allow(RegExp(r'[0-9۰-۹٠-٩]')),
+                    LengthLimitingTextInputFormatter(24),
+                  ]
+                : null,
             textDirection: TextDirection.ltr,
             onChanged: _isBankField(f) ? (_) => setState(() {}) : null,
             decoration: InputDecoration(
               labelText: labels[f] ?? f,
               labelStyle: const TextStyle(fontFamily: 'Peyda', fontSize: 12),
+              prefixText: f == 'iban' ? 'IR ' : null,
+              prefixStyle: const TextStyle(
+                fontFamily: 'Peyda',
+                color: teal,
+                fontWeight: FontWeight.w900,
+                fontSize: 14,
+              ),
               prefixIcon: Icon(f == 'national_code' ? Icons.badge_outlined : f == 'mobile' ? Icons.phone_iphone_rounded : f == 'birth_date' ? Icons.calendar_month_rounded : Icons.edit_note_rounded, color: teal),
               suffixIcon: _isBankField(f) && (fields[f]?.text ?? '').isNotEmpty
-                  ? IconButton(tooltip: 'کپی', onPressed: () => _copyValue(fields[f]!.text), icon: const Icon(Icons.copy_rounded, color: teal, size: 18))
+                  ? IconButton(
+                      tooltip: 'کپی',
+                      onPressed: () => _copyValue(
+                        f == 'iban' ? 'IR${_englishDigits(fields[f]!.text)}' : fields[f]!.text,
+                      ),
+                      icon: const Icon(Icons.copy_rounded, color: teal, size: 18),
+                    )
                   : f == 'birth_date' ? const Icon(Icons.keyboard_arrow_down_rounded, color: teal) : null,
               filled: true, fillColor: dark ? const Color(0xFF0F1D2D) : const Color(0xFFF6F8FB),
               border: OutlineInputBorder(borderRadius: BorderRadius.circular(14), borderSide: BorderSide.none),
