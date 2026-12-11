@@ -218,13 +218,6 @@ class _InquiriesScreenState extends State<InquiriesScreen>{
   final serviceId = selected!['id'].toString();
   final keys=List<String>.from(selected!['fields']??[]);
   final input={for(final k in keys)k:(k=='replaced_parts'?selectedParts.toList():k=='birth_date'?_englishDigits(fields[k]!.text.trim()).replaceAll('/', ''):fields[k]!.text.trim())};
-  // IR is displayed as a fixed prefix, so only the 24 numeric digits are entered.
-  if (keys.contains('iban')) {
-    final ibanDigits = _englishDigits(fields['iban']!.text.trim())
-        .replaceFirst(RegExp(r'^IR', caseSensitive: false), '')
-        .replaceAll(RegExp(r'\D'), '');
-    input['iban'] = 'IR$ibanDigits';
-  }
   if(keys.contains('plate_number')){
     final left=fields['plate_left']?.text.trim()??'';
     final mid=fields['plate_mid']?.text.trim()??'';
@@ -548,16 +541,10 @@ class _InquiriesScreenState extends State<InquiriesScreen>{
             readOnly: f == 'birth_date',
             onTap: f == 'birth_date' ? () => _pickJalaliBirthDate(f) : null,
             keyboardType: ['national_code','mobile','card_number','iban','sayad_id','license_number','current_km','next_km'].contains(f) ? TextInputType.number : TextInputType.text,
-            inputFormatters: f == 'iban'
-                ? [FilteringTextInputFormatter.digitsOnly, LengthLimitingTextInputFormatter(24)]
-                : null,
-            maxLength: f == 'iban' ? 24 : null,
             textDirection: TextDirection.ltr,
             onChanged: _isBankField(f) ? (_) => setState(() {}) : null,
             decoration: InputDecoration(
               labelText: labels[f] ?? f,
-              prefixText: f == 'iban' ? 'IR ' : null,
-              counterText: f == 'iban' ? '' : null,
               labelStyle: const TextStyle(fontFamily: 'Peyda', fontSize: 12),
               prefixIcon: Icon(f == 'national_code' ? Icons.badge_outlined : f == 'mobile' ? Icons.phone_iphone_rounded : f == 'birth_date' ? Icons.calendar_month_rounded : Icons.edit_note_rounded, color: teal),
               suffixIcon: _isBankField(f) && (fields[f]?.text ?? '').isNotEmpty
@@ -694,7 +681,7 @@ class _InquiriesScreenState extends State<InquiriesScreen>{
       Flexible(child: Text(value, textAlign: TextAlign.left, style: TextStyle(fontFamily: 'Peyda', fontSize: 11, fontWeight: FontWeight.w800, color: fg))),
     ]),
   );
-  final structured = _structuredLookupEntries(body, dark);
+  final structured = _structuredLookupEntries(body, dark, serviceId);
   if (structured != null) return structured;
   if (serviceId == 'vehicle_fines') {
     final list = body['warningDTOs'] is List ? (body['warningDTOs'] as List).whereType<Map>().toList() : <Map>[];
@@ -782,14 +769,17 @@ class _InquiriesScreenState extends State<InquiriesScreen>{
  }
 
 
- List<Widget>? _structuredLookupEntries(Map<String, dynamic> data, bool dark) {
+ List<Widget>? _structuredLookupEntries(Map<String, dynamic> data, bool dark, String serviceId) {
   final identity = data.containsKey('nationalCode') && (data.containsKey('firstName') || data.containsKey('lastName'));
-  final cardToIban = data.containsKey('iban') && data.containsKey('depositNumber');
-  final cardToAccount = data.containsKey('depositNumber') && data.containsKey('bankName') && !data.containsKey('iban');
+  // Classify banking results by the requested service, not by overlapping response fields.
+  // IBAN inquiry and bank-card inquiry can return the same account details as conversion APIs.
+  final ibanInquiry = serviceId == 'iban';
+  final cardToIban = serviceId == 'card_to_iban';
+  final cardToAccount = serviceId == 'card_to_account';
   final mobileMatch = data.containsKey('matched') && data.length == 1;
   final returnedChecks = data.containsKey('count') && data.length == 1;
-  final bankCard = data.containsKey('ownerName') && data.containsKey('bankName');
-  if (!(identity || cardToIban || cardToAccount || mobileMatch || returnedChecks || bankCard)) return null;
+  final bankCard = serviceId == 'bank_card' || (data.containsKey('ownerName') && data.containsKey('bankName'));
+  if (!(identity || ibanInquiry || cardToIban || cardToAccount || mobileMatch || returnedChecks || bankCard)) return null;
   final fg = dark ? Colors.white : ink, muted = dark ? Colors.white60 : const Color(0xFF718096);
   final panel = dark ? const Color(0xFF22344B) : const Color(0xFFF4F7FA);
   final out = <Widget>[];
@@ -826,6 +816,17 @@ class _InquiriesScreenState extends State<InquiriesScreen>{
       tile('کد ملی',data['nationalCode'],copy:true),tile('تاریخ تولد',data['birthDate'],copy:true),tile('جنسیت',data['gender']),
       tile('محل تولد',data['birthPlace']),tile('کد محل تولد',data['birthPlaceCode']),tile('شماره شناسنامه',data['identificationNumber']),
       tile('سریال شناسنامه',data['identificationSerialCode']),tile('شماره سریال شناسنامه',data['identificationSerialNumber'])]);
+  } else if (ibanInquiry) {
+    final bank=(data['bankName'] ?? data['bank'] ?? 'اطلاعات بانکی').toString();
+    out.add(banner(Icons.account_balance_rounded, 'استعلام شماره شبا', bank));
+    out.addAll([
+      tile('شماره شبا', data['iban'] ?? data['value'], copy:true),
+      tile('بانک', bank),
+      if (data['depositNumber'] != null) tile('شماره حساب', data['depositNumber'], copy:true),
+      if (data['statusName'] != null) tile('وضعیت حساب', data['statusName'], color:Colors.green),
+      if (data['typeName'] != null) tile('نوع حساب', data['typeName']),
+    ]);
+    if (data['owners'] is List) for(final owner in data['owners']) { if(owner is Map) out.add(tile('صاحب حساب','${owner['firstName'] ?? ''} ${owner['lastName'] ?? ''}'.trim())); }
   } else if (cardToIban || cardToAccount) {
     final bank=(data['bankName'] ?? data['bank'] ?? 'اطلاعات بانکی').toString();
     out.add(banner(Icons.account_balance_rounded,cardToIban?'تبدیل کارت به شبا':'تبدیل کارت به حساب',bank));
