@@ -76,24 +76,31 @@ class _DigitalSketchScreenState extends State<DigitalSketchScreen> {
       }
       final base64Data = dataUrl.substring(dataUrl.indexOf(',') + 1);
       final fileName = (payload['fileName'] as String?) ?? 'kroki.png';
-      await _galleryChannel.invokeMethod<String>(
+      final saved = await _galleryChannel.invokeMethod<bool>(
         'savePng',
         {'base64': base64Data, 'fileName': fileName},
       );
+
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('تصویر کروکی در گالری ذخیره شد')),
+        SnackBar(
+          content: Text(
+            saved == true
+                ? 'تصویر با موفقیت دانلود شد'
+                : 'دانلود تصویر لغو شد',
+          ),
+        ),
       );
     } on PlatformException catch (error) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(error.message ?? 'ذخیره تصویر در گالری انجام نشد')),
+        SnackBar(content: Text(error.message ?? 'دانلود تصویر انجام نشد')),
       );
     } catch (error) {
-      debugPrint('Digital sketch gallery save failed: $error');
+      debugPrint('Digital sketch download failed: $error');
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('ذخیره تصویر در گالری انجام نشد')),
+        const SnackBar(content: Text('دانلود تصویر انجام نشد')),
       );
     }
   }
