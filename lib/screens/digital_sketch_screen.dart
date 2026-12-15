@@ -1,5 +1,7 @@
 import 'dart:convert';
 
+import 'package:flutter/services.dart';
+
 import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:webview_flutter/webview_flutter.dart';
@@ -13,6 +15,7 @@ class DigitalSketchScreen extends StatefulWidget {
 
 class _DigitalSketchScreenState extends State<DigitalSketchScreen> {
   static const String _archiveStorageKey = 'esalat_digital_sketch_archive_v1';
+  static const MethodChannel _galleryChannel = MethodChannel('esalat/gallery');
 
   late final WebViewController _controller;
   String _archiveJson = '[]';
@@ -28,6 +31,10 @@ class _DigitalSketchScreenState extends State<DigitalSketchScreen> {
       ..addJavaScriptChannel(
         'KrokiStorage',
         onMessageReceived: _handleArchiveUpdate,
+      )
+      ..addJavaScriptChannel(
+        'KrokiGallery',
+        onMessageReceived: _handleGallerySave,
       )
       ..setNavigationDelegate(
         NavigationDelegate(
@@ -57,6 +64,37 @@ class _DigitalSketchScreenState extends State<DigitalSketchScreen> {
       await prefs.setString(_archiveStorageKey, jsonEncode(decoded));
     } catch (error) {
       debugPrint('Digital sketch archive save failed: $error');
+    }
+  }
+
+  Future<void> _handleGallerySave(JavaScriptMessage message) async {
+    try {
+      final payload = jsonDecode(message.message) as Map<String, dynamic>;
+      final dataUrl = payload['dataUrl'] as String?;
+      if (dataUrl == null || !dataUrl.startsWith('data:image/png;base64,')) {
+        throw const FormatException('Invalid PNG data');
+      }
+      final base64Data = dataUrl.substring(dataUrl.indexOf(',') + 1);
+      final fileName = (payload['fileName'] as String?) ?? 'kroki.png';
+      await _galleryChannel.invokeMethod<String>(
+        'savePng',
+        {'base64': base64Data, 'fileName': fileName},
+      );
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('تصویر کروکی در گالری ذخیره شد')),
+      );
+    } on PlatformException catch (error) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(error.message ?? 'ذخیره تصویر در گالری انجام نشد')),
+      );
+    } catch (error) {
+      debugPrint('Digital sketch gallery save failed: $error');
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('ذخیره تصویر در گالری انجام نشد')),
+      );
     }
   }
 

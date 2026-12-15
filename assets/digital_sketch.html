@@ -4071,14 +4071,26 @@ window.shareArchive = async function(id) {  const item = archive.find(i => i.id 
         await navigator.share({ title: 'کروکی تصادف', text: shareText });
       } catch (err) { console.log('Text share failed', err); }
     } else {
-      const url = URL.createObjectURL(blob);
-      const a = document.createElement('a');
-      a.href = url;
-      a.download = `kroki-${id}.png`;
-      a.click();
-      URL.revokeObjectURL(url);
+      const reader = new FileReader();
+      reader.onloadend = () => {
+        if (window.KrokiGallery && typeof window.KrokiGallery.postMessage === 'function') {
+          window.KrokiGallery.postMessage(JSON.stringify({
+            fileName: `kroki-${id}.png`,
+            dataUrl: reader.result
+          }));
+          toast('تصویر برای ذخیره در گالری ارسال شد');
+        } else {
+          const url = URL.createObjectURL(blob);
+          const a = document.createElement('a');
+          a.href = url;
+          a.download = `kroki-${id}.png`;
+          a.click();
+          URL.revokeObjectURL(url);
+          toast('تصویر دانلود شد');
+        }
+      };
+      reader.readAsDataURL(blob);
       if (navigator.clipboard) navigator.clipboard.writeText(shareText);
-      toast('تصویر دانلود شد و متن کپی شد');
     }
 
     bg = backup.bg;
@@ -4097,17 +4109,33 @@ closeArchive.onclick = () => archivePanel.classList.remove('open');
 
 document.getElementById('btnSave').onclick = saveToArchive;
 
+function saveCanvasToGallery(canvas, fileName) {
+  try {
+    const dataUrl = canvas.toDataURL('image/png');
+    if (window.KrokiGallery && typeof window.KrokiGallery.postMessage === 'function') {
+      window.KrokiGallery.postMessage(JSON.stringify({ fileName, dataUrl }));
+      return true;
+    }
+    const a = document.createElement('a');
+    a.download = fileName;
+    a.href = dataUrl;
+    a.click();
+    return false;
+  } catch (error) {
+    console.error('PNG export failed', error);
+    toast('ساخت تصویر با خطا مواجه شد');
+    return false;
+  }
+}
+
 document.getElementById('btnPng').onclick = () => {
   const keep = selected;
   selected = null;
   draw({ includeFooter: true });
-  const a = document.createElement('a');
-  a.download = 'kroki-' + Date.now() + '.png';
-  a.href = cv.toDataURL('image/png');
-  a.click();
+  const savedNatively = saveCanvasToGallery(cv, 'kroki-' + Date.now() + '.png');
   selected = keep;
   draw();
-  toast('🖼 تصویر ذخیره شد');
+  toast(savedNatively ? 'در حال ذخیره تصویر در گالری...' : 'دانلود تصویر آغاز شد');
   togglePanel(false);
 };
 
