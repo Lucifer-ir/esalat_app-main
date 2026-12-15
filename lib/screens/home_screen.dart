@@ -24,6 +24,7 @@ import 'accident_form_screen.dart';
 import 'expertise_form_screen.dart';
 import 'damage_form_screen.dart';
 import 'price_assessment_screen.dart';
+import 'digital_sketch_screen.dart';
 import 'subscription_screen.dart';
 import 'archive_screen.dart';
 import 'password_screen.dart';
@@ -98,6 +99,7 @@ class _HomeScreenState extends State<HomeScreen> {
       {'title': 'افت قیمت', 'icon': Icons.trending_down, 'route': 'price_drop', 'color': const Color(0xFF0EA5E9)},
       {'title': 'ارزیابی خسارت', 'icon': Icons.payments_outlined, 'route': 'damage', 'color': const Color(0xFF22C55E)},
       {'title': 'فرم ارزیابی قیمت', 'icon': Icons.price_check_outlined, 'route': 'price_assessment', 'color': const Color(0xFF2563EB)},
+      {'title': 'کروکی دیجیتال', 'icon': Icons.route_outlined, 'route': 'digital_sketch', 'color': const Color(0xFF0F766E)},
       {'title': 'تعیین اصالت', 'icon': Icons.verified_outlined, 'route': 'authenticity', 'color': const Color(0xFFEF4444)},
       {'title': 'کارشناسی تصادفات', 'icon': Icons.car_crash_outlined, 'route': 'accident', 'color': const Color(0xFFF97316)},
       {'title': 'بایگانی کارشناسی شده', 'icon': Icons.inventory_2_outlined, 'route': 'archive', 'color': const Color(0xFF3B82F6)},
@@ -767,6 +769,12 @@ class _HomeScreenState extends State<HomeScreen> {
         Navigator.push(
           context,
           MaterialPageRoute(fullscreenDialog: true, builder: (_) => const PriceAssessmentScreen()),
+        );
+        break;
+      case 'digital_sketch':
+        Navigator.push(
+          context,
+          MaterialPageRoute(fullscreenDialog: true, builder: (_) => const DigitalSketchScreen()),
         );
         break;
       case 'price_drop':
