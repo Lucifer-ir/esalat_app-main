@@ -13,7 +13,7 @@ if (keystorePropertiesFile.exists()) {
 def keystoreFilePath = keystoreProperties['storeFile'] ? rootProject.file(keystoreProperties['storeFile']).absolutePath : null
 
 android {
-    namespace 'com.esalatcar.app' 
+    namespace 'com.esalatcar.app'
     compileSdk 36
 
     ndkVersion = "28.2.13676358"
@@ -35,6 +35,20 @@ android {
         versionCode 1
         versionName '1.0.0'
         multiDexEnabled true
+        resValue "string", "app_name", "اصالت خودرو"
+    }
+
+    flavorDimensions += "edition"
+    productFlavors {
+        secure {
+            dimension "edition"
+        }
+        open {
+            dimension "edition"
+            applicationIdSuffix ".open"
+            versionNameSuffix "-open"
+            resValue "string", "app_name", "اصالت خودرو (بدون قفل)"
+        }
     }
 
     signingConfigs {
@@ -49,11 +63,8 @@ android {
     buildTypes {
         release {
             signingConfig signingConfigs.release
-            
             minifyEnabled true
-            
-            shrinkResources true 
-            
+            shrinkResources true
             proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro'
         }
     }

@@ -17,7 +17,9 @@ class MainActivity : FlutterActivity() {
     private var pendingDownloadResult: MethodChannel.Result? = null
 
     override fun onCreate(savedInstanceState: Bundle?) {
-        window.addFlags(WindowManager.LayoutParams.FLAG_SECURE)
+        if (BuildConfig.FLAVOR != "open") {
+            window.addFlags(WindowManager.LayoutParams.FLAG_SECURE)
+        }
         super.onCreate(savedInstanceState)
     }
 

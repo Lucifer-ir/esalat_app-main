@@ -22,22 +22,17 @@ jobs:
     runs-on: ubuntu-latest
 
     steps:
-      # Free runner disk space before checkout; the repository contains many archived APK/AAB files.
       - name: Free runner disk space
         shell: bash
         run: |
           set -euo pipefail
           df -h
-          # Remove large preinstalled toolchains not used by this Flutter Android build.
           sudo rm -rf /usr/share/dotnet /opt/ghc /usr/local/share/boost
           sudo rm -rf /usr/local/lib/android/sdk/system-images
           sudo rm -rf /opt/hostedtoolcache/CodeQL
-
-          # Remove package-manager caches and stale temporary files.
           sudo apt-get clean
           sudo rm -rf /var/lib/apt/lists/*
           sudo rm -rf /tmp/* /var/tmp/*
-
           echo "Disk usage after cleanup:"
           df -h
           df -i
@@ -76,15 +71,12 @@ jobs:
           KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
         run: |
           set -euo pipefail
-
           if [[ -z "${KEYSTORE_BASE64}" || -z "${KEYSTORE_PASSWORD}" || -z "${KEY_PASSWORD}" || -z "${KEY_ALIAS}" ]]; then
             echo "::error::Android signing secrets are missing."
             exit 1
           fi
-
           mkdir -p android/app
           printf '%s' "${KEYSTORE_BASE64}" | base64 --decode > android/app/upload-keystore.jks
-
           cat > android/key.properties <<EOF
           storePassword=${KEYSTORE_PASSWORD}
           keyPassword=${KEY_PASSWORD}
@@ -100,52 +92,52 @@ jobs:
           VERSION_LINE="$(grep -m1 '^version:' pubspec.yaml | sed 's/version:[[:space:]]*//')"
           VERSION_NAME="${VERSION_LINE%%+*}"
           BUILD_NUMBER="$GITHUB_RUN_NUMBER"
-
           if [[ -z "$VERSION_NAME" ]]; then
             echo "::error::Could not read version from pubspec.yaml"
             exit 1
           fi
-
           echo "name=$VERSION_NAME" >> "$GITHUB_OUTPUT"
           echo "build=$BUILD_NUMBER" >> "$GITHUB_OUTPUT"
           echo "label=$VERSION_NAME ($BUILD_NUMBER)" >> "$GITHUB_OUTPUT"
 
-      - name: Build universal APK
+      - name: Build secure universal APK
         run: |
-          flutter build apk --release --no-tree-shake-icons --build-name="${{ steps.app_version.outputs.name }}" --build-number="${{ steps.app_version.outputs.build }}"
+          flutter build apk --release --flavor secure --no-tree-shake-icons --build-name="${{ steps.app_version.outputs.name }}" --build-number="${{ steps.app_version.outputs.build }}"
           mkdir -p release_files
-          cp build/app/outputs/flutter-apk/app-release.apk release_files/EsalatCar-universal.apk
+          cp build/app/outputs/flutter-apk/app-secure-release.apk release_files/EsalatCar-universal.apk
+
+      - name: Build open universal APK
+        run: |
+          flutter build apk --release --flavor open --no-tree-shake-icons --build-name="${{ steps.app_version.outputs.name }}" --build-number="${{ steps.app_version.outputs.build }}"
+          cp build/app/outputs/flutter-apk/app-open-release.apk release_files/EsalatCar-universal-open.apk
 
       - name: Build split APKs
         run: |
-          flutter build apk --release --no-tree-shake-icons --split-per-abi --build-name="${{ steps.app_version.outputs.name }}" --build-number="${{ steps.app_version.outputs.build }}"
-          cp build/app/outputs/flutter-apk/app-arm64-v8a-release.apk release_files/EsalatCar-arm64.apk
+          flutter build apk --release --flavor secure --no-tree-shake-icons --split-per-abi --build-name="${{ steps.app_version.outputs.name }}" --build-number="${{ steps.app_version.outputs.build }}"
+          cp build/app/outputs/flutter-apk/app-secure-arm64-v8a-release.apk release_files/EsalatCar-arm64.apk
 
       - name: Build Android App Bundle
         run: |
-          flutter build appbundle --release --no-tree-shake-icons --build-name="${{ steps.app_version.outputs.name }}" --build-number="${{ steps.app_version.outputs.build }}"
-          cp build/app/outputs/bundle/release/app-release.aab release_files/EsalatCar.aab
+          flutter build appbundle --release --flavor secure --no-tree-shake-icons --build-name="${{ steps.app_version.outputs.name }}" --build-number="${{ steps.app_version.outputs.build }}"
+          cp build/app/outputs/bundle/release/app-secure-release.aab release_files/EsalatCar.aab
 
       - name: Prepare release files
         shell: bash
         run: |
           set -euo pipefail
-
           cat > release_files/BUILD-INFO.txt <<EOF
           Application: Esalat Car
           Version: ${{ steps.app_version.outputs.name }}
           Build: ${{ steps.app_version.outputs.build }}
+          Secure APK: EsalatCar-universal.apk
+          Open APK: EsalatCar-universal-open.apk (no screenshot blocking)
           Commit: ${GITHUB_SHA}
           Workflow run: ${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/actions/runs/${GITHUB_RUN_ID}
           EOF
-
           (cd release_files && sha256sum *.apk *.aab > SHA256SUMS.txt)
-
-          # Keep a copy of every generated release file in the repository's outputs directory.
           rm -rf outputs
           mkdir -p outputs
           cp -a release_files/. outputs/
-
           ls -lh outputs
 
       - name: Generate build archive and downloads README
@@ -154,27 +146,18 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-
           VERSION="${{ steps.app_version.outputs.name }}"
           BUILD="${{ steps.app_version.outputs.build }}"
           DEST="public/downloads/build-${GITHUB_RUN_NUMBER}"
           RAW_BASE="https://raw.githubusercontent.com/${GITHUB_REPOSITORY}/main"
-
-          # Preserve generated outputs outside the Git workspace before switching to latest main.
           OUTPUTS_BACKUP="$(mktemp -d)"
           cp -a outputs/. "$OUTPUTS_BACKUP/"
-
-          # Start from the latest main branch, preserving all changes pushed while the APKs were building.
           git fetch origin main
           git checkout -f -B main origin/main
-
-          # The initial sparse checkout excludes archived downloads; disable it before staging a new archive.
           git sparse-checkout disable
-
           mkdir -p "$DEST"
           cp release_files/* "$DEST/"
 
-          # Build a fresh README from the complete archived-build directory.
           cat > README.md <<EOF
           # اصالت خودرو | دانلود اپلیکیشن
 
@@ -186,7 +169,8 @@ jobs:
 
           | فایل | لینک دانلود |
           |---|---|
-          | APK عمومی (پیشنهادی برای اکثر گوشی‌ها) | [دانلود APK](${RAW_BASE}/${DEST}/EsalatCar-universal.apk) |
+          | APK عمومی (با قفل اسکرین‌شات) | [دانلود APK](${RAW_BASE}/${DEST}/EsalatCar-universal.apk) |
+          | APK عمومی بدون قفل اسکرین‌شات | [دانلود نسخه باز](${RAW_BASE}/${DEST}/EsalatCar-universal-open.apk) |
           | APK مخصوص ARM64 | [دانلود ARM64](${RAW_BASE}/${DEST}/EsalatCar-arm64.apk) |
           | Android App Bundle | [دانلود AAB](${RAW_BASE}/${DEST}/EsalatCar.aab) |
           | بررسی صحت فایل‌ها | [SHA256](${RAW_BASE}/${DEST}/SHA256SUMS.txt) |
@@ -195,8 +179,8 @@ jobs:
 
           فایل هر بیلد به‌صورت مستقل نگهداری می‌شود و لینک نسخه‌های قبلی حذف نخواهد شد.
 
-          | نسخه | بیلد | APK عمومی | ARM64 | AAB | اطلاعات ساخت |
-          |---|---:|---|---|---|---|
+          | نسخه | بیلد | APK عمومی | APK بدون قفل | ARM64 | AAB | اطلاعات ساخت |
+          |---|---:|---|---|---|---|---|
           EOF
 
           mapfile -t BUILD_NAMES < <(
@@ -208,7 +192,6 @@ jobs:
           for BUILD_NAME in "${BUILD_NAMES[@]}"; do
             BUILD_ID="${BUILD_NAME#build-}"
             INFO_CONTENT="$(gh api "repos/${GITHUB_REPOSITORY}/contents/public/downloads/${BUILD_NAME}/BUILD-INFO.txt?ref=main" --jq '.content' 2>/dev/null | base64 --decode 2>/dev/null || true)"
-
             if [[ -n "$INFO_CONTENT" ]]; then
               ROW_VERSION="$(printf '%s\n' "$INFO_CONTENT" | sed -n 's/^Version: //p' | head -n1)"
               ROW_BUILD="$(printf '%s\n' "$INFO_CONTENT" | sed -n 's/^Build: //p' | head -n1)"
@@ -218,21 +201,22 @@ jobs:
               ROW_BUILD="$BUILD_ID"
               RUN_URL="#"
             fi
-
             ROW_BASE="${RAW_BASE}/public/downloads/${BUILD_NAME}"
-            echo "| ${ROW_VERSION} | ${ROW_BUILD} | [دانلود](${ROW_BASE}/EsalatCar-universal.apk) | [دانلود](${ROW_BASE}/EsalatCar-arm64.apk) | [دانلود](${ROW_BASE}/EsalatCar.aab) | [جزئیات](${RUN_URL}) |" >> README.md
+            OPEN_LINK="—"
+            if [[ "$BUILD_NAME" == "build-${GITHUB_RUN_NUMBER}" ]]; then
+              OPEN_LINK="[دانلود](${ROW_BASE}/EsalatCar-universal-open.apk)"
+            elif gh api "repos/${GITHUB_REPOSITORY}/contents/public/downloads/${BUILD_NAME}/EsalatCar-universal-open.apk?ref=main" >/dev/null 2>&1; then
+              OPEN_LINK="[دانلود](${ROW_BASE}/EsalatCar-universal-open.apk)"
+            fi
+            echo "| ${ROW_VERSION} | ${ROW_BUILD} | [دانلود](${ROW_BASE}/EsalatCar-universal.apk) | ${OPEN_LINK} | [دانلود](${ROW_BASE}/EsalatCar-arm64.apk) | [دانلود](${ROW_BASE}/EsalatCar.aab) | [جزئیات](${RUN_URL}) |" >> README.md
           done
 
-          # Restore generated outputs after switching to the latest main branch.
           rm -rf outputs
           mkdir -p outputs
           cp -a "$OUTPUTS_BACKUP"/. outputs/
           rm -rf "$OUTPUTS_BACKUP"
-
-          # Configure a deterministic identity for commits created by GitHub Actions.
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-
           git add -f "$DEST"
           git add README.md outputs/
           git commit -m "Publish Android build ${VERSION} (${BUILD})"
