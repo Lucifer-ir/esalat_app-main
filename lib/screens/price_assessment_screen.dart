@@ -474,7 +474,7 @@ class _PriceAssessmentScreenState extends State<PriceAssessmentScreen> {
             ),
             pw.SizedBox(height: 16),
             pw.Text(
-              'ارزیابی وضعیت و قیمت خودرو:',
+              'ارزیابی وضعیت و فنی خودرو',
               style: pw.TextStyle(font: titr, fontSize: 12, fontWeight: pw.FontWeight.bold),
             ),
             pw.SizedBox(height: 4),
@@ -487,10 +487,22 @@ class _PriceAssessmentScreenState extends State<PriceAssessmentScreen> {
               child: pw.Table(
                 border: pw.TableBorder.all(color: PdfColors.grey400, width: 0.5),
                 columnWidths: const {
-                  0: pw.FlexColumnWidth(0.65),
-                  1: pw.FlexColumnWidth(0.35),
+                  0: pw.FlexColumnWidth(0.18),
+                  1: pw.FlexColumnWidth(0.32),
+                  2: pw.FlexColumnWidth(0.18),
+                  3: pw.FlexColumnWidth(0.32),
                 },
-                children: evaluationRows.map((row) => _buildPdfRow(peyda, row[0], row[1])).toList(),
+                children: List.generate(
+                  (evaluationRows.length / 2).ceil(),
+                  (index) {
+                    final left = evaluationRows[index * 2];
+                    final rightIndex = index * 2 + 1;
+                    final right = rightIndex < evaluationRows.length
+                        ? evaluationRows[rightIndex]
+                        : ['', ''];
+                    return _buildPdfEvaluationRow(peyda, left, right);
+                  },
+                ),
               ),
             ),
             pw.SizedBox(height: 16),
@@ -533,6 +545,36 @@ class _PriceAssessmentScreenState extends State<PriceAssessmentScreen> {
     } finally {
       if (mounted) setState(() => _loading = false);
     }
+  }
+
+  pw.TableRow _buildPdfEvaluationRow(
+    pw.Font font,
+    List<String> first,
+    List<String> second,
+  ) {
+    pw.Widget cell(String value, {bool isLabel = false}) => pw.Padding(
+      padding: const pw.EdgeInsets.symmetric(horizontal: 4, vertical: 4),
+      child: pw.Align(
+        alignment: pw.Alignment.centerRight,
+        child: pw.Text(
+          value.isEmpty ? '' : value,
+          textDirection: pw.TextDirection.rtl,
+          textAlign: pw.TextAlign.right,
+          style: pw.TextStyle(
+            font: font,
+            fontSize: 8,
+            fontWeight: isLabel ? pw.FontWeight.bold : pw.FontWeight.normal,
+          ),
+        ),
+      ),
+    );
+
+    return pw.TableRow(children: [
+      cell(first[0], isLabel: true),
+      cell(first[1]),
+      cell(second[0], isLabel: true),
+      cell(second[1]),
+    ]);
   }
 
   pw.TableRow _buildPdfRow(pw.Font font, String label, String value) {
