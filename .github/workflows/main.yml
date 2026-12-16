@@ -114,7 +114,7 @@ jobs:
       - name: Build split APKs
         run: |
           flutter build apk --release --flavor secure --no-tree-shake-icons --split-per-abi --build-name="${{ steps.app_version.outputs.name }}" --build-number="${{ steps.app_version.outputs.build }}"
-          cp build/app/outputs/flutter-apk/app-secure-arm64-v8a-release.apk release_files/EsalatCar-arm64.apk
+          cp build/app/outputs/flutter-apk/app-arm64-v8a-secure-release.apk release_files/EsalatCar-arm64.apk
 
       - name: Build Android App Bundle
         run: |
