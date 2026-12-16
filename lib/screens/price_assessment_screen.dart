@@ -487,10 +487,10 @@ class _PriceAssessmentScreenState extends State<PriceAssessmentScreen> {
               child: pw.Table(
                 border: pw.TableBorder.all(color: PdfColors.grey400, width: 0.5),
                 columnWidths: const {
-                  0: pw.FlexColumnWidth(0.18),
-                  1: pw.FlexColumnWidth(0.32),
-                  2: pw.FlexColumnWidth(0.18),
-                  3: pw.FlexColumnWidth(0.32),
+                  0: pw.FlexColumnWidth(0.32),
+                  1: pw.FlexColumnWidth(0.18),
+                  2: pw.FlexColumnWidth(0.32),
+                  3: pw.FlexColumnWidth(0.18),
                 },
                 children: List.generate(
                   (evaluationRows.length / 2).ceil(),
@@ -569,11 +569,13 @@ class _PriceAssessmentScreenState extends State<PriceAssessmentScreen> {
       ),
     );
 
+    // PDF table columns are laid out left-to-right; reverse cell order
+    // so the visual reading order is label/value from right to left.
     return pw.TableRow(children: [
-      cell(first[0], isLabel: true),
-      cell(first[1]),
-      cell(second[0], isLabel: true),
       cell(second[1]),
+      cell(second[0], isLabel: true),
+      cell(first[1]),
+      cell(first[0], isLabel: true),
     ]);
   }
 
