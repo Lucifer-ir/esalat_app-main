@@ -4,8 +4,6 @@ import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
-import 'package:image_picker/image_picker.dart';
-import 'package:path_provider/path_provider.dart';
 import 'package:pdf/pdf.dart';
 import 'package:pdf/widgets.dart' as pw;
 import 'package:printing/printing.dart';
@@ -26,13 +24,27 @@ class PriceAssessmentScreen extends StatefulWidget {
 class _PriceAssessmentScreenState extends State<PriceAssessmentScreen> {
   static const _storageKey = 'local_price_assessment_records_v1';
   final _formKey = GlobalKey<FormState>();
-  final _picker = ImagePicker();
-
   final _caseNumber = TextEditingController();
   final _attachment = TextEditingController();
+  final _reportText = TextEditingController(
+    text: 'با احترام در اجرای قرار صادره موضوع پرونده کلاسه فوق در تاریخ مندرج ضمن بازدید و معاینه فنی خودروی مذکور نظریه کارشناسی به شرح ذیل به آگاهی می رساند'
+  );
+  final _opinion = TextEditingController(
+    text: 'با توجه به بررسی وضعیت و مشخصات وسیله نقلیه، ارزش پایه خودرو با لحاظ شرایط و اوصاف اعلام‌شده، مبلغ ریال معادل تومان برآورد و تعیین می‌گردد.'
+  );
   final _expertName = TextEditingController();
   final _expertField = TextEditingController();
   final _expertLicense = TextEditingController();
+  final _vehicleType = TextEditingController();
+  final _system = TextEditingController();
+  final _tip = TextEditingController();
+  final _policeNumber = TextEditingController();
+  final _engineNo = TextEditingController();
+  final _chassisNo = TextEditingController();
+  final _color = TextEditingController();
+  final _axles = TextEditingController();
+  final _model = TextEditingController();
+
   final _bodyStatus = TextEditingController();
   final _dashboard = TextEditingController();
   final _seats = TextEditingController();
@@ -46,11 +58,16 @@ class _PriceAssessmentScreenState extends State<PriceAssessmentScreen> {
   final _tires = TextEditingController();
   final _baseValue = TextEditingController();
 
-  final _signature = SignatureController(penStrokeWidth: 2, penColor: Colors.black, exportBackgroundColor: Colors.white);
+  final _electronicSignatureController = SignatureController(
+    penStrokeWidth: 2,
+    penColor: Colors.black,
+    exportBackgroundColor: Colors.white,
+  );
+  String? _savedElectronicSignatureBase64;
+  bool _showElectronicSignature = false;
   String _expertTitle = 'کارشناس رسمی دادگستری';
   String _logo = 'vokala';
   String _recordDate = '';
-  String? _imagePath;
   int? _recordId;
   bool _loading = false;
   bool _viewOnly = false;
@@ -65,6 +82,13 @@ class _PriceAssessmentScreenState extends State<PriceAssessmentScreen> {
     } else {
       _recordDate = _jalaliToday();
     }
+    _loadSignaturePreference();
+  }
+
+  Future<void> _loadSignaturePreference() async {
+    final enabled = await ExpertLetterheadPreferences.isSignatureEnabled();
+    if (!mounted || widget.initialData != null) return;
+    setState(() => _showElectronicSignature = enabled);
   }
 
   String _jalaliToday() {
@@ -77,11 +101,22 @@ class _PriceAssessmentScreenState extends State<PriceAssessmentScreen> {
     _recordDate = data['date']?.toString() ?? _jalaliToday();
     _caseNumber.text = data['caseNumber']?.toString() ?? '';
     _attachment.text = data['attachment']?.toString() ?? '';
+    _reportText.text = data['reportText']?.toString() ?? _reportText.text;
+    _opinion.text = data['opinion']?.toString() ?? _opinion.text;
     _expertName.text = data['expertName']?.toString() ?? '';
     _expertField.text = data['expertField']?.toString() ?? '';
     _expertLicense.text = data['expertLicense']?.toString() ?? '';
     _expertTitle = data['expertTitle']?.toString() ?? _expertTitle;
     _logo = data['logo']?.toString() == 'kj' ? 'kj' : 'vokala';
+    _vehicleType.text = data['vehicleType']?.toString() ?? '';
+    _system.text = data['system']?.toString() ?? '';
+    _tip.text = data['tip']?.toString() ?? '';
+    _policeNumber.text = data['policeNumber']?.toString() ?? '';
+    _engineNo.text = data['engineNo']?.toString() ?? '';
+    _chassisNo.text = data['chassisNo']?.toString() ?? '';
+    _color.text = data['color']?.toString() ?? '';
+    _axles.text = data['axles']?.toString() ?? '';
+    _model.text = data['model']?.toString() ?? '';
     _bodyStatus.text = data['bodyStatus']?.toString() ?? '';
     _dashboard.text = data['dashboard']?.toString() ?? '';
     _seats.text = data['seats']?.toString() ?? '';
@@ -94,43 +129,23 @@ class _PriceAssessmentScreenState extends State<PriceAssessmentScreen> {
     _differential.text = data['differential']?.toString() ?? '';
     _tires.text = data['tires']?.toString() ?? '';
     _baseValue.text = data['baseValue']?.toString() ?? '';
-    _imagePath = data['imagePath']?.toString();
+    _showElectronicSignature = data['showElectronicSignature'] == true;
+    _savedElectronicSignatureBase64 = data['electronicSignatureBase64']?.toString();
   }
 
   @override
   void dispose() {
     for (final controller in [
-      _caseNumber, _attachment, _expertName, _expertField, _expertLicense,
+      _caseNumber, _attachment, _reportText, _opinion, _expertName, _expertField, _expertLicense,
+      _vehicleType, _system, _tip, _policeNumber, _engineNo, _chassisNo, _color, _axles, _model,
       _bodyStatus, _dashboard, _seats, _equipment, _appearanceDefects,
       _depreciation, _registration, _engine, _gearbox, _differential,
       _tires, _baseValue,
     ]) {
       controller.dispose();
     }
-    _signature.dispose();
+    _electronicSignatureController.dispose();
     super.dispose();
-  }
-
-  Future<String?> _copyImageIntoAppStorage(XFile image) async {
-    final root = await getApplicationDocumentsDirectory();
-    final folder = Directory('${root.path}/price_assessment_images');
-    if (!await folder.exists()) await folder.create(recursive: true);
-    final extension = image.name.contains('.') ? image.name.split('.').last : 'jpg';
-    final destination = File('${folder.path}/${DateTime.now().microsecondsSinceEpoch}.$extension');
-    await File(image.path).copy(destination.path);
-    return destination.path;
-  }
-
-  Future<void> _pickImage() async {
-    if (_viewOnly) return;
-    try {
-      final image = await _picker.pickImage(source: ImageSource.gallery, imageQuality: 88);
-      if (image == null) return;
-      final path = await _copyImageIntoAppStorage(image);
-      if (mounted) setState(() => _imagePath = path);
-    } catch (error) {
-      _notify('انتخاب تصویر انجام نشد: $error', isError: true);
-    }
   }
 
   void _notify(String message, {bool isError = false}) {
@@ -148,11 +163,22 @@ class _PriceAssessmentScreenState extends State<PriceAssessmentScreen> {
     'date': _recordDate,
     'caseNumber': _caseNumber.text.trim(),
     'attachment': _attachment.text.trim(),
+    'reportText': _reportText.text,
+    'opinion': _opinion.text,
     'expertName': _expertName.text.trim(),
     'expertField': _expertField.text.trim(),
     'expertLicense': _expertLicense.text.trim(),
     'expertTitle': _expertTitle,
     'logo': _logo,
+    'vehicleType': _vehicleType.text,
+    'system': _system.text,
+    'tip': _tip.text,
+    'policeNumber': _policeNumber.text,
+    'engineNo': _engineNo.text,
+    'chassisNo': _chassisNo.text,
+    'color': _color.text,
+    'axles': _axles.text,
+    'model': _model.text,
     'bodyStatus': _bodyStatus.text,
     'dashboard': _dashboard.text,
     'seats': _seats.text,
@@ -165,7 +191,8 @@ class _PriceAssessmentScreenState extends State<PriceAssessmentScreen> {
     'differential': _differential.text,
     'tires': _tires.text,
     'baseValue': _baseValue.text,
-    'imagePath': _imagePath,
+    'showElectronicSignature': _showElectronicSignature,
+    'electronicSignatureBase64': _savedElectronicSignatureBase64,
     'updatedAt': DateTime.now().toIso8601String(),
   };
 
@@ -187,6 +214,14 @@ class _PriceAssessmentScreenState extends State<PriceAssessmentScreen> {
     if (!_formKey.currentState!.validate()) return;
     setState(() => _loading = true);
     try {
+      if (_showElectronicSignature && !_electronicSignatureController.isEmpty) {
+        final signatureBytes = await _electronicSignatureController.toPngBytes();
+        if (signatureBytes != null && signatureBytes.isNotEmpty) {
+          _savedElectronicSignatureBase64 = base64Encode(signatureBytes);
+        }
+      } else if (!_showElectronicSignature) {
+        _savedElectronicSignatureBase64 = null;
+      }
       final data = _serialize();
       final records = await _readRecords();
       final index = records.indexWhere((item) => item['id'].toString() == data['id'].toString());
@@ -302,11 +337,24 @@ class _PriceAssessmentScreenState extends State<PriceAssessmentScreen> {
     try {
       final peyda = await _loadFont('assets/fonts/Peyda-Regular.ttf');
       final titr = await _loadFont('assets/fonts/B-Titr.ttf');
-      final Uint8List? signatureBytes = _signature.isEmpty ? null : await _signature.toPngBytes();
+      Uint8List? signatureBytes;
+      if (_showElectronicSignature) {
+        if (!_electronicSignatureController.isEmpty) {
+          signatureBytes = await _electronicSignatureController.toPngBytes();
+          if (signatureBytes != null && signatureBytes.isNotEmpty) {
+            _savedElectronicSignatureBase64 = base64Encode(signatureBytes);
+          }
+        }
+        if ((signatureBytes == null || signatureBytes.isEmpty) &&
+            (_savedElectronicSignatureBase64?.isNotEmpty ?? false)) {
+          signatureBytes = base64Decode(_savedElectronicSignatureBase64!);
+        }
+      }
+
       final header = await ExpertLetterheadPreferences.pdfHeader(
         documentNumber: _caseNumber.text.isEmpty ? '---' : _caseNumber.text,
         attachment: _attachment.text,
-        reportTitle: 'فرم ارزیابی قیمت',
+        reportTitle: 'ارزیابی قیمت',
         logoSelection: _logo,
         expertTitle: _expertTitle,
         expertName: _expertName.text,
@@ -315,8 +363,31 @@ class _PriceAssessmentScreenState extends State<PriceAssessmentScreen> {
         textFont: peyda,
         titleFont: titr,
       );
-      final pdf = pw.Document();
-      final rows = <List<String>>[
+      final signatureWidget = await ExpertLetterheadPreferences.pdfSignature(
+        textFont: peyda,
+        titleFont: titr,
+        typedSignature: _expertName.text,
+        expertField: _expertField.text,
+        electronicSignatureBytes: signatureBytes,
+        showElectronicSignature: _showElectronicSignature,
+      );
+
+      final pdf = pw.Document(theme: pw.ThemeData.withFont(base: pw.Font.helvetica()));
+      final now = Jalali.now();
+      final dateStr = '${now.year}/${now.month}/${now.day}';
+
+      final vehicleRows = <List<String>>[
+        ['نوع وسیله', _vehicleType.text],
+        ['سیستم', _system.text],
+        ['تیپ', _tip.text],
+        ['شماره انتظامی', _policeNumber.text],
+        ['شماره موتور', _engineNo.text],
+        ['شماره شاسی', _chassisNo.text],
+        ['رنگ', _color.text],
+        ['تعداد محور', _axles.text],
+        ['مدل', _model.text],
+      ];
+      final evaluationRows = <List<String>>[
         ['وضعیت اتاق', _bodyStatus.text],
         ['داشبورد', _dashboard.text],
         ['صندلی و تودوزی', _seats.text],
@@ -330,51 +401,169 @@ class _PriceAssessmentScreenState extends State<PriceAssessmentScreen> {
         ['لاستیک‌ها', _tires.text],
         ['ارزش پایه (به تومان)', _baseValue.text],
       ];
-      final imageBytes = _imagePath != null && await File(_imagePath!).exists()
-          ? await File(_imagePath!).readAsBytes()
-          : null;
 
-      pdf.addPage(pw.MultiPage(
-        pageFormat: PdfPageFormat.a4,
-        textDirection: pw.TextDirection.rtl,
-        margin: const pw.EdgeInsets.all(42),
-        build: (_) => [
-          ...header,
-          pw.SizedBox(height: 12),
-          pw.Text('وضعیت ظاهری و فنی خودرو', style: pw.TextStyle(font: titr, fontSize: 13)),
-          pw.SizedBox(height: 6),
-          pw.Table(
-            border: pw.TableBorder.all(color: PdfColors.grey400, width: .5),
-            columnWidths: const {0: pw.FlexColumnWidth(0.35), 1: pw.FlexColumnWidth(0.65)},
-            children: rows.map((row) => pw.TableRow(children: [
-              pw.Padding(padding: const pw.EdgeInsets.all(7), child: pw.Text(row[1].isEmpty ? '---' : row[1], style: pw.TextStyle(font: peyda, fontSize: 9), textDirection: pw.TextDirection.rtl)),
-              pw.Padding(padding: const pw.EdgeInsets.all(7), child: pw.Text(row[0], style: pw.TextStyle(font: peyda, fontSize: 9, fontWeight: pw.FontWeight.bold), textDirection: pw.TextDirection.rtl)),
-            ])).toList(),
+      pdf.addPage(
+        pw.MultiPage(
+          pageFormat: PdfPageFormat.a4,
+          margin: const pw.EdgeInsets.fromLTRB(34, 30, 34, 30),
+          textDirection: pw.TextDirection.rtl,
+          crossAxisAlignment: pw.CrossAxisAlignment.stretch,
+          footer: (pw.Context context) => pw.Container(
+            width: double.infinity,
+            alignment: pw.Alignment.centerRight,
+            padding: const pw.EdgeInsets.only(bottom: 2),
+            child: pw.Directionality(
+              textDirection: pw.TextDirection.rtl,
+              child: pw.Text(
+                'تاریخ چاپ: $dateStr',
+                style: pw.TextStyle(font: peyda, fontSize: 8, color: PdfColors.grey600),
+              ),
+            ),
           ),
-          if (imageBytes != null) ...[
-            pw.SizedBox(height: 12),
-            pw.Text('فایل پیوست تصویری', style: pw.TextStyle(font: titr, fontSize: 11)),
-            pw.SizedBox(height: 5),
-            pw.Image(pw.MemoryImage(imageBytes), fit: pw.BoxFit.contain, height: 190),
-          ],
-          pw.SizedBox(height: 22),
-          pw.Row(mainAxisAlignment: pw.MainAxisAlignment.spaceBetween, children: [
-            pw.Column(crossAxisAlignment: pw.CrossAxisAlignment.center, children: [
-              pw.Text('محل امضای کارشناس', style: pw.TextStyle(font: peyda, fontSize: 9)),
-              if (signatureBytes != null) pw.SizedBox(height: 4),
-              if (signatureBytes != null) pw.Image(pw.MemoryImage(signatureBytes), width: 110, height: 48),
-              pw.Text(_expertName.text, style: pw.TextStyle(font: peyda, fontSize: 9)),
-            ]),
-            pw.SizedBox(width: 170),
-          ]),
-        ],
-      ));
+          pageTheme: pw.PageTheme(
+            margin: const pw.EdgeInsets.all(56.7),
+            buildBackground: (context) => pw.Container(
+              decoration: pw.BoxDecoration(
+                border: pw.Border.all(color: PdfColors.black, width: 2),
+                borderRadius: pw.BorderRadius.circular(6),
+              ),
+            ),
+          ),
+          build: (pw.Context context) => [
+            ...header,
+            pw.SizedBox(height: 4),
+            pw.Text(
+              'سلام علیکم:',
+              textDirection: pw.TextDirection.rtl,
+              textAlign: pw.TextAlign.right,
+              style: pw.TextStyle(font: titr, fontSize: 12, fontWeight: pw.FontWeight.bold),
+            ),
+            pw.SizedBox(height: 2),
+            pw.Container(
+              padding: const pw.EdgeInsets.all(8),
+              decoration: pw.BoxDecoration(
+                border: pw.Border.all(color: PdfColors.grey400, width: 1),
+                borderRadius: pw.BorderRadius.circular(4),
+              ),
+              child: pw.Text(
+                _reportText.text.isEmpty ? '--------------------' : _reportText.text,
+                textDirection: pw.TextDirection.rtl,
+                textAlign: pw.TextAlign.right,
+                style: pw.TextStyle(font: peyda, fontSize: 10),
+              ),
+            ),
+            pw.SizedBox(height: 16),
+            pw.Text(
+              'مشخصات وسیله نقلیه:',
+              style: pw.TextStyle(font: titr, fontSize: 12, fontWeight: pw.FontWeight.bold),
+            ),
+            pw.SizedBox(height: 4),
+            pw.Container(
+              decoration: pw.BoxDecoration(
+                border: pw.Border.all(color: PdfColors.grey400, width: 1),
+                borderRadius: pw.BorderRadius.circular(4),
+              ),
+              child: pw.Table(
+                border: pw.TableBorder.all(color: PdfColors.grey400, width: 0.5),
+                columnWidths: const {
+                  0: pw.FlexColumnWidth(0.35),
+                  1: pw.FlexColumnWidth(0.65),
+                },
+                children: vehicleRows.map((row) => _buildPdfRow(peyda, row[0], row[1])).toList(),
+              ),
+            ),
+            pw.SizedBox(height: 16),
+            pw.Text(
+              'ارزیابی وضعیت و قیمت خودرو:',
+              style: pw.TextStyle(font: titr, fontSize: 12, fontWeight: pw.FontWeight.bold),
+            ),
+            pw.SizedBox(height: 4),
+            pw.Container(
+              padding: const pw.EdgeInsets.all(10),
+              decoration: pw.BoxDecoration(
+                border: pw.Border.all(color: PdfColors.grey400, width: 1),
+                borderRadius: pw.BorderRadius.circular(4),
+              ),
+              child: pw.Table(
+                border: pw.TableBorder.all(color: PdfColors.grey400, width: 0.5),
+                columnWidths: const {
+                  0: pw.FlexColumnWidth(0.65),
+                  1: pw.FlexColumnWidth(0.35),
+                },
+                children: evaluationRows.map((row) => _buildPdfRow(peyda, row[0], row[1])).toList(),
+              ),
+            ),
+            pw.SizedBox(height: 16),
+            pw.Text(
+              'نظریه کارشناسی:',
+              style: pw.TextStyle(font: titr, fontSize: 12, fontWeight: pw.FontWeight.bold),
+            ),
+            pw.SizedBox(height: 4),
+            pw.Container(
+              padding: const pw.EdgeInsets.all(8),
+              decoration: pw.BoxDecoration(
+                border: pw.Border.all(color: PdfColors.grey400, width: 1),
+                borderRadius: pw.BorderRadius.circular(4),
+              ),
+              child: pw.Text(
+                _opinion.text.isEmpty ? '--------------------' : _opinion.text,
+                textDirection: pw.TextDirection.rtl,
+                textAlign: pw.TextAlign.right,
+                style: pw.TextStyle(font: peyda, fontSize: 10),
+              ),
+            ),
+            pw.SizedBox(height: 16),
+            signatureWidget,
+            pw.SizedBox(height: 8),
+            pw.Divider(color: PdfColors.grey400, thickness: 0.5),
+          ].map((widget) => pw.Container(
+            width: double.infinity,
+            padding: const pw.EdgeInsets.symmetric(horizontal: 16),
+            alignment: pw.Alignment.centerRight,
+            child: pw.Directionality(
+              textDirection: pw.TextDirection.rtl,
+              child: widget,
+            ),
+          )).toList(),
+        ),
+      );
       await Printing.sharePdf(bytes: await pdf.save(), filename: 'price_assessment.pdf');
     } catch (error) {
       _notify('ساخت PDF انجام نشد: $error', isError: true);
     } finally {
       if (mounted) setState(() => _loading = false);
     }
+  }
+
+  pw.TableRow _buildPdfRow(pw.Font font, String label, String value) {
+    return pw.TableRow(
+      children: [
+        pw.Padding(
+          padding: const pw.EdgeInsets.all(6),
+          child: pw.Align(
+            alignment: pw.Alignment.centerRight,
+            child: pw.Text(
+              value.isEmpty ? '---' : value,
+              textDirection: pw.TextDirection.rtl,
+              textAlign: pw.TextAlign.right,
+              style: pw.TextStyle(font: font, fontSize: 9),
+            ),
+          ),
+        ),
+        pw.Padding(
+          padding: const pw.EdgeInsets.all(6),
+          child: pw.Align(
+            alignment: pw.Alignment.centerRight,
+            child: pw.Text(
+              label,
+              textDirection: pw.TextDirection.rtl,
+              textAlign: pw.TextAlign.right,
+              style: pw.TextStyle(font: font, fontSize: 9, fontWeight: pw.FontWeight.bold),
+            ),
+          ),
+        ),
+      ],
+    );
   }
 
   Widget _field(TextEditingController controller, String label, {int lines = 1, TextInputType? keyboardType}) {
@@ -426,7 +615,7 @@ class _PriceAssessmentScreenState extends State<PriceAssessmentScreen> {
     return Scaffold(
       backgroundColor: dark ? const Color(0xFF0F172A) : const Color(0xFFF5F7FA),
       appBar: AppBar(
-        title: Text(_viewOnly ? 'مشاهده فرم ارزیابی قیمت' : 'فرم ارزیابی قیمت', style: const TextStyle(fontFamily: 'Peyda', fontWeight: FontWeight.w800, fontSize: 16)),
+        title: Text(_viewOnly ? 'مشاهده ارزیابی قیمت' : 'ارزیابی قیمت', style: const TextStyle(fontFamily: 'Peyda', fontWeight: FontWeight.w800, fontSize: 16)),
         centerTitle: true,
         actions: [
           IconButton(tooltip: 'بایگانی محلی', onPressed: _showLocalRecords, icon: const Icon(Icons.folder_open_outlined)),
@@ -441,7 +630,7 @@ class _PriceAssessmentScreenState extends State<PriceAssessmentScreen> {
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
               const Center(child: Text('بسمه تعالی', style: TextStyle(fontFamily: 'B Titr', fontSize: 16, color: AppColors.primary, fontWeight: FontWeight.bold))),
               const SizedBox(height: 8),
-              const Center(child: Text('فرم ارزیابی قیمت', style: TextStyle(fontFamily: 'B Titr', fontSize: 14, color: AppColors.primary, fontWeight: FontWeight.bold))),
+              const Center(child: Text('کارشناسی ارزیابی قیمت', style: TextStyle(fontFamily: 'B Titr', fontSize: 14, color: AppColors.primary, fontWeight: FontWeight.bold))),
               const SizedBox(height: 10),
               Align(
                 alignment: Alignment.centerRight,
@@ -470,50 +659,72 @@ class _PriceAssessmentScreenState extends State<PriceAssessmentScreen> {
                 ),
                 _field(_attachment, 'پیوست'),
                 Align(alignment: Alignment.centerRight, child: Text('تاریخ: $_recordDate', style: const TextStyle(fontFamily: 'Peyda', fontSize: 12))),
+                _field(_reportText, 'گزارش', lines: 3),
               ]),
-              _card('وضعیت ظاهری و فنی خودرو', [
+              _card('مشخصات وسیله نقلیه', [
+                _field(_vehicleType, 'نوع وسیله'),
+                _field(_system, 'سیستم'),
+                _field(_tip, 'تیپ'),
+                _field(_policeNumber, 'شماره انتظامی'),
+                _field(_engineNo, 'شماره موتور'),
+                _field(_chassisNo, 'شماره شاسی'),
+                _field(_color, 'رنگ'),
+                _field(_axles, 'تعداد محور'),
+                _field(_model, 'مدل'),
+              ]),
+              _card('ارزیابی وضعیت و قیمت خودرو', [
                 _field(_bodyStatus, 'وضعیت اتاق', lines: 2),
                 _field(_dashboard, 'داشبورد'),
                 _field(_seats, 'صندلی و تودوزی'),
                 _field(_equipment, 'تجهیزات', lines: 2),
                 _field(_appearanceDefects, 'نقایص ظاهری', lines: 3),
                 _field(_depreciation, 'درصد استهلاک', keyboardType: TextInputType.number),
-                _field(_registration, 'قابلیت شماره گذاری'),
+                _field(_registration, 'قابلیت شماره‌گذاری'),
                 _field(_engine, 'موتور'),
                 _field(_gearbox, 'گیربکس'),
                 _field(_differential, 'دیفرانسیل'),
                 _field(_tires, 'لاستیک‌ها'),
                 _field(_baseValue, 'ارزش پایه (به تومان)', keyboardType: TextInputType.number),
               ]),
-              _card('فایل پیوست تصویری', [
-                if (_imagePath != null && File(_imagePath!).existsSync())
-                  ClipRRect(borderRadius: BorderRadius.circular(12), child: Image.file(File(_imagePath!), height: 180, width: double.infinity, fit: BoxFit.contain)),
-                if (_imagePath == null || !File(_imagePath!).existsSync())
-                  const Text('تصویری انتخاب نشده است', style: TextStyle(fontFamily: 'Peyda', color: Colors.grey)),
-                if (!_viewOnly)
-                  Align(alignment: Alignment.centerRight, child: OutlinedButton.icon(
-                    onPressed: _pickImage,
-                    icon: const Icon(Icons.add_photo_alternate_outlined),
-                    label: const Text('انتخاب تصویر', style: TextStyle(fontFamily: 'Peyda')),
-                  )),
-                if (!_viewOnly && _imagePath != null)
-                  TextButton.icon(onPressed: () => setState(() => _imagePath = null), icon: const Icon(Icons.delete_outline, color: Colors.red), label: const Text('حذف تصویر', style: TextStyle(fontFamily: 'Peyda', color: Colors.red))),
+              _card('نظریه کارشناسی', [
+                _field(_opinion, 'نظریه کارشناسی', lines: 4),
               ]),
-              _card('محل امضای کارشناس', [
-                Align(alignment: Alignment.centerLeft, child: SizedBox(
-                  width: 230, height: 120,
-                  child: DecoratedBox(
-                    decoration: BoxDecoration(border: Border.all(color: Colors.grey), borderRadius: BorderRadius.circular(10), color: Colors.white),
-                    child: _viewOnly
-                      ? const Center(child: Text('امضا فقط در فایل PDF ایجادشده ثبت شده است', style: TextStyle(fontFamily: 'Peyda', color: Colors.grey)))
-                      : Signature(controller: _signature, backgroundColor: Colors.white),
+              _card('امضای الکترونیکی کارشناس', [
+                if (_viewOnly && (_savedElectronicSignatureBase64?.isNotEmpty ?? false))
+                  Container(
+                    height: 125,
+                    width: double.infinity,
+                    padding: const EdgeInsets.all(8),
+                    decoration: BoxDecoration(
+                      color: Colors.white,
+                      border: Border.all(color: Colors.blueGrey.shade200),
+                      borderRadius: BorderRadius.circular(12),
+                    ),
+                    child: Image.memory(
+                      base64Decode(_savedElectronicSignatureBase64!),
+                      fit: BoxFit.contain,
+                    ),
                   ),
-                )),
+                if (!_viewOnly && (_savedElectronicSignatureBase64?.isNotEmpty ?? false))
+                  const Text('امضای قبلی ذخیره شده است؛ در صورت نیاز می‌توانید امضای جدید ثبت کنید.', style: TextStyle(fontFamily: 'Peyda', fontSize: 11)),
                 if (!_viewOnly)
-                  Align(alignment: Alignment.centerLeft, child: TextButton.icon(onPressed: _signature.clear, icon: const Icon(Icons.refresh), label: const Text('پاک کردن امضا', style: TextStyle(fontFamily: 'Peyda')))),
+                  ExpertElectronicSignatureField(
+                    controller: _electronicSignatureController,
+                    enabled: _showElectronicSignature,
+                    readOnly: _viewOnly,
+                    onChanged: (value) => setState(() {
+                      _showElectronicSignature = value;
+                      if (!value) {
+                        _electronicSignatureController.clear();
+                        _savedElectronicSignatureBase64 = null;
+                      }
+                    }),
+                  ),
+                if (_viewOnly && !(_savedElectronicSignatureBase64?.isNotEmpty ?? false))
+                  const Text('امضای الکترونیکی برای این گزارش ثبت نشده است.', style: TextStyle(fontFamily: 'Peyda', color: Colors.grey)),
               ]),
               _card('بایگانی محلی', [
-                const Text('اطلاعات این فرم و تصویر پیوست فقط در فضای داخلی همین دستگاه نگهداری می‌شود و به سرور ارسال نمی‌گردد.', style: TextStyle(fontFamily: 'Peyda', fontSize: 12)),
+                const Text('اطلاعات این فرم فقط در فضای داخلی همین دستگاه نگهداری می‌شود و به سرور ارسال نمی‌گردد.', style: TextStyle(fontFamily: 'Peyda', fontSize: 12)),
                 TextButton.icon(onPressed: _showLocalRecords, icon: const Icon(Icons.folder_open_outlined), label: const Text('مشاهده فرم‌های ذخیره‌شده', style: TextStyle(fontFamily: 'Peyda'))),
               ]),
             ]),
