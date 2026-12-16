@@ -119,7 +119,7 @@ jobs:
       - name: Build Android App Bundle
         run: |
           flutter build appbundle --release --flavor secure --no-tree-shake-icons --build-name="${{ steps.app_version.outputs.name }}" --build-number="${{ steps.app_version.outputs.build }}"
-          cp build/app/outputs/bundle/release/app-secure-release.aab release_files/EsalatCar.aab
+          cp build/app/outputs/bundle/secureRelease/app-secure-release.aab release_files/EsalatCar.aab
 
       - name: Prepare release files
         shell: bash
