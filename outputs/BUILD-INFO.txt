@@ -1,5 +1,7 @@
 Application: Esalat Car
 Version: 2.0.4
-Build: 482
-Commit: 9ef5636e9b767b037c153095066d4af08d4d2ed6
-Workflow run: https://github.com/Lucifer-ir/esalat_app-main/actions/runs/49626387516
+Build: 487
+Secure APK: EsalatCar-universal.apk
+Open APK: EsalatCar-universal-open.apk (no screenshot blocking)
+Commit: 9cc2cb09ab6b210db126703a096a2c91231d7516
+Workflow run: https://github.com/Lucifer-ir/esalat_app-main/actions/runs/49710135953
